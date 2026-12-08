@@ -121,6 +121,10 @@ pub enum InstalledVersionKey {
     Short,
     /// `CFBundleVersion`, for feeds that publish a build number.
     Bundle,
+    /// `/usr/local/bin/node --version`, for the Node pkg layout.
+    Node,
+    /// `.../Versions/3.x/bin/python3 --version`, for python.org frameworks.
+    Python,
 }
 
 impl InstalledVersionKey {
@@ -128,6 +132,8 @@ impl InstalledVersionKey {
         match self {
             Self::Short => "short",
             Self::Bundle => "bundle",
+            Self::Node => "node",
+            Self::Python => "python",
         }
     }
 
@@ -135,6 +141,8 @@ impl InstalledVersionKey {
         match value {
             "short" => Some(Self::Short),
             "bundle" => Some(Self::Bundle),
+            "node" => Some(Self::Node),
+            "python" => Some(Self::Python),
             _ => None,
         }
     }
@@ -401,6 +409,19 @@ mod tests {
                 body: None,
             }
         );
+    }
+
+    #[test]
+    fn parses_python_and_node_version_keys() {
+        assert_eq!(
+            InstalledVersionKey::parse("node"),
+            Some(InstalledVersionKey::Node)
+        );
+        assert_eq!(
+            InstalledVersionKey::parse("python"),
+            Some(InstalledVersionKey::Python)
+        );
+        assert_eq!(InstalledVersionKey::Node.as_str(), "node");
     }
 
     #[test]

@@ -215,6 +215,7 @@
         },
         "installer_type": "pkg",
         "expected_team_id": "HX7739G8FX",
+        "installed_version_key": "node",
         "blocking_processes": []
       },
       {
@@ -231,6 +232,7 @@
         },
         "installer_type": "pkg",
         "expected_team_id": "BMM5U3QVKW",
+        "installed_version_key": "python",
         "blocking_processes": [
           "Python",
           "IDLE",
@@ -251,6 +253,7 @@
         },
         "installer_type": "pkg",
         "expected_team_id": "BMM5U3QVKW",
+        "installed_version_key": "python",
         "blocking_processes": [
           "Python",
           "IDLE",
@@ -278,5 +281,5 @@
       }
     ]
   },
-  "signature": "9cda8014608a7363fd038189c396bab7f50499019a658ff4577be4ca7cc4ec197a7d9103e10694ebcc9a3e876a9fae99f6dae17384a5d66a0786f3f765998307"
+  "signature": "2fe2e9b8b8fb714aa4a9ffebd392e87c85b9fbaad4a24254e8a081337e8e83ac6b7a8de46f630193dafba5212ba76c76d20d53c1a5fad37dd198552fe0dde40e"
 }

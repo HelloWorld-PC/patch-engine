@@ -36,7 +36,7 @@ json_pointer = "/version"
 | `install_path` | yes | Absolute path to the `.app`, normally under `/Applications`; must not contain `..` |
 | `installer_type` | yes | One of `dmg`, `pkg`, `zip`, `pkg_in_dmg` |
 | `expected_team_id` | yes | Apple Team ID the app must be signed with |
-| `installed_version_key` | no | `short` (default) compares `CFBundleShortVersionString`, falling back to `CFBundleVersion`; `bundle` compares `CFBundleVersion` |
+| `installed_version_key` | no | `short` (default), `bundle`, `node` or `python`; see [Installed version](#installed-version) |
 | `sha256` | no | Expected SHA-256 of the downloaded file, 64 hex characters |
 | `blocking_processes` | no | Process names that must be quit before installing |
 | `min_os` | no | Minimum macOS version, for example `15.0` (parsed now; enforced in a later phase) |
@@ -88,6 +88,31 @@ type = "sparkle_feed"
 url = "https://updates.bravesoftware.com/sparkle/Brave-Browser/stable-arm64/appcast.xml"
 prefer_build_version = true
 ```
+
+### Python and Node
+
+The python.org and nodejs.org pkg layouts are not app bundles, so their catalog
+entries use command probes:
+
+```toml
+# Python 3.14, installed side by side under the framework
+install_path = "/Library/Frameworks/Python.framework/Versions/3.14/Resources/Python.app"
+installed_version_key = "python"
+```
+
+`python` runs the framework's `Versions/3.x/bin/python3 --version` and falls
+back to the `Python.app` plist. `node` runs `/usr/local/bin/node --version` and
+accepts the `v` prefix:
+
+```toml
+install_path = "/usr/local"
+installed_version_key = "node"
+```
+
+These entries are pkg-only. In `--user-mode` they are reported as needing the
+helper; their installed versions are not mapped into the home directory.
+The probes only inspect the catalog-managed paths: a Homebrew Python or an nvm
+Node is a different install and is reported as not installed, not overwritten.
 
 ## Version sources
 

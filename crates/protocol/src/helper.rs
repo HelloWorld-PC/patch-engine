@@ -58,7 +58,7 @@ impl InstallRequest {
             other => return Err(format!("unsupported installer_type {other:?}")),
         }
         match self.installed_version_key.as_str() {
-            "short" | "bundle" => Ok(()),
+            "short" | "bundle" | "node" | "python" => Ok(()),
             other => Err(format!("unsupported installed_version_key {other:?}")),
         }
     }
@@ -170,5 +170,9 @@ mod tests {
         let mut request = sample_request();
         request.installed_version_key = "chromium".into();
         assert!(request.validate().is_err());
+
+        let mut request = sample_request();
+        request.installed_version_key = "node".into();
+        request.validate().unwrap();
     }
 }

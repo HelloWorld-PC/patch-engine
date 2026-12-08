@@ -14,16 +14,14 @@ pub mod system;
 
 #[cfg(target_os = "macos")]
 mod imp {
-    use std::path::Path;
+    use std::path::{Path, PathBuf};
+    use std::process::Command;
 
+    use patch_engine_core::version_source::version_from_url;
     use patch_engine_core::{App, InstalledVersionKey, Result};
 
-    /// Read the installed version from the app's `Info.plist`.
-    ///
-    /// `short` prefers `CFBundleShortVersionString` and falls back to
-    /// `CFBundleVersion` only when the short version is missing. `bundle`
-    /// compares against `CFBundleVersion`, for feeds that publish a build
-    /// number. The catalog's `version_source` must resolve the same scheme.
+    /// Read the installed version from the app's `Info.plist`, the Node binary
+    /// or the python.org framework, depending on the catalog entry.
     pub fn installed_version(app: &App, user_mode: bool) -> Result<Option<String>> {
         installed_version_at(&app.install_path(user_mode)?, app.installed_version_key)
     }
@@ -32,6 +30,23 @@ mod imp {
         app_path: &Path,
         key: InstalledVersionKey,
     ) -> Result<Option<String>> {
+        match key {
+            InstalledVersionKey::Short | InstalledVersionKey::Bundle => {
+                plist_version(app_path, key)
+            }
+            InstalledVersionKey::Node => command_version(&app_path.join("bin/node")),
+            InstalledVersionKey::Python => {
+                if let Some(python) = python_binary(app_path) {
+                    if let Some(version) = command_version(&python)? {
+                        return Ok(Some(version));
+                    }
+                }
+                plist_version(app_path, InstalledVersionKey::Short)
+            }
+        }
+    }
+
+    fn plist_version(app_path: &Path, key: InstalledVersionKey) -> Result<Option<String>> {
         let info = app_path.join("Contents/Info.plist");
         if !info.exists() {
             return Ok(None);
@@ -46,6 +61,9 @@ mod imp {
         let keys: &[&str] = match key {
             InstalledVersionKey::Short => &["CFBundleShortVersionString", "CFBundleVersion"],
             InstalledVersionKey::Bundle => &["CFBundleVersion"],
+            InstalledVersionKey::Node | InstalledVersionKey::Python => {
+                &["CFBundleShortVersionString"]
+            }
         };
         for key in keys {
             if let Some(version) = dict.get(key).and_then(plist::Value::as_string) {
@@ -56,6 +74,42 @@ mod imp {
             }
         }
         Ok(None)
+    }
+
+    fn command_version(program: &Path) -> Result<Option<String>> {
+        if !program.is_file() {
+            return Ok(None);
+        }
+        let output = Command::new(program)
+            .arg("--version")
+            .output()
+            .map_err(|e| format!("{}: {e}", program.display()))?;
+        if !output.status.success() {
+            return Ok(None);
+        }
+        let text = format!(
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        Ok(version_from_url(text.trim()).ok())
+    }
+
+    fn python_binary(app_path: &Path) -> Option<PathBuf> {
+        for ancestor in app_path.ancestors() {
+            let parent_is_versions = ancestor
+                .parent()
+                .and_then(|parent| parent.file_name())
+                .and_then(|name| name.to_str())
+                == Some("Versions");
+            if parent_is_versions {
+                let candidate = ancestor.join("bin/python3");
+                if candidate.is_file() {
+                    return Some(candidate);
+                }
+            }
+        }
+        None
     }
 
     /// Check that the app at `path` is signed by the Team ID in the catalog.
@@ -89,10 +143,31 @@ pub use system::{
 #[cfg(all(test, target_os = "macos"))]
 mod tests {
     use std::fs;
+    use std::os::unix::fs::PermissionsExt;
     use std::time::{SystemTime, UNIX_EPOCH};
 
     use super::imp::installed_version_at;
     use patch_engine_core::InstalledVersionKey;
+
+    fn temp_dir(name: &str) -> std::path::PathBuf {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!(
+            "patch-engine-macos-{name}-{}-{stamp}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&root).unwrap();
+        root
+    }
+
+    fn executable(path: &std::path::Path, body: &str) {
+        fs::write(path, body).unwrap();
+        let mut permissions = fs::metadata(path).unwrap().permissions();
+        permissions.set_mode(0o755);
+        fs::set_permissions(path, permissions).unwrap();
+    }
 
     fn temp_bundle(name: &str, plist: &str) -> std::path::PathBuf {
         let stamp = SystemTime::now()
@@ -183,5 +258,38 @@ mod tests {
             .unwrap(),
             None
         );
+    }
+
+    #[test]
+    fn reads_node_from_the_pkg_binary() {
+        let root = temp_dir("node");
+        fs::create_dir_all(root.join("bin")).unwrap();
+        executable(&root.join("bin/node"), "#!/bin/sh\necho v26.14.0\n");
+        assert_eq!(
+            installed_version_at(&root, InstalledVersionKey::Node).unwrap(),
+            Some("26.14.0".into())
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn reads_python_from_the_framework_binary() {
+        let root = temp_dir("python");
+        let version = root.join("Python.framework/Versions/3.14");
+        fs::create_dir_all(version.join("bin")).unwrap();
+        fs::create_dir_all(version.join("Resources/Python.app")).unwrap();
+        executable(
+            &version.join("bin/python3"),
+            "#!/bin/sh\necho 'Python 3.14.11'\n",
+        );
+        assert_eq!(
+            installed_version_at(
+                &version.join("Resources/Python.app"),
+                InstalledVersionKey::Python
+            )
+            .unwrap(),
+            Some("3.14.11".into())
+        );
+        fs::remove_dir_all(root).unwrap();
     }
 }

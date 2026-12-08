@@ -1,16 +1,21 @@
-name: opencode-review
+name: opencode
 
+# On demand only, and only for fakiolinho:
+#   "oc run" on a PR -> review comment, never changes code
+#   "oc fix" on a PR -> addresses every open review comment and commits the fixes to the PR branch
 on:
-  pull_request:
-    types: [opened, reopened, ready_for_review]
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
 
 concurrency:
-  group: opencode-review-${{ github.event.pull_request.number }}
+  group: opencode-${{ github.event.issue.number || github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
   review:
-    if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.user.login == 'fakiolinho' && contains(github.event.comment.body, 'oc run')
     runs-on: ubuntu-latest
     timeout-minutes: 8
     permissions:
@@ -26,8 +31,37 @@ jobs:
         with:
           model: openrouter/deepseek/deepseek-v4.1-flash-1017
           use_github_token: true
+          mentions: oc run
           prompt: |
             Review this pull request.
             Review only the diff, not the whole repository.
+            Write the review in the format of .github/REVIEW_TEMPLATE.md, using its inline labels.
             Flag bugs, security issues (especially in the root helper), and scope creep.
             Be short. No praise. Don't change code.
+
+  fix:
+    if: github.event.comment.user.login == 'fakiolinho' && contains(github.event.comment.body, 'oc fix') && (github.event_name == 'pull_request_review_comment' || github.event.issue.pull_request)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+      - uses: anomalyco/opencode/github@latest
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          model: openrouter/deepseek/deepseek-v4.1-flash-1017
+          use_github_token: true
+          mentions: oc fix
+          prompt: |
+            Read every comment on this pull request: the conversation comments, the review comments, and the comments on code lines.
+            Fix every open point they raise, with the smallest change that addresses each one.
+            Commit the fixes to this pull request's branch.
+            Then reply with one short list: each comment and what you changed, or why you skipped it.

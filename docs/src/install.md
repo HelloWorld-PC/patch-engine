@@ -1,13 +1,28 @@
 # Install
 
-Not available yet. Releases will be published on
-[GitHub](https://github.com/HelloWorld-PC/patch-engine/releases) as macOS
-universal binaries, and the crates on [crates.io](https://crates.io/crates/patch-engine).
+> patch-engine is at 0.0.1. Only `patch-engine list` does real work so far.
 
-To build from source:
+## From crates.io
+
+```sh
+cargo install patch-engine          # the CLI
+cargo install patch-engine-helper   # the root helper (a stub for now)
+```
+
+## Release binaries
+
+Each tagged release on
+[GitHub](https://github.com/HelloWorld-PC/patch-engine/releases) has a
+`patch-engine-<tag>-macos-universal.tar.gz` with universal (Apple Silicon and
+Intel) `patch-engine` and `patch-engine-helper` binaries. They are not signed
+with a Developer ID or notarized yet, see [Security model](security-model.md).
+
+## From source
 
 ```sh
 git clone https://github.com/HelloWorld-PC/patch-engine
 cd patch-engine
-cargo build --release
+cargo build --release -p patch-engine -p patch-engine-helper
 ```
+
+The binaries end up in `target/release/`.

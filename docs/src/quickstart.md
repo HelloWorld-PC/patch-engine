@@ -13,26 +13,31 @@ About five minutes from a clone to your first `plan`.
   <div class="pe-tab-panel" data-pe-panel="source">
 <pre><code class="language-sh">git clone https://github.com/HelloWorld-PC/patch-engine
 cd patch-engine
-cargo build --release -p patch-engine -p patch-engine-helper
-</code></pre>
+cargo build -p patch-engine -p patch-engine-helper
+BIN=./target/debug/patch-engine</code></pre>
   </div>
   <div class="pe-tab-panel" data-pe-panel="pkg">
-<pre><code class="language-sh">cargo build --release -p patch-engine -p patch-engine-helper
-packaging/build-pkg.sh 0.1.0
-# install patch-engine-0.1.0.pkg, then deliver the managed profile
-</code></pre>
+<pre><code class="language-sh">PATCH_ENGINE_CATALOG_PUBKEY="$(cat catalog/catalog.pub)" \
+  cargo build --release -p patch-engine -p patch-engine-helper
+packaging/build-pkg.sh 0.0.1
+# install patch-engine-0.0.1.pkg, then deliver the managed profile
+BIN=/usr/local/bin/patch-engine</code></pre>
   </div>
   <div class="pe-tab-panel" data-pe-panel="noroot">
-<pre><code class="language-sh">cargo build --release -p patch-engine -p patch-engine-helper
-# no helper install needed; use --user-mode below
-</code></pre>
+<pre><code class="language-sh">cargo build -p patch-engine -p patch-engine-helper
+BIN=./target/debug/patch-engine
+# no helper install needed; use --user-mode below</code></pre>
   </div>
 </div>
+
+The rest of the page uses `$BIN` from the tab you chose. A source/debug build
+takes `--catalog-key`; a pkg built with the key embedded takes `--catalog` but
+not `--catalog-key`.
 
 ## 2. Verify the signed catalog
 
 ```sh
-patch-engine catalog verify catalog/catalog.json --key catalog/catalog.pub
+"$BIN" catalog verify catalog/catalog.json --key catalog/catalog.pub
 ```
 
 ```text
@@ -45,7 +50,7 @@ Release builds embed the protected key at build time.
 ## 3. See the decision
 
 ```sh
-patch-engine plan --catalog catalog/catalog.json --catalog-key catalog/catalog.pub
+"$BIN" plan --catalog catalog/catalog.json --catalog-key catalog/catalog.pub
 ```
 
 ```text
@@ -58,23 +63,24 @@ Claude         18.35363.2 → 18.57950.0  prompt (3 deferrals left)
 Cursor         not installed → 3.33.34  install silently (not running)
 ```
 
-`plan` is read-only. It does not prompt, download, install or write state.
+`plan` is read-only. It does not prompt, download, install or write state. A
+pkg install can use the profile `catalog_url` instead of the flags.
 
 ## 4. Run it
 
 With the helper and `/Applications`:
 
 ```sh
-patch-engine install slack
-patch-engine run
+"$BIN" install slack --catalog catalog/catalog.json --catalog-key catalog/catalog.pub
+"$BIN" run --catalog catalog/catalog.json --catalog-key catalog/catalog.pub
 ```
 
 Without the helper, into `~/Applications`:
 
 ```sh
-patch-engine install chrome --user-mode \
+"$BIN" install chrome --user-mode \
   --catalog catalog/catalog.json --catalog-key catalog/catalog.pub
-patch-engine run --user-mode \
+"$BIN" run --user-mode \
   --catalog catalog/catalog.json --catalog-key catalog/catalog.pub
 ```
 
@@ -84,7 +90,7 @@ quiet hours and Focus suppress prompts but not silent installs.
 ## 5. Read the result
 
 ```sh
-patch-engine status --json
+"$BIN" status --json
 ```
 
 The state file is `~/Library/Application Support/patch-engine/state.json`. Jamf

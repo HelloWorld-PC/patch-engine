@@ -61,21 +61,22 @@ Brave Browser  200.62     &rarr; 200.62      up to date
 <div class="pe-tab-buttons"><button type="button" class="pe-tab-button" data-pe-tab="source">Build from source</button><button type="button" class="pe-tab-button" data-pe-tab="jamf">Jamf pkg</button><button type="button" class="pe-tab-button" data-pe-tab="noroot">No-root</button></div>
 <div class="pe-tab-panel" data-pe-panel="source"><pre><code class="language-sh">git clone https://github.com/HelloWorld-PC/patch-engine
 cd patch-engine
-cargo build --release -p patch-engine -p patch-engine-helper
+cargo build -p patch-engine -p patch-engine-helper
 <br>
-cargo run -p patch-engine -- \
+# Debug build: accepts the committed dev key with --catalog-key.
+./target/debug/patch-engine plan \
   --catalog catalog/catalog.json \
-  --catalog-key catalog/catalog.pub \
-  plan</code></pre></div>
-<div class="pe-tab-panel" data-pe-panel="jamf"><pre><code class="language-sh">cargo build --release -p patch-engine -p patch-engine-helper
-packaging/build-pkg.sh 0.1.0
+  --catalog-key catalog/catalog.pub</code></pre></div>
+<div class="pe-tab-panel" data-pe-panel="jamf"><pre><code class="language-sh">PATCH_ENGINE_CATALOG_PUBKEY="$(cat catalog/catalog.pub)" \
+  cargo build --release -p patch-engine -p patch-engine-helper
+packaging/build-pkg.sh 0.0.1
 <br>
 # Deliver the pkg and the com.helloworldpc.patch-engine profile.
 /usr/local/bin/patch-engine status --json</code></pre></div>
-<div class="pe-tab-panel" data-pe-panel="noroot"><pre><code class="language-sh">patch-engine install chrome --user-mode \
+<div class="pe-tab-panel" data-pe-panel="noroot"><pre><code class="language-sh">./target/debug/patch-engine install chrome --user-mode \
   --catalog catalog/catalog.json --catalog-key catalog/catalog.pub
 <br>
-patch-engine plan --user-mode \
+./target/debug/patch-engine plan --user-mode \
   --catalog catalog/catalog.json --catalog-key catalog/catalog.pub</code></pre></div>
 </div>
 

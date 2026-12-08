@@ -25,6 +25,8 @@ easy to review.
   verifies the SHA-256 when the catalog pins one, checks the app or installer
   signature and Team ID with `codesign`, `pkgutil` and `spctl`, and writes only
   to `~/Applications`. `pkg` apps are verified and reported, not installed.
+  User mode fails closed when `HOME` is unset; it never falls back to
+  `/Applications` or `/tmp`.
 - `patch-engine-helper` runs as root only if you install the pkg, which
   registers it as a LaunchDaemon. Right now it prints
   `patch-engine-helper: not implemented` and exits with code 1. It accepts no
@@ -48,8 +50,9 @@ manifest and an embedded public key.
   every root install rather than trust the engine. Catalog signatures are
   already checked.
 - **No-root mode.** `dmg` and `zip` apps install into `~/Applications` without
-  the helper. `pkg` apps are reported and wait for the helper, and root
-  installs into `/Applications` are phase 3.
+  the helper. `pkg` apps are reported and wait for the helper; phase 3
+  re-downloads them into the helper's root-owned staging path and re-verifies
+  them there. Root installs into `/Applications` are phase 3.
 
 ## Signing and notarization
 

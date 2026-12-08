@@ -20,15 +20,14 @@ pub enum InstallOutcome {
     },
 }
 
-/// Download cache for the user-mode engine.
-pub fn cache_dir() -> PathBuf {
-    home().join("Library/Caches/patch-engine/downloads")
+/// Download cache for the user-mode engine. Fails closed without `HOME`.
+pub fn cache_dir() -> Result<PathBuf> {
+    cache_dir_with_home(std::env::var_os("HOME").map(PathBuf::from))
 }
 
-fn home() -> PathBuf {
-    std::env::var_os("HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("/tmp"))
+fn cache_dir_with_home(home: Option<PathBuf>) -> Result<PathBuf> {
+    let home = home.ok_or("HOME is not set; cannot resolve ~/Library/Caches/patch-engine")?;
+    Ok(home.join("Library/Caches/patch-engine/downloads"))
 }
 
 /// Install a downloaded artifact. Phase 2 supports user mode only.
@@ -54,8 +53,13 @@ fn install_dmg(app: &App, dmg: &Path) -> Result<InstallOutcome> {
     let mount = MountedDmg::attach(dmg)?;
     let source = find_app(mount.path(), &app.bundle_id)?;
     verify_app(&source, &app.expected_team_id)?;
-    let dest = app.install_path(true);
-    replace_app(&source, &dest)?;
+    let dest = app.install_path(true)?;
+    let new_path = copy_app(&source, &dest)?;
+    if let Err(error) = verify_app(&new_path, &app.expected_team_id) {
+        let _ = std::fs::remove_dir_all(&new_path);
+        return Err(error);
+    }
+    swap_app(&new_path, &dest)?;
     let version = installed_version(app, true)?;
     Ok(InstallOutcome::Installed {
         path: dest,
@@ -76,8 +80,13 @@ fn install_zip(app: &App, zip: &Path) -> Result<InstallOutcome> {
     )?;
     let source = find_app(&extract, &app.bundle_id)?;
     verify_app(&source, &app.expected_team_id)?;
-    let dest = app.install_path(true);
-    replace_app(&source, &dest)?;
+    let dest = app.install_path(true)?;
+    let new_path = copy_app(&source, &dest)?;
+    if let Err(error) = verify_app(&new_path, &app.expected_team_id) {
+        let _ = std::fs::remove_dir_all(&new_path);
+        return Err(error);
+    }
+    swap_app(&new_path, &dest)?;
     let version = installed_version(app, true)?;
     let _ = std::fs::remove_dir_all(&extract);
     Ok(InstallOutcome::Installed {
@@ -124,7 +133,7 @@ impl MountedDmg {
             .duration_since(UNIX_EPOCH)
             .map(|duration| duration.as_nanos())
             .unwrap_or(0);
-        let mount = cache_dir()
+        let mount = cache_dir()?
             .join("mounts")
             .join(format!("{}-{stamp}", std::process::id()));
         std::fs::create_dir_all(&mount).map_err(|e| format!("{}: {e}", mount.display()))?;
@@ -294,7 +303,7 @@ fn parse_pkg_team_id(output: &[u8]) -> Option<String> {
         })
 }
 
-fn replace_app(source: &Path, dest: &Path) -> Result<()> {
+fn copy_app(source: &Path, dest: &Path) -> Result<PathBuf> {
     let parent = dest
         .parent()
         .ok_or_else(|| format!("{} has no parent", dest.display()))?;
@@ -304,20 +313,35 @@ fn replace_app(source: &Path, dest: &Path) -> Result<()> {
         .and_then(|name| name.to_str())
         .ok_or_else(|| format!("{} has no file name", dest.display()))?;
     let new_path = parent.join(format!(".{name}.patch-engine-new"));
-    let old_path = parent.join(format!(".{name}.patch-engine-old"));
     let _ = std::fs::remove_dir_all(&new_path);
-    let _ = std::fs::remove_dir_all(&old_path);
 
-    run(Command::new("ditto").arg(source).arg(&new_path), "ditto")?;
+    let result = run(Command::new("ditto").arg(source).arg(&new_path), "ditto");
+    if let Err(error) = result {
+        let _ = std::fs::remove_dir_all(&new_path);
+        return Err(error);
+    }
+    Ok(new_path)
+}
+
+fn swap_app(new_path: &Path, dest: &Path) -> Result<()> {
+    let parent = dest
+        .parent()
+        .ok_or_else(|| format!("{} has no parent", dest.display()))?;
+    let name = dest
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or_else(|| format!("{} has no file name", dest.display()))?;
+    let old_path = parent.join(format!(".{name}.patch-engine-old"));
+    let _ = std::fs::remove_dir_all(&old_path);
 
     if dest.exists() {
         std::fs::rename(dest, &old_path).map_err(|e| format!("{}: {e}", dest.display()))?;
     }
-    if let Err(error) = std::fs::rename(&new_path, dest) {
+    if let Err(error) = std::fs::rename(new_path, dest) {
         if old_path.exists() {
             let _ = std::fs::rename(&old_path, dest);
         }
-        let _ = std::fs::remove_dir_all(&new_path);
+        let _ = std::fs::remove_dir_all(new_path);
         return Err(format!("{}: {error}", dest.display()).into());
     }
     let _ = std::fs::remove_dir_all(&old_path);
@@ -411,7 +435,8 @@ mod tests {
         fs::create_dir_all(&dest).unwrap();
         fs::write(dest.join("old.txt"), b"old").unwrap();
 
-        replace_app(&source, &dest).unwrap();
+        let new_path = copy_app(&source, &dest).unwrap();
+        swap_app(&new_path, &dest).unwrap();
 
         assert!(dest.join("new.txt").exists());
         assert!(!dest.join("old.txt").exists());
@@ -423,5 +448,53 @@ mod tests {
             .exists());
 
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn copy_app_cleans_up_after_a_failed_copy() {
+        let root = temp_dir("copy-failure");
+        let dest = root.join("Applications/Dest.app");
+
+        let error = copy_app(&root.join("Missing.app"), &dest).unwrap_err();
+        assert!(error.to_string().contains("ditto"));
+        assert!(!root
+            .join("Applications/.Dest.app.patch-engine-new")
+            .exists());
+
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn rejects_an_unsigned_app() {
+        let root = temp_dir("unsigned-app");
+        let app = root.join("Test.app");
+        fs::create_dir_all(app.join("Contents")).unwrap();
+        fs::write(app.join("Contents/Info.plist"), INFO_PLIST).unwrap();
+
+        assert!(verify_app(&app, "BQR82RBBHL").is_err());
+
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn rejects_an_unsigned_pkg() {
+        let root = temp_dir("unsigned-pkg");
+        fs::create_dir_all(&root).unwrap();
+        let pkg = root.join("Test.pkg");
+        fs::write(&pkg, b"not a pkg").unwrap();
+
+        assert!(verify_pkg(&pkg, "BQR82RBBHL").is_err());
+
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn cache_dir_fails_without_home() {
+        assert!(cache_dir_with_home(None).is_err());
+        let home = PathBuf::from("/Users/example");
+        assert_eq!(
+            cache_dir_with_home(Some(home.clone())).unwrap(),
+            home.join("Library/Caches/patch-engine/downloads")
+        );
     }
 }

@@ -99,9 +99,15 @@ User mode handles `dmg` and `zip` installers. `pkg` and `pkg in dmg` artifacts
 are downloaded and verified, then reported as needing the root helper; they are
 not installed. Root installs into `/Applications` also need the helper.
 
+User mode requires `HOME`. Without it the command fails instead of falling back
+to `/Applications` or a shared temp directory, and `check --user-mode` reports
+the app as an error.
+
 A wrong Team ID or a SHA-256 mismatch is a hard error and leaves the existing
-app untouched. The downloaded artifact is kept on failure for inspection and
-removed after a successful install or a reported helper-only app.
+app untouched. The downloaded artifact is kept on verification failure for
+inspection and removed after a successful install or a reported helper-only
+app. For `pkg`, phase 3 re-downloads the artifact into the helper's root-owned
+staging path and re-verifies it there.
 
 ## `patch-engine catalog keygen`
 

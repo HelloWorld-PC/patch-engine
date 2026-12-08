@@ -20,6 +20,7 @@ const MAX_BODY: usize = 10 * 1024 * 1024;
 pub struct Fetcher {
     client: Client,
     no_redirect: Client,
+    download: Client,
 }
 
 impl Fetcher {
@@ -33,14 +34,22 @@ impl Fetcher {
             .timeout(TIMEOUT)
             .user_agent(user_agent())
             .build()?;
+        // Downloads can be hundreds of MB. Do not apply a total request
+        // timeout; bound the connection and each read instead.
+        let download = Client::builder()
+            .connect_timeout(TIMEOUT)
+            .read_timeout(Duration::from_secs(60))
+            .user_agent(user_agent())
+            .build()?;
         Ok(Self {
             client,
             no_redirect,
+            download,
         })
     }
 
-    pub(crate) fn client(&self) -> &Client {
-        &self.client
+    pub(crate) fn download_client(&self) -> &Client {
+        &self.download
     }
 
     /// Fetch a URL as text, failing on a non-2xx status or an oversized body.

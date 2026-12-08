@@ -43,11 +43,11 @@ async fn run_macos(
         .for_arch(arch)
         .ok_or_else(|| format!("{}: no download URL for {arch}", app.id))?;
 
-    let staging = patch_engine_macos::cache_dir().join(&app.id);
+    let staging = patch_engine_macos::cache_dir()?.join(&app.id);
     let artifact = staging.join(format!("{}.{}", app.id, extension(app.installer_type)));
 
     if dry_run {
-        print_plan(app, url, &artifact, user_mode);
+        print_plan(app, url, &artifact, user_mode)?;
         return Ok(());
     }
 
@@ -61,14 +61,7 @@ async fn run_macos(
     let download = fetcher.download(url, &artifact).await?;
 
     if let Some(expected) = &app.sha256 {
-        if !download.sha256.eq_ignore_ascii_case(expected) {
-            let _ = std::fs::remove_file(&download.path);
-            return Err(format!(
-                "sha256 mismatch for {}: expected {expected}, got {}",
-                app.id, download.sha256
-            )
-            .into());
-        }
+        download.verify_sha256(expected)?;
         println!("sha256 ok: {}", download.sha256);
     } else {
         println!("sha256: {} (not pinned in catalog)", download.sha256);
@@ -91,6 +84,8 @@ async fn run_macos(
             cleanup(&staging, &download.path);
         }
         patch_engine_macos::InstallOutcome::RequiresHelper { reason } => {
+            // The artifact is user-owned. Phase 3 re-downloads into the
+            // helper's root-owned staging path and re-verifies it there.
             println!("not installed: {reason}");
             cleanup(&staging, &download.path);
         }
@@ -122,17 +117,18 @@ fn extension(installer: InstallerType) -> &'static str {
 }
 
 #[cfg(target_os = "macos")]
-fn print_plan(app: &App, url: &str, artifact: &Path, user_mode: bool) {
+fn print_plan(app: &App, url: &str, artifact: &Path, user_mode: bool) -> Result<()> {
     println!("app: {} ({})", app.name, app.id);
     println!("download: {url}");
     println!("installer: {:?}", app.installer_type);
     println!("team id: {}", app.expected_team_id);
     println!("sha256: {}", app.sha256.as_deref().unwrap_or("not pinned"));
     println!("staging: {}", artifact.display());
-    println!("destination: {}", app.install_path(user_mode).display());
+    println!("destination: {}", app.install_path(user_mode)?.display());
     if !user_mode {
         println!("mode: root install requires the helper (phase 3)");
     }
+    Ok(())
 }
 
 #[cfg(target_os = "macos")]

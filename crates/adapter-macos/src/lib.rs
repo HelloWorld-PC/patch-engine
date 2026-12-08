@@ -18,7 +18,7 @@ mod imp {
     /// short version; mixing a short version with a build number can make an
     /// app look permanently up to date.
     pub fn installed_version(app: &App, user_mode: bool) -> Result<Option<String>> {
-        installed_version_at(&app.install_path(user_mode))
+        installed_version_at(&app.install_path(user_mode)?)
     }
 
     pub(crate) fn installed_version_at(app_path: &Path) -> Result<Option<String>> {

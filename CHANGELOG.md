@@ -19,6 +19,10 @@ All notable changes to this project are documented here. The format follows
 - `codesign`, `pkgutil` and `spctl` verification with Team ID and optional SHA-256 enforcement.
 - `pkg` and `pkg in dmg` verification, reported as needing the root helper instead of installing.
 - `install <app>` with `--user-mode` and `--dry-run`, plus a Chrome dmg reference entry.
+- Downloads use a dedicated client with no total timeout; connections and reads are bounded instead.
+- User mode fails closed when `HOME` is unset, and catalog paths containing `..` are rejected.
+- Copied app bundles are re-verified before replacement; failed copies are cleaned up.
+- Added installer rejection, copy-cleanup and SHA-256 mismatch tests.
 
 ### Changed
 

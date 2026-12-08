@@ -80,6 +80,9 @@ def refresh_python() -> int:
             continue
         latest[minor] = (version, url)
 
+    if not latest:
+        raise SystemExit("no python 3.14/3.15 release with a macos11 pkg found")
+
     changed = 0
     for minor, (version, url) in sorted(latest.items(), key=lambda item: int(item[0])):
         path = CATALOG / f"python-3.{minor}.toml"

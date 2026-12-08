@@ -54,22 +54,38 @@ def update(path: Path, section: str, key: str, value: str) -> bool:
     return True
 
 
+def exists(url: str) -> bool:
+    request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": USER_AGENT})
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return response.status == 200
+    except Exception:
+        return False
+
+
 def refresh_python() -> int:
     index = fetch("https://www.python.org/ftp/python/")
     versions = sorted(
         set(re.findall(r'href="(3\.(?:14|15)\.\d+)/"', index)),
         key=lambda value: tuple(int(part) for part in value.split(".")),
+        reverse=True,
     )
-    latest: dict[str, str] = {}
+    latest: dict[str, tuple[str, str]] = {}
     for version in versions:
-        latest[version.split(".")[1]] = version
+        minor = version.split(".")[1]
+        if minor in latest:
+            continue
+        url = f"https://www.python.org/ftp/python/{version}/python-{version}-macos11.pkg"
+        if not exists(url):
+            continue
+        latest[minor] = (version, url)
 
     changed = 0
-    for minor, version in sorted(latest.items(), key=lambda item: int(item[0])):
+    for minor, (version, url) in sorted(latest.items(), key=lambda item: int(item[0])):
         path = CATALOG / f"python-3.{minor}.toml"
         if not path.exists():
             continue
-        url = f"https://www.python.org/ftp/python/{version}/python-{version}-macos11.pkg"
+        # fixed_url entries pin both the artifact and the version source.
         changed += update(path, "download_url", "universal", url)
         changed += update(path, "version_source", "url", url)
         print(f"python 3.{minor}: {version}")
@@ -83,6 +99,9 @@ def refresh_node() -> int:
         raise SystemExit("node index has no LTS entry")
     version = lts["version"].lstrip("v")
     url = f"https://nodejs.org/dist/v{version}/node-v{version}.pkg"
+    if not exists(url):
+        raise SystemExit(f"latest node LTS has no pkg: {url}")
+    # fixed_url entries pin both the artifact and the version source.
     changed = update(CATALOG / "node-lts.toml", "download_url", "universal", url)
     changed += update(CATALOG / "node-lts.toml", "version_source", "url", url)
     print(f"node: {version}")

@@ -13,6 +13,8 @@ catalog signature does not match any trusted key
 - Debug builds need `--catalog-key <public-key>` or an embedded key.
 - Release builds embed `PATCH_ENGINE_CATALOG_PUBKEY` at build time.
 - Check the file with `patch-engine catalog verify catalog/catalog.json --key catalog/catalog.pub`.
+  The `catalog verify` command takes `--key`; `check`, `install`, `plan` and
+  `run` take `--catalog-key`.
 - A TOML directory is accepted only in debug builds.
 
 ## swiftDialog

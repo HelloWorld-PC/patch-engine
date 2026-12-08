@@ -1,9 +1,9 @@
 # Install
 
 > patch-engine is at 0.0.1, targeting v0.1. `check`, `plan`, `run`, `status`,
-> signed catalogs and the Jamf pkg work. Python/Node special handling and the
-> signed release are the remaining v0.1 work. See [No-root mode](no-root.md) if
-> you do not want the helper.
+> signed catalogs and the Jamf pkg work. Python/Node special handling, the
+> signed release and the two-Mac pilot are the remaining v0.1 work. See
+> [No-root mode](no-root.md) if you do not want the helper.
 
 ## From crates.io
 

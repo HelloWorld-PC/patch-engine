@@ -6,7 +6,7 @@ not available yet.
 
 ```sh
 patch-engine check --user-mode --catalog catalog/catalog.json --catalog-key catalog/catalog.pub
-patch-engine install chrome --user-mode
+patch-engine install chrome --user-mode --catalog catalog/catalog.json --catalog-key catalog/catalog.pub
 patch-engine plan --user-mode --catalog catalog/catalog.json --catalog-key catalog/catalog.pub
 patch-engine run --user-mode --catalog catalog/catalog.json --catalog-key catalog/catalog.pub
 ```
@@ -27,7 +27,9 @@ to `/Applications` or a shared temporary directory.
 
 - `pkg` and `pkg_in_dmg` apps are downloaded and verified, then reported as
   needing the helper. They are not installed in user mode. This includes Slack,
-  Firefox, Edge, Google Drive and the upstream Python and Node pkg entries.
+  Firefox, Edge, Google Drive and the upstream Python and Node pkg entries. A
+  `run` counts them as failed and retries them on the next run; a single
+  `install` reports the same reason without a retry.
 - The root helper and `/Applications` are not touched.
 - Homebrew and nvm installs are not managed by this catalog. The entries target
   the upstream python.org and nodejs.org pkg layouts; a Homebrew Python or an

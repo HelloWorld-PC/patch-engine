@@ -25,14 +25,15 @@ Options:
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
-| `--catalog <PATH\|URL>` | `catalog` | Directory of TOMLs, signed manifest file, or signed manifest URL |
+| `--catalog <PATH\|URL>` | `catalog` | Directory of TOMLs (debug builds), signed manifest file, or signed manifest URL |
 | `--user-mode` | off | Look for the app under `~/Applications` instead of `/Applications` |
 | `--dry-run` | off | Accepted globally; `check` is read-only anyway |
 | `--verbose` | off | Debug logging to stderr |
 | `--catalog-key <PATH>` | embedded key | Debug builds only: public key used to verify a signed manifest |
 
 `--catalog-key` is compiled out of release builds. Release binaries use the
-public key embedded with `PATCH_ENGINE_CATALOG_PUBKEY` at build time.
+public key embedded with `PATCH_ENGINE_CATALOG_PUBKEY` at build time, refuse an
+unsigned TOML directory, and fail if no public key was embedded.
 
 ## `patch-engine check`
 
@@ -57,7 +58,9 @@ Statuses:
 | `error` | The installed version or the latest version could not be read |
 
 A single app's error becomes an `error` row and is printed to stderr; the rest
-of the check continues. `check` writes nothing.
+of the check continues. The whole run has a 60 second deadline, so one slow
+vendor cannot stall it; apps not reached are reported as errors. `check` writes
+nothing.
 
 For the Slack entry, `--user-mode` looks at `~/Applications/Slack.app` instead
 of `/Applications/Slack.app`.

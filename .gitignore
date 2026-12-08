@@ -1,3 +1,5 @@
 /target
 /docs/book
+/keys
+*.key
 .DS_Store

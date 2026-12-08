@@ -5,7 +5,6 @@ install_path = "/Applications/Slack.app"
 installer_type = "pkg"
 expected_team_id = "BQR82RBBHL"
 blocking_processes = ["Slack"]
-min_os = "15.0"
 
 [download_url]
 universal = "https://slack.com/api/desktop.latestRelease?redirect=1&variant=pkg&arch=universal"

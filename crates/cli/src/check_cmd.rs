@@ -16,6 +16,13 @@ pub async fn run(source: &str, user_mode: bool, catalog_key: Option<&Path>) -> R
         None => manifest::embedded_public_key()?,
     };
 
+    if cfg!(not(debug_assertions)) && key.is_none() {
+        return Err(
+            "release build has no catalog public key; rebuild with PATCH_ENGINE_CATALOG_PUBKEY"
+                .into(),
+        );
+    }
+
     let (manifest, signed) = manifest::load_catalog(source, key.as_ref(), &fetcher).await?;
     if !signed {
         tracing::warn!("unsigned catalog directory; release builds only accept a signed manifest");
@@ -51,19 +58,19 @@ fn print_rows(rows: &[CheckRow]) {
 
     let name_width = rows
         .iter()
-        .map(|row| row.app_name.len())
+        .map(|row| row.app_name.chars().count())
         .max()
         .unwrap_or(0)
         .max("APP".len());
     let installed_width = rows
         .iter()
-        .map(|row| display_version(&row.installed).len())
+        .map(|row| display_version(&row.installed).chars().count())
         .max()
         .unwrap_or(0)
         .max("INSTALLED".len());
     let latest_width = rows
         .iter()
-        .map(|row| display_version(&row.latest).len())
+        .map(|row| display_version(&row.latest).chars().count())
         .max()
         .unwrap_or(0)
         .max("LATEST".len());

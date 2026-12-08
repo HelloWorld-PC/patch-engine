@@ -18,6 +18,10 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 
 - Replaced the `list` command with `check` and expanded the catalog format.
+- `Result` is now `Box<dyn Error + Send + Sync>`, so implementors of the core traits must return a `Send + Sync` error.
+- Release builds refuse unsigned catalog directories and require an embedded public key.
+- Catalog schema versions are checked on load, and signed manifests run the same validation as directory entries.
+- `check` uses native root certificates, a 60 second deadline and a 10 MiB response cap.
 
 ## [0.0.1] - 2026-12-08
 

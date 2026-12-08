@@ -18,6 +18,12 @@ Each tagged release on
 Intel) `patch-engine` and `patch-engine-helper` binaries. They are not signed
 with a Developer ID or notarized yet, see [Security model](security-model.md).
 
+## Proxies and certificates
+
+The engine uses the macOS trust store through native root certificates. If your
+fleet uses a TLS-inspecting proxy, install its root CA in the System keychain so
+`check` can reach the vendor version endpoints.
+
 ## From source
 
 ```sh

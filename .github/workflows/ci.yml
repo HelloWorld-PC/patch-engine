@@ -29,7 +29,9 @@ jobs:
       - uses: actions/checkout@v7
       - name: Install mdBook
         run: |
-          curl -sSfL https://github.com/rust-lang/mdBook/releases/download/v0.5.4/mdbook-v0.5.4-x86_64-unknown-linux-gnu.tar.gz | tar xz -C /usr/local/bin
+          curl -sSfL https://github.com/rust-lang/mdBook/releases/download/v0.5.4/mdbook-v0.5.4-x86_64-unknown-linux-gnu.tar.gz -o /tmp/mdbook.tar.gz
+          echo "3f28de05dafca9d0f2eab99c662116b0e37b89b1d96a08f8f430b9eeae958cd7  /tmp/mdbook.tar.gz" | sha256sum -c -
+          tar xzf /tmp/mdbook.tar.gz -C /usr/local/bin
       - run: mdbook build docs
 
   universal:
@@ -54,3 +56,49 @@ jobs:
               "target/x86_64-apple-darwin/release/$bin"
           done
           lipo -info dist/patch-engine dist/patch-engine-helper
+
+  release-catalog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build release with a throwaway key
+        run: |
+          cargo build --release --locked -p patch-engine
+          ./target/release/patch-engine catalog keygen --out /tmp/patch-keys
+          PATCH_ENGINE_CATALOG_PUBKEY=$(cat /tmp/patch-keys/catalog.pub) cargo build --release --locked -p patch-engine
+      - name: Exercise the release gate
+        run: |
+          mkdir -p /tmp/catalog
+          cat > /tmp/catalog/test.toml <<'TOML'
+          id = "test"
+          name = "Test"
+          bundle_id = "com.example.test"
+          install_path = "/Applications/Test.app"
+          installer_type = "dmg"
+          expected_team_id = "BQR82RBBHL"
+
+          [download_url]
+          universal = "https://example.com/Test-1.2.3.dmg"
+
+          [version_source]
+          type = "fixed_url"
+          url = "https://example.com/Test-1.2.3.dmg"
+          TOML
+          ./target/release/patch-engine catalog build /tmp/catalog --out /tmp/catalog.json --key /tmp/patch-keys/catalog.key
+          ./target/release/patch-engine check --catalog /tmp/catalog.json
+          if ./target/release/patch-engine check --catalog /tmp/catalog; then
+            echo "release accepted an unsigned directory"
+            exit 1
+          fi
+          python3 - <<'PY'
+          import json
+          path = "/tmp/catalog.json"
+          data = json.load(open(path))
+          data["manifest"]["apps"][0]["name"] = "Tampered"
+          json.dump(data, open(path, "w"))
+          PY
+          if ./target/release/patch-engine check --catalog /tmp/catalog.json; then
+            echo "release accepted a tampered manifest"
+            exit 1
+          fi

@@ -77,6 +77,9 @@ fn build(dir: &Path, out: &Path, key: Option<&Path>) -> Result<()> {
         (manifest.to_pretty_json()?, false)
     };
 
+    if let Some(parent) = out.parent().filter(|parent| !parent.as_os_str().is_empty()) {
+        std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+    }
     std::fs::write(out, format!("{json}\n")).map_err(|e| format!("{}: {e}", out.display()))?;
     println!(
         "wrote {} ({} apps, {})",
@@ -119,5 +122,13 @@ fn write_private_key(path: &Path, contents: &str) -> Result<()> {
 
 #[cfg(not(unix))]
 fn write_private_key(path: &Path, contents: &str) -> Result<()> {
-    std::fs::write(path, contents).map_err(|e| format!("{}: {e}", path.display()).into())
+    use std::io::Write;
+
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+        .map_err(|e| format!("{}: {e}", path.display()))?;
+    file.write_all(contents.as_bytes())
+        .map_err(|e| format!("{}: {e}", path.display()).into())
 }

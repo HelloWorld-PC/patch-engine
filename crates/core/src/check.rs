@@ -1,11 +1,17 @@
 //! Compare installed versions with the latest catalog versions.
 
 use std::fmt;
+use std::time::Duration;
+
+use tokio::time::{timeout_at, Instant};
 
 use crate::catalog::App;
 use crate::version::compare;
 use crate::version_source::Fetcher;
 use crate::Result;
+
+/// Overall budget for one `check` run, so one slow vendor cannot stall it.
+pub const CHECK_DEADLINE: Duration = Duration::from_secs(60);
 
 /// Outcome of checking one app.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -74,13 +80,15 @@ pub fn evaluate(app: &App, installed: Option<String>, latest: Result<String>) ->
     }
 }
 
-/// Check every app, one at a time. An app-level error becomes an `Error` row.
+/// Check every app, one at a time, within [`CHECK_DEADLINE`]. An app-level
+/// error becomes an `Error` row.
 pub async fn check_apps(
     apps: &[App],
     fetcher: &Fetcher,
     installed_version: impl Fn(&App) -> Result<Option<String>>,
 ) -> Vec<CheckRow> {
     let mut rows = Vec::with_capacity(apps.len());
+    let deadline = Instant::now() + CHECK_DEADLINE;
 
     for app in apps {
         let installed = match installed_version(app) {
@@ -98,11 +106,22 @@ pub async fn check_apps(
             }
         };
 
-        let latest = fetcher.latest(&app.version_source).await;
+        let latest = if Instant::now() >= deadline {
+            Err(deadline_error())
+        } else {
+            match timeout_at(deadline, fetcher.latest(&app.version_source)).await {
+                Ok(result) => result,
+                Err(_) => Err(deadline_error()),
+            }
+        };
         rows.push(evaluate(app, installed, latest));
     }
 
     rows
+}
+
+fn deadline_error() -> Box<dyn std::error::Error + Send + Sync> {
+    format!("check deadline of {}s exceeded", CHECK_DEADLINE.as_secs()).into()
 }
 
 #[cfg(test)]

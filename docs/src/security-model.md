@@ -31,7 +31,8 @@ easy to review.
 The catalog is compiled to JSON and signed with Ed25519. A release build embeds
 the public key with `PATCH_ENGINE_CATALOG_PUBKEY`; an unsigned or tampered
 manifest is refused. The private key never goes in the repo. A directory of
-TOML files is accepted only for development and is logged as unsigned.
+TOML files is accepted only in debug builds; release builds require a signed
+manifest and an embedded public key.
 
 ## Not yet implemented
 

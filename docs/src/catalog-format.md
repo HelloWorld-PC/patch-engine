@@ -38,7 +38,7 @@ json_pointer = "/version"
 | `expected_team_id` | yes | Apple Team ID the app must be signed with |
 | `sha256` | no | Expected SHA-256 of the downloaded file, 64 hex characters |
 | `blocking_processes` | no | Process names that must be quit before installing |
-| `min_os` | no | Minimum macOS version, for example `15.0` |
+| `min_os` | no | Minimum macOS version, for example `15.0` (parsed now; enforced in a later phase) |
 | `download_url` | yes | At least one of `arm64`, `x86_64`, `universal` |
 | `version_source` | yes | Where the latest version comes from |
 
@@ -53,6 +53,14 @@ universal = "https://example.com/App-universal.dmg"
 
 Use `universal` when one file covers both architectures. The engine prefers an
 exact architecture match and falls back to `universal`.
+
+## Installed version
+
+The engine reads `CFBundleShortVersionString` from `Contents/Info.plist` and
+falls back to `CFBundleVersion` only when the short version is missing. The
+`version_source` must resolve the same numbering scheme, normally the short
+version; mixing a short version with a build number can make an app look
+permanently up to date.
 
 ## Version sources
 
@@ -128,8 +136,15 @@ patch-engine catalog verify catalog.json --key keys/catalog.pub
 ```
 
 The signature covers the canonical JSON of `{ schema_version, apps }`, with
-apps sorted by `id`. Changing any field invalidates the signature. The private
-key stays offline; the public key is embedded in a release build:
+apps sorted by `id`. Changing any field invalidates the signature, and a
+manifest with an unsupported `schema_version` is refused.
+
+This encoding is a wire format. Renaming or reordering fields, changing serde
+attributes, or adding a field changes the signed bytes; re-sign and redistribute
+the catalog. A pinned vector in `crates/core/src/manifest.rs` catches accidental
+changes.
+
+The private key stays offline; the public key is embedded in a release build:
 
 ```sh
 PATCH_ENGINE_CATALOG_PUBKEY=$(cat keys/catalog.pub) cargo build --release

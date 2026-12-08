@@ -28,8 +28,8 @@ Things to know:
   [Security model](security-model.md#signing-and-notarization).
 - The pkg has no postinstall script, so the LaunchDaemon loads at next boot.
   The helper is a stub that exits with code 1.
-- The pkg does not install a catalog. Pass `--catalog <DIR|FILE|URL>` to point
-  `patch-engine check` at one.
+- The pkg does not install a catalog. Point `--catalog` at a signed manifest
+  file or URL; release builds refuse an unsigned TOML directory.
 
 ## Trying it from Jamf Pro
 

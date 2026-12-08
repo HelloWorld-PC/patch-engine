@@ -1,5 +1,7 @@
 //! Compiled catalog manifest and its Ed25519 signature.
 
+use std::cmp::Ordering;
+use std::collections::HashSet;
 use std::path::Path;
 
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
@@ -12,6 +14,10 @@ use crate::Result;
 
 /// Bumped when the manifest shape changes incompatibly.
 pub const SCHEMA_VERSION: u32 = 1;
+
+/// Unsigned TOML directories are a development convenience, never a release
+/// fallback. This is the single policy switch, tested in both directions.
+pub const ALLOW_UNSIGNED_DIRS: bool = cfg!(debug_assertions);
 
 /// All catalog entries in one document.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -38,6 +44,35 @@ impl Manifest {
     pub fn to_pretty_json(&self) -> Result<String> {
         Ok(serde_json::to_string_pretty(self)?)
     }
+
+    /// Reject a manifest written for a different schema version.
+    pub fn check_schema_version(&self) -> Result<()> {
+        match self.schema_version.cmp(&SCHEMA_VERSION) {
+            Ordering::Equal => Ok(()),
+            Ordering::Greater => Err(format!(
+                "catalog schema version {} is newer than this build supports ({}); upgrade patch-engine",
+                self.schema_version, SCHEMA_VERSION
+            )
+            .into()),
+            Ordering::Less => Err(format!(
+                "catalog schema version {} is no longer supported (expected {})",
+                self.schema_version, SCHEMA_VERSION
+            )
+            .into()),
+        }
+    }
+
+    /// Run the same entry checks as the directory loader.
+    pub fn validate(&self) -> Result<()> {
+        let mut ids = HashSet::new();
+        for app in &self.apps {
+            app.validate()?;
+            if !ids.insert(app.id.as_str()) {
+                return Err(format!("duplicate app id {:?}", app.id).into());
+            }
+        }
+        Ok(())
+    }
 }
 
 /// A manifest plus its detached Ed25519 signature, both in one JSON file.
@@ -53,7 +88,9 @@ impl SignedManifest {
         let bytes = self.manifest.to_bytes()?;
         let signature = decode_signature(&self.signature)?;
         key.verify(&bytes, &signature)
-            .map_err(|_| "catalog signature does not match".into())
+            .map_err(|_| "catalog signature does not match")?;
+        self.manifest.check_schema_version()?;
+        self.manifest.validate()
     }
 
     pub fn to_pretty_json(&self) -> Result<String> {
@@ -144,6 +181,15 @@ pub async fn load_catalog(
     key: Option<&VerifyingKey>,
     fetcher: &Fetcher,
 ) -> Result<(Manifest, bool)> {
+    load_catalog_with(source, key, fetcher, ALLOW_UNSIGNED_DIRS).await
+}
+
+async fn load_catalog_with(
+    source: &str,
+    key: Option<&VerifyingKey>,
+    fetcher: &Fetcher,
+    allow_unsigned_dirs: bool,
+) -> Result<(Manifest, bool)> {
     if source.starts_with("http://") || source.starts_with("https://") {
         let key = key.ok_or("signed catalog requires a public key")?;
         let body = fetcher.text(source).await?;
@@ -155,8 +201,16 @@ pub async fn load_catalog(
 
     let path = Path::new(source);
     if path.is_dir() {
+        if !allow_unsigned_dirs {
+            return Err(
+                "release builds require a signed catalog manifest; an unsigned TOML directory is only accepted in debug builds"
+                    .into(),
+            );
+        }
         let apps = catalog::load_dir(path)?;
-        return Ok((Manifest::from_apps(apps), false));
+        let manifest = Manifest::from_apps(apps);
+        manifest.validate()?;
+        return Ok((manifest, false));
     }
     if path.is_file() {
         let key = key.ok_or("signed catalog requires a public key")?;
@@ -224,8 +278,39 @@ fn hex_nibble(byte: u8) -> Result<u8> {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+    use std::path::PathBuf;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
     use super::*;
     use crate::catalog::{DownloadUrls, InstallerType, VersionSource};
+
+    const VALID_TOML: &str = r#"
+        id = "slack"
+        name = "Slack"
+        bundle_id = "com.tinyspeck.slackmacgap"
+        install_path = "/Applications/Slack.app"
+        installer_type = "pkg"
+        expected_team_id = "BQR82RBBHL"
+
+        [download_url]
+        universal = "https://example.com/Slack-1.2.3.pkg"
+
+        [version_source]
+        type = "fixed_url"
+        url = "https://example.com/Slack-1.2.3.pkg"
+    "#;
+
+    fn temp_dir(name: &str) -> PathBuf {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        std::env::temp_dir().join(format!(
+            "patch-engine-manifest-{name}-{}-{stamp}",
+            std::process::id()
+        ))
+    }
 
     fn app(id: &str) -> App {
         App {
@@ -318,5 +403,171 @@ mod tests {
         let manifest = Manifest::from_apps(vec![app("slack")]);
         let json = manifest.to_pretty_json().unwrap();
         assert!(serde_json::from_str::<SignedManifest>(&json).is_err());
+    }
+
+    #[test]
+    fn refuses_a_newer_schema_version() {
+        let (signing, verifying) = generate_keypair();
+        let mut manifest = Manifest::from_apps(vec![app("slack")]);
+        manifest.schema_version = SCHEMA_VERSION + 1;
+        let signed = sign(&manifest, &signing).unwrap();
+        let error = signed.verify(&verifying).unwrap_err().to_string();
+        assert!(error.contains("newer"));
+    }
+
+    #[test]
+    fn refuses_an_older_schema_version() {
+        let (signing, verifying) = generate_keypair();
+        let mut manifest = Manifest::from_apps(vec![app("slack")]);
+        manifest.schema_version = 0;
+        let signed = sign(&manifest, &signing).unwrap();
+        let error = signed.verify(&verifying).unwrap_err().to_string();
+        assert!(error.contains("no longer supported"));
+    }
+
+    #[test]
+    fn refuses_invalid_apps_in_a_signed_manifest() {
+        let (signing, verifying) = generate_keypair();
+        let mut invalid = app("slack");
+        invalid.install_path = "relative".into();
+        let signed = sign(&Manifest::from_apps(vec![invalid]), &signing).unwrap();
+        assert!(signed.verify(&verifying).is_err());
+    }
+
+    #[test]
+    fn refuses_duplicate_ids_in_a_signed_manifest() {
+        let (signing, verifying) = generate_keypair();
+        let signed = sign(
+            &Manifest::from_apps(vec![app("slack"), app("slack")]),
+            &signing,
+        )
+        .unwrap();
+        let error = signed.verify(&verifying).unwrap_err().to_string();
+        assert!(error.contains("duplicate"));
+    }
+
+    #[test]
+    fn pinned_manifest_vector() {
+        let manifest = Manifest::from_apps(vec![app("slack")]);
+        let json = String::from_utf8(manifest.to_bytes().unwrap()).unwrap();
+        assert_eq!(
+            json,
+            r#"{"schema_version":1,"apps":[{"id":"slack","name":"App slack","bundle_id":"com.example.slack","install_path":"/Applications/App slack.app","version_source":{"type":"fixed_url","url":"https://example.com/App-1.2.3.dmg"},"download_url":{"universal":"https://example.com/App-1.2.3.dmg"},"installer_type":"dmg","expected_team_id":"BQR82RBBHL","blocking_processes":[]}]}"#
+        );
+        let signing = SigningKey::from_bytes(&[7u8; 32]);
+        let verifying = signing.verifying_key();
+        let signed = sign(&manifest, &signing).unwrap();
+        assert_eq!(
+            signed.signature,
+            "0714f7a8c9540db5e5940e555b5822de05c5d9d374238386fc0a29af475079301c9afb230e728ffcbe2c79e81c8e7be8a05d892e5050c5d86b67f851809e7407"
+        );
+        signed.verify(&verifying).unwrap();
+    }
+
+    #[tokio::test]
+    async fn load_catalog_accepts_a_directory_only_when_allowed() {
+        let dir = temp_dir("dir");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("slack.toml"), VALID_TOML).unwrap();
+        let fetcher = Fetcher::new().unwrap();
+        let source = dir.to_str().unwrap();
+
+        let (manifest, signed) = load_catalog_with(source, None, &fetcher, true)
+            .await
+            .unwrap();
+        assert!(!signed);
+        assert_eq!(manifest.apps.len(), 1);
+
+        let error = load_catalog_with(source, None, &fetcher, false)
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("signed catalog"));
+
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn load_catalog_accepts_a_signed_manifest() {
+        let dir = temp_dir("signed");
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("catalog.json");
+        let (signing, verifying) = generate_keypair();
+        let signed = sign(&Manifest::from_apps(vec![app("slack")]), &signing).unwrap();
+        fs::write(&path, signed.to_pretty_json().unwrap()).unwrap();
+        let fetcher = Fetcher::new().unwrap();
+
+        let (manifest, is_signed) =
+            load_catalog_with(path.to_str().unwrap(), Some(&verifying), &fetcher, false)
+                .await
+                .unwrap();
+        assert!(is_signed);
+        assert_eq!(manifest.apps.len(), 1);
+
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn load_catalog_rejects_a_tampered_manifest() {
+        let dir = temp_dir("tampered");
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("catalog.json");
+        let (signing, verifying) = generate_keypair();
+        let mut signed = sign(&Manifest::from_apps(vec![app("slack")]), &signing).unwrap();
+        signed.manifest.apps[0].name = "Tampered".into();
+        fs::write(&path, signed.to_pretty_json().unwrap()).unwrap();
+        let fetcher = Fetcher::new().unwrap();
+
+        let error = load_catalog_with(path.to_str().unwrap(), Some(&verifying), &fetcher, false)
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("signature"));
+
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn load_catalog_rejects_the_wrong_key() {
+        let dir = temp_dir("wrong-key");
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("catalog.json");
+        let (signing, _) = generate_keypair();
+        let (_, other_verifying) = generate_keypair();
+        let signed = sign(&Manifest::from_apps(vec![app("slack")]), &signing).unwrap();
+        fs::write(&path, signed.to_pretty_json().unwrap()).unwrap();
+        let fetcher = Fetcher::new().unwrap();
+
+        let error = load_catalog_with(
+            path.to_str().unwrap(),
+            Some(&other_verifying),
+            &fetcher,
+            false,
+        )
+        .await
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains("signature"));
+
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn load_catalog_rejects_a_missing_key() {
+        let dir = temp_dir("missing-key");
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("catalog.json");
+        let (signing, _) = generate_keypair();
+        let signed = sign(&Manifest::from_apps(vec![app("slack")]), &signing).unwrap();
+        fs::write(&path, signed.to_pretty_json().unwrap()).unwrap();
+        let fetcher = Fetcher::new().unwrap();
+
+        let error = load_catalog_with(path.to_str().unwrap(), None, &fetcher, false)
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("requires a public key"));
+
+        fs::remove_dir_all(dir).unwrap();
     }
 }

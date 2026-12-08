@@ -11,6 +11,7 @@ use crate::catalog::VersionSource;
 use crate::Result;
 
 const TIMEOUT: Duration = Duration::from_secs(20);
+const MAX_BODY: usize = 10 * 1024 * 1024;
 
 /// HTTP client used for version lookups.
 ///
@@ -38,9 +39,9 @@ impl Fetcher {
         })
     }
 
-    /// Fetch a URL as text, failing on a non-2xx status.
+    /// Fetch a URL as text, failing on a non-2xx status or an oversized body.
     pub async fn text(&self, url: &str) -> Result<String> {
-        let response = self
+        let mut response = self
             .client
             .get(url)
             .send()
@@ -50,10 +51,23 @@ impl Fetcher {
         if !status.is_success() {
             return Err(format!("{url}: HTTP {status}").into());
         }
-        response
-            .text()
-            .await
-            .map_err(|e| format!("{url}: {e}").into())
+        if response
+            .content_length()
+            .is_some_and(|len| len > MAX_BODY as u64)
+        {
+            return Err(format!("{url}: response larger than {MAX_BODY} bytes").into());
+        }
+
+        let mut body = Vec::new();
+        while let Some(chunk) = response.chunk().await.map_err(|e| format!("{url}: {e}"))? {
+            if body.len() + chunk.len() > MAX_BODY {
+                return Err(format!("{url}: response larger than {MAX_BODY} bytes").into());
+            }
+            body.extend_from_slice(chunk.as_ref());
+        }
+
+        let text = String::from_utf8(body).map_err(|e| format!("{url}: {e}"))?;
+        Ok(text)
     }
 
     /// Resolve the latest version for one catalog entry.

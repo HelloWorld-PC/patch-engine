@@ -8,6 +8,12 @@ mod imp {
     use patch_engine_core::{App, Result};
 
     /// Read the installed version from the app's `Info.plist`.
+    ///
+    /// Prefers `CFBundleShortVersionString` and falls back to
+    /// `CFBundleVersion` only when the short version is missing. A catalog's
+    /// `version_source` must resolve the same numbering scheme, normally the
+    /// short version; mixing a short version with a build number can make an
+    /// app look permanently up to date.
     pub fn installed_version(app: &App, user_mode: bool) -> Result<Option<String>> {
         installed_version_at(&app.install_path(user_mode))
     }

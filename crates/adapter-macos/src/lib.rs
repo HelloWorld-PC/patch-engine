@@ -43,6 +43,7 @@ mod imp {
                 }
                 plist_version(app_path, InstalledVersionKey::Short)
             }
+            InstalledVersionKey::Java => java_version(app_path),
         }
     }
 
@@ -61,7 +62,9 @@ mod imp {
         let keys: &[&str] = match key {
             InstalledVersionKey::Short => &["CFBundleShortVersionString", "CFBundleVersion"],
             InstalledVersionKey::Bundle => &["CFBundleVersion"],
-            InstalledVersionKey::Node | InstalledVersionKey::Python => return Ok(None),
+            InstalledVersionKey::Node | InstalledVersionKey::Python | InstalledVersionKey::Java => {
+                return Ok(None)
+            }
         };
         for key in keys {
             if let Some(version) = dict.get(key).and_then(plist::Value::as_string) {
@@ -115,6 +118,22 @@ mod imp {
             }
         }
         None
+    }
+
+    fn java_version(app_path: &Path) -> Result<Option<String>> {
+        let release = app_path.join("Contents/Home/release");
+        if let Ok(text) = std::fs::read_to_string(&release) {
+            for line in text.lines() {
+                let Some(value) = line.trim().strip_prefix("JAVA_VERSION=") else {
+                    continue;
+                };
+                let value = value.trim().trim_matches('"');
+                if !value.is_empty() {
+                    return Ok(Some(value.to_string()));
+                }
+            }
+        }
+        plist_version(app_path, InstalledVersionKey::Short)
     }
 
     /// Check that the app at `path` is signed by the Team ID in the catalog.
@@ -297,6 +316,23 @@ mod tests {
             )
             .unwrap(),
             Some("3.14.11".into())
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn reads_java_from_the_release_file() {
+        let root = temp_dir("java");
+        let jdk = root.join("temurin-25.jdk");
+        fs::create_dir_all(jdk.join("Contents/Home")).unwrap();
+        fs::write(
+            jdk.join("Contents/Home/release"),
+            "IMPLEMENTOR=\"Eclipse Adoptium\"\nJAVA_VERSION=\"25.0.5.1\"\n",
+        )
+        .unwrap();
+        assert_eq!(
+            installed_version_at(&jdk, InstalledVersionKey::Java).unwrap(),
+            Some("25.0.5.1".into())
         );
         fs::remove_dir_all(root).unwrap();
     }

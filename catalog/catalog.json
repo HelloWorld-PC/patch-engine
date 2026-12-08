@@ -183,6 +183,28 @@
         ]
       },
       {
+        "id": "java-25",
+        "name": "Java 25 (Temurin)",
+        "bundle_id": "net.java.openjdk.jdk",
+        "install_path": "/Library/Java/JavaVirtualMachines/temurin-25.jdk",
+        "version_source": {
+          "type": "redirect_header",
+          "url": "https://api.adoptium.net/v3/installer/latest/25/ga/mac/aarch64/jdk/hotspot/normal/eclipse",
+          "header": "location"
+        },
+        "download_url": {
+          "arm64": "https://api.adoptium.net/v3/installer/latest/25/ga/mac/aarch64/jdk/hotspot/normal/eclipse",
+          "x86_64": "https://api.adoptium.net/v3/installer/latest/25/ga/mac/x64/jdk/hotspot/normal/eclipse"
+        },
+        "installer_type": "pkg",
+        "expected_team_id": "JCDTMS22B4",
+        "installed_version_key": "java",
+        "blocking_processes": [
+          "java"
+        ],
+        "min_os": "11.0"
+      },
+      {
         "id": "microsoft-edge",
         "name": "Microsoft Edge",
         "bundle_id": "com.microsoft.edgemac",
@@ -281,5 +303,5 @@
       }
     ]
   },
-  "signature": "2fe2e9b8b8fb714aa4a9ffebd392e87c85b9fbaad4a24254e8a081337e8e83ac6b7a8de46f630193dafba5212ba76c76d20d53c1a5fad37dd198552fe0dde40e"
+  "signature": "19434bead1558044ba4af05eeb6709b1369b7cc4764c45997f83e80daa938032b65d96e14495a697f2486668c3e87e957c5ab5cfb3cd538512214c639dc8d907"
 }

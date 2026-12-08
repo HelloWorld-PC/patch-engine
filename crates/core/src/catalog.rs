@@ -125,6 +125,8 @@ pub enum InstalledVersionKey {
     Node,
     /// `.../Versions/3.x/bin/python3 --version`, for python.org frameworks.
     Python,
+    /// `Contents/Home/release`, for Temurin JDK pkg installs.
+    Java,
 }
 
 impl InstalledVersionKey {
@@ -134,6 +136,7 @@ impl InstalledVersionKey {
             Self::Bundle => "bundle",
             Self::Node => "node",
             Self::Python => "python",
+            Self::Java => "java",
         }
     }
 
@@ -143,6 +146,7 @@ impl InstalledVersionKey {
             "bundle" => Some(Self::Bundle),
             "node" => Some(Self::Node),
             "python" => Some(Self::Python),
+            "java" => Some(Self::Java),
             _ => None,
         }
     }
@@ -422,6 +426,10 @@ mod tests {
             Some(InstalledVersionKey::Python)
         );
         assert_eq!(InstalledVersionKey::Node.as_str(), "node");
+        assert_eq!(
+            InstalledVersionKey::parse("java"),
+            Some(InstalledVersionKey::Java)
+        );
     }
 
     #[test]

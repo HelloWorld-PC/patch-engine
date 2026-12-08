@@ -41,7 +41,7 @@ not `--catalog-key`.
 ```
 
 ```text
-ok: 14 apps, schema version 1
+ok: 15 apps, schema version 1
 ```
 
 Debug builds can use the committed key with `--catalog-key catalog/catalog.pub`.

@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 - Python and Node installed-version probes: `installed_version_key = "python"` runs the python.org framework binary, and `"node"` runs `/usr/local/bin/node --version`.
+- Java 25 LTS (Temurin) catalog entry with a live Adoptium installer redirect and a `release`-file version probe; pkg installs now allow the managed `/Library` and `/usr/local` paths.
 - New docs landing page and custom mdBook theme with a quickstart, grouped guides/reference navigation, install tabs and a hero terminal.
 - No-root mode guide, troubleshooting page and the v0.1 release checklist.
 - `status --json` and the protocol `StatusReport`: engine version, last run, pending updates, deferrals left and last error, read from the state file without network access.

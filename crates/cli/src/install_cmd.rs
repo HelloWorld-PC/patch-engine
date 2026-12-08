@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use patch_engine_core::Result;
+use patch_engine_core::{Fetcher, Result};
 
 #[cfg(target_os = "macos")]
 use patch_engine_core::{App, InstallerType};
@@ -11,6 +11,14 @@ use patch_engine_protocol::helper::InstallRequest;
 
 #[cfg(target_os = "macos")]
 use crate::catalog_load;
+
+/// Result of one app install, shared by `install`, `run` and `plan`.
+#[cfg(target_os = "macos")]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct InstallSummary {
+    pub message: String,
+    pub installed: bool,
+}
 
 pub async fn run(
     source: &str,
@@ -55,6 +63,26 @@ async fn run_macos(
         return Ok(());
     }
 
+    let summary = install_app(&fetcher, app, user_mode).await?;
+    println!("{}", summary.message);
+    Ok(())
+}
+
+/// Download, verify and install one app.
+#[cfg(target_os = "macos")]
+pub(crate) async fn install_app(
+    fetcher: &Fetcher,
+    app: &App,
+    user_mode: bool,
+) -> Result<InstallSummary> {
+    let arch = std::env::consts::ARCH;
+    let url = app
+        .download_url
+        .for_arch(arch)
+        .ok_or_else(|| format!("{}: no download URL for {arch}", app.id))?;
+
+    let staging = patch_engine_macos::cache_dir()?.join(&app.id);
+    let artifact = staging.join(format!("{}.{}", app.id, extension(app.installer_type)));
     std::fs::create_dir_all(&staging).map_err(|e| format!("{}: {e}", staging.display()))?;
 
     println!("downloading {url}");
@@ -81,24 +109,23 @@ async fn run_macos(
         installer_type: app.installer_type,
     };
 
-    if user_mode {
+    let summary = if user_mode {
         let outcome = patch_engine_macos::install(app, &download.path, user_mode)?;
         match outcome {
-            patch_engine_macos::InstallOutcome::Installed { path, version } => {
-                match version {
-                    Some(version) => {
-                        println!("installed {} {} at {}", app.name, version, path.display())
-                    }
-                    None => println!("installed {} at {}", app.name, path.display()),
-                }
-                cleanup(&staging, &download.path);
-            }
-            patch_engine_macos::InstallOutcome::RequiresHelper { reason } => {
-                // The artifact is user-owned. Phase 3 re-downloads into the
-                // helper's root-owned staging path and re-verifies it there.
-                println!("not installed: {reason}");
-                cleanup(&staging, &download.path);
-            }
+            patch_engine_macos::InstallOutcome::Installed { path, version } => match version {
+                Some(version) => InstallSummary {
+                    message: format!("installed {} {} at {}", app.name, version, path.display()),
+                    installed: true,
+                },
+                None => InstallSummary {
+                    message: format!("installed {} at {}", app.name, path.display()),
+                    installed: true,
+                },
+            },
+            patch_engine_macos::InstallOutcome::RequiresHelper { reason } => InstallSummary {
+                message: format!("not installed: {reason}"),
+                installed: false,
+            },
         }
     } else {
         // The engine verifies once; the helper re-verifies in its own
@@ -118,10 +145,14 @@ async fn run_macos(
         if !response.ok {
             return Err(format!("helper refused: {}", response.message).into());
         }
-        println!("{}", response.message);
-        cleanup(&staging, &download.path);
-    }
-    Ok(())
+        InstallSummary {
+            message: response.message,
+            installed: true,
+        }
+    };
+
+    cleanup(&staging, &download.path);
+    Ok(summary)
 }
 
 #[cfg(target_os = "macos")]

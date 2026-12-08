@@ -1,0 +1,277 @@
+//! Deferral, deadline and quiet-hours policy for `run`.
+//!
+//! The defaults match the PoC spec. The dialog and installer stay in the macOS
+//! adapter; this module only decides whether a prompt is due and what a
+//! deferral means.
+
+use chrono::{DateTime, Days, Local, TimeZone, Timelike};
+
+use crate::state::AppState;
+
+/// How long the user may defer one update.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeferChoice {
+    Hour,
+    FourHours,
+    Tomorrow,
+}
+
+/// Admin policy. Phase 6 reads the same values from the configuration profile.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PolicyConfig {
+    pub max_deferrals: u32,
+    pub deadline_days: i64,
+    pub countdown_seconds: u64,
+    pub quiet_start_hour: u32,
+    pub quiet_end_hour: u32,
+}
+
+impl Default for PolicyConfig {
+    fn default() -> Self {
+        Self {
+            max_deferrals: 3,
+            deadline_days: 5,
+            countdown_seconds: 300,
+            quiet_start_hour: 19,
+            quiet_end_hour: 8,
+        }
+    }
+}
+
+impl PolicyConfig {
+    /// Defaults with a test-friendly countdown override.
+    ///
+    /// `PATCH_ENGINE_COUNTDOWN_SECONDS` is intended for manual deadline tests;
+    /// it does not change the other policy values.
+    pub fn from_env() -> Self {
+        let mut config = Self::default();
+        if let Ok(raw) = std::env::var("PATCH_ENGINE_COUNTDOWN_SECONDS") {
+            if let Ok(seconds) = raw.trim().parse::<u64>() {
+                config.countdown_seconds = seconds.max(1);
+            }
+        }
+        config
+    }
+}
+
+/// How many deferrals the user still has for this update.
+pub fn remaining_deferrals(app: &AppState, config: &PolicyConfig) -> u32 {
+    config.max_deferrals.saturating_sub(app.deferrals)
+}
+
+/// Unix time when this update becomes mandatory.
+pub fn deadline_at(first_prompt_at: i64, config: &PolicyConfig) -> i64 {
+    first_prompt_at.saturating_add(config.deadline_days.saturating_mul(86_400))
+}
+
+/// Whether the deadline has passed.
+pub fn deadline_reached(app: &AppState, now_unix: i64, config: &PolicyConfig) -> bool {
+    app.first_prompt_at
+        .is_some_and(|first| now_unix >= deadline_at(first, config))
+}
+
+/// Whether this update must use the countdown dialog.
+///
+/// The countdown starts after all deferrals are used or after the deadline.
+pub fn countdown_due(app: &AppState, now_unix: i64, config: &PolicyConfig) -> bool {
+    app.first_prompt_at.is_some()
+        && (remaining_deferrals(app, config) == 0 || deadline_reached(app, now_unix, config))
+}
+
+/// Whether a deferred update is due again.
+pub fn is_due(app: &AppState, now_unix: i64) -> bool {
+    app.defer_until.is_none_or(|until| now_unix >= until)
+}
+
+/// Record the first prompt for the current update.
+pub fn record_first_prompt(app: &mut AppState, now_unix: i64) {
+    if app.first_prompt_at.is_none() {
+        app.first_prompt_at = Some(now_unix);
+    }
+}
+
+/// Apply a deferral. Returns false when no deferrals are left.
+pub fn record_deferral(
+    app: &mut AppState,
+    now: DateTime<Local>,
+    choice: DeferChoice,
+    config: &PolicyConfig,
+) -> bool {
+    if remaining_deferrals(app, config) == 0 {
+        return false;
+    }
+    app.deferrals = app.deferrals.saturating_add(1);
+    app.defer_until = Some(defer_until(now, choice, config));
+    true
+}
+
+/// Unix time a deferral lasts until.
+pub fn defer_until(now: DateTime<Local>, choice: DeferChoice, config: &PolicyConfig) -> i64 {
+    match choice {
+        DeferChoice::Hour => now.timestamp().saturating_add(3_600),
+        DeferChoice::FourHours => now.timestamp().saturating_add(4 * 3_600),
+        DeferChoice::Tomorrow => tomorrow_morning(now, config),
+    }
+}
+
+fn tomorrow_morning(now: DateTime<Local>, config: &PolicyConfig) -> i64 {
+    let hour = config.quiet_end_hour.min(23);
+    let date = now.date_naive().checked_add_days(Days::new(1));
+    let fallback = now.timestamp().saturating_add(86_400);
+    let Some(date) = date else {
+        return fallback;
+    };
+    let Some(naive) = date.and_hms_opt(hour, 0, 0) else {
+        return fallback;
+    };
+    Local
+        .from_local_datetime(&naive)
+        .earliest()
+        .or_else(|| Local.from_local_datetime(&naive).latest())
+        .map(|time| time.timestamp())
+        .unwrap_or(fallback)
+}
+
+/// Whether the local clock is inside quiet hours.
+///
+/// The window wraps midnight when the start hour is later than the end hour.
+/// Quiet hours are disabled when both values are equal.
+pub fn is_quiet_hours(now: DateTime<Local>, config: &PolicyConfig) -> bool {
+    let hour = now.hour();
+    let start = config.quiet_start_hour.min(23);
+    let end = config.quiet_end_hour.min(23);
+    match start.cmp(&end) {
+        std::cmp::Ordering::Equal => false,
+        std::cmp::Ordering::Less => hour >= start && hour < end,
+        std::cmp::Ordering::Greater => hour >= start || hour < end,
+    }
+}
+
+/// Format a Unix timestamp for a human-readable log line.
+pub fn display_time(timestamp: i64) -> String {
+    DateTime::from_timestamp(timestamp, 0)
+        .map(|time| {
+            time.with_timezone(&Local)
+                .format("%Y-%m-%d %H:%M")
+                .to_string()
+        })
+        .unwrap_or_else(|| timestamp.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn at(hour: u32, minute: u32) -> DateTime<Local> {
+        Local
+            .with_ymd_and_hms(2026, 12, 9, hour, minute, 0)
+            .single()
+            .unwrap()
+    }
+
+    fn config() -> PolicyConfig {
+        PolicyConfig::default()
+    }
+
+    #[test]
+    fn quiet_hours_wrap_midnight() {
+        assert!(!is_quiet_hours(at(18, 59), &config()));
+        assert!(is_quiet_hours(at(19, 0), &config()));
+        assert!(is_quiet_hours(at(7, 59), &config()));
+        assert!(!is_quiet_hours(at(8, 0), &config()));
+    }
+
+    #[test]
+    fn equal_quiet_hours_disable_the_window() {
+        let config = PolicyConfig {
+            quiet_start_hour: 8,
+            quiet_end_hour: 8,
+            ..PolicyConfig::default()
+        };
+        assert!(!is_quiet_hours(at(8, 0), &config));
+    }
+
+    #[test]
+    fn deadline_is_five_days_after_the_first_prompt() {
+        let first = 1_700_000_000;
+        assert_eq!(deadline_at(first, &config()), first + 5 * 86_400);
+        let mut app = AppState {
+            first_prompt_at: Some(first),
+            ..AppState::default()
+        };
+        assert!(!deadline_reached(&app, first + 5 * 86_400 - 1, &config()));
+        assert!(deadline_reached(&app, first + 5 * 86_400, &config()));
+        app.first_prompt_at = None;
+        assert!(!deadline_reached(&app, first, &config()));
+    }
+
+    #[test]
+    fn countdown_starts_after_all_deferrals_or_the_deadline() {
+        let mut app = AppState {
+            first_prompt_at: Some(1_700_000_000),
+            ..AppState::default()
+        };
+        assert!(!countdown_due(&app, 1_700_000_000, &config()));
+
+        app.deferrals = 3;
+        assert!(countdown_due(&app, 1_700_000_000, &config()));
+
+        app.deferrals = 0;
+        assert!(countdown_due(&app, 1_700_000_000 + 5 * 86_400, &config()));
+    }
+
+    #[test]
+    fn a_deferral_moves_the_next_attempt_and_uses_one_slot() {
+        let now = at(12, 0);
+        let mut app = AppState {
+            first_prompt_at: Some(now.timestamp()),
+            ..AppState::default()
+        };
+        assert_eq!(remaining_deferrals(&app, &config()), 3);
+        assert!(record_deferral(&mut app, now, DeferChoice::Hour, &config()));
+        assert_eq!(app.deferrals, 1);
+        assert_eq!(app.defer_until, Some(now.timestamp() + 3_600));
+        assert!(!is_due(&app, now.timestamp() + 3_599));
+        assert!(is_due(&app, now.timestamp() + 3_600));
+    }
+
+    #[test]
+    fn tomorrow_deferral_lands_at_eight_local() {
+        let now = at(20, 0);
+        let until = defer_until(now, DeferChoice::Tomorrow, &config());
+        let time = DateTime::from_timestamp(until, 0)
+            .unwrap()
+            .with_timezone(&Local);
+        assert_eq!(time.hour(), 8);
+        assert_eq!(
+            time.date_naive(),
+            now.date_naive().checked_add_days(Days::new(1)).unwrap()
+        );
+    }
+
+    #[test]
+    fn deferrals_stop_at_the_cap() {
+        let now = at(12, 0);
+        let mut app = AppState::default();
+        for _ in 0..3 {
+            assert!(record_deferral(
+                &mut app,
+                now,
+                DeferChoice::FourHours,
+                &config()
+            ));
+        }
+        assert!(!record_deferral(
+            &mut app,
+            now,
+            DeferChoice::FourHours,
+            &config()
+        ));
+        assert_eq!(app.deferrals, 3);
+    }
+
+    #[test]
+    fn display_time_is_stable() {
+        assert!(display_time(0).contains("1970") || display_time(0) == "0");
+    }
+}

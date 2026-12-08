@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `plan` and `run` commands: one prompt for pending apps, 1 hour / 4 hours / tomorrow deferrals, a five-day deadline, a five-minute countdown, and Cmd+Q as a one-hour deferral.
+- Silent installs for closed apps and for runs with no console user, with a swiftDialog banner after a silent install.
+- Quiet hours, best-effort Focus/presentation suppression, and blocking-process quit/force-quit before install.
+- Atomic state in `~/Library/Application Support/patch-engine/state.json` for deferrals, deadlines, last run and last error, plus `PATCH_ENGINE_NOW_UNIX` and shortened-countdown test overrides.
+- swiftDialog JSON/command-file driver, console-user detection, and process helpers in the macOS adapter.
 - Full catalog schema and loader: per-arch download URLs, installer types, expected Team ID, optional SHA-256, blocking processes, minimum macOS, and four version sources.
 - Ed25519-signed catalog manifests with `catalog keygen`, `catalog build` and `catalog verify`. Release builds embed the public key and refuse unsigned or tampered manifests.
 - `check` command: installed vs latest version, per-app status, and a working Slack entry.
@@ -33,6 +38,7 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 
 - Replaced the `list` command with `check` and expanded the catalog format.
+- `install` and `run` now share one download/verify/install path.
 - `Result` is now `Box<dyn Error + Send + Sync>`, so implementors of the core traits must return a `Send + Sync` error.
 - Release builds refuse unsigned catalog directories and require an embedded public key.
 - Catalog schema versions are checked on load, and signed manifests run the same validation as directory entries.

@@ -1,14 +1,16 @@
 # CLI usage
 
-The binary is `patch-engine`. Phase 3 provides `check`, `install`, the root
-helper and the catalog signing commands. `plan`, `run` and `status --json`
-come in later phases.
+The binary is `patch-engine`. Phase 5 provides `check`, `plan`, `run`,
+`install`, the root helper and the catalog signing commands. `status --json`
+comes in phase 6.
 
 ```text
 Usage: patch-engine [OPTIONS] <COMMAND>
 
 Commands:
   check    Check installed apps against the latest catalog versions
+  plan     Show what run would do without prompting or installing
+  run      Prompt for and install all pending updates
   install  Install one app from the catalog
   catalog  Catalog maintenance: keys, build, verify
   help     Print this message or the help of the given subcommand(s)
@@ -29,7 +31,7 @@ Options:
 | --- | --- | --- |
 | `--catalog <PATH\|URL>` | `catalog` | Directory of TOMLs (debug builds), signed manifest file, or signed manifest URL |
 | `--user-mode` | off | Use `~/Applications` for installs and installed-version lookups |
-| `--dry-run` | off | Print the `install` plan; `check` is read-only anyway |
+| `--dry-run` | off | Print the `install` or `run` plan without changing anything |
 | `--verbose` | off | Debug logging to stderr |
 | `--catalog-key <PATH>` | embedded key | Debug builds only: public key used to verify a signed manifest |
 
@@ -66,6 +68,84 @@ nothing.
 
 For the Slack entry, `--user-mode` looks at `~/Applications/Slack.app` instead
 of `/Applications/Slack.app`.
+
+## `patch-engine plan`
+
+Shows what `run` would do for every pending app without prompting, downloading
+or writing state. It uses the same catalog check, deferral state and policy as
+`run`.
+
+```console
+$ patch-engine plan --catalog catalog/catalog.json --catalog-key catalog/catalog.pub
+state: /Users/you/Library/Application Support/patch-engine/state.json
+policy: 3 deferrals, 5 day deadline, 300s countdown, quiet 19:00-8:00
+console: you
+
+Slack   4.53.292 -> 4.53.304  install silently (not running)
+Claude  18.35363.2 -> 18.57950.0  prompt (3 deferrals left, deadline 2026-12-14 12:00)
+```
+
+The action is one of:
+
+| Action | Meaning |
+| --- | --- |
+| `install silently (no console user)` | Nobody is logged in; install without UI |
+| `install silently (not running)` | No blocking process is running; install without a prompt |
+| `skip: quiet hours` | A UI prompt would be shown, but quiet hours are active |
+| `skip: Focus or presentation` | A UI prompt would be shown, but Focus or a presentation is active |
+| `deferred until ...` | The user deferred this update until the shown time |
+| `countdown` | All deferrals are used or the deadline passed |
+| `prompt (...)` | The normal Update now / Defer dialog |
+
+`plan` is read-only; it is the same as `run --dry-run`.
+
+## `patch-engine run`
+
+Runs one full update cycle. That is what the LaunchAgent calls.
+
+1. Check every catalog app against its latest version.
+2. If nobody is logged in, install the pending updates silently.
+3. If a pending app has no blocking process running, install it silently and
+   show a short swiftDialog banner.
+4. If an app is running, show one dialog for all pending apps: **Update now** or
+   **Defer**. Defer opens a second dialog with **1 hour**, **4 hours** and
+   **Tomorrow** (08:00 local). Cmd+Q counts as a one-hour deferral.
+5. After three deferrals or five days after the first prompt, the update becomes
+   mandatory: a five-minute countdown runs and then the apps are updated.
+6. Quiet hours (19:00-08:00) and Focus/presenting suppress prompts, not silent
+   installs. Silent installs still happen when the app is closed.
+
+Blocking processes are asked to quit first (`osascript` and `killall -TERM`),
+then forced after a short wait. A blocked or failed install is retried on the
+next run with the reason in the state file.
+
+State is stored atomically in
+`~/Library/Application Support/patch-engine/state.json`. A malformed state file
+is an error rather than being overwritten, so a failed write cannot lose
+deferrals.
+
+### Policy defaults
+
+| Setting | Default |
+| --- | --- |
+| Deferrals per update | 3 |
+| Deadline after first prompt | 5 days |
+| Countdown | 5 minutes |
+| Quiet hours | 19:00-08:00 local |
+| Defer choices | 1 hour, 4 hours, tomorrow 08:00 |
+
+Phase 6 reads the same values from the `com.helloworldpc.patch-engine`
+configuration profile.
+
+### Testing overrides
+
+These are development helpers, not deployment settings:
+
+| Variable | Effect |
+| --- | --- |
+| `PATCH_ENGINE_NOW_UNIX` | Treat this Unix timestamp as the local clock; use it to test the five-day deadline in minutes |
+| `PATCH_ENGINE_COUNTDOWN_SECONDS` | Shorten the countdown dialog timer |
+| `PATCH_ENGINE_DIALOG` | Use a specific swiftDialog binary instead of `/usr/local/bin/dialog` |
 
 ## `patch-engine install <app>`
 
@@ -176,20 +256,21 @@ patch-engine check --catalog catalog/catalog.json
 
 | Code | Meaning |
 | --- | --- |
-| `0` | The command completed. `check` can still contain `update`, `not installed` or `error` rows; `install` can report a pkg as needing the helper |
-| `1` | Catalog, signature, network, Team ID, SHA-256 or other runtime error |
+| `0` | The command completed. `check` can still contain `update`, `not installed` or `error` rows; `install` can report a pkg as needing the helper; `run` records failed installs and retries them |
+| `1` | Catalog, signature, network, Team ID, SHA-256, dialog or other runtime error |
 | `2` | Usage error from the argument parser |
 
 ## Paths
 
 - Downloads: `~/Library/Caches/patch-engine/downloads/`
+- Dialog scratch files: `~/Library/Caches/patch-engine/downloads/dialog/`
+- State: `~/Library/Application Support/patch-engine/state.json`
 - Helper socket: `/var/run/patch-engine/helper.sock`
 - Helper staging: `/var/run/patch-engine/staging/`
 - Helper log: `/var/log/patch-engine-helper.log`
-- Engine state and logs: `~/Library/Application Support/patch-engine/` and
-  `~/Library/Logs/patch-engine/` (later phases)
+- Engine logs: stderr for now; `~/Library/Logs/patch-engine/` is phase 6
 
 ## Not implemented yet
 
-`plan`, `run` and `status --json` are later phases. The helper runs by hand
-with `sudo`; pkg and LaunchDaemon packaging is phase 6.
+`status --json`, Jamf profile keys, pkg/LaunchDaemon/LaunchAgent packaging and
+file logging are phase 6. The helper still runs by hand with `sudo`.

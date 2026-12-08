@@ -2,10 +2,13 @@
 
 pub mod catalog;
 pub mod check;
+pub mod clock;
 pub mod deferral;
 pub mod download;
 mod hex;
 pub mod manifest;
+pub mod policy;
+pub mod state;
 pub mod traits;
 pub mod version;
 pub mod version_source;
@@ -14,6 +17,8 @@ pub use catalog::{App, DownloadUrls, InstallerType, VersionSource};
 pub use check::{CheckRow, CheckStatus};
 pub use download::Download;
 pub use manifest::{Manifest, SignedManifest};
+pub use policy::{DeferChoice, PolicyConfig};
+pub use state::{AppState, State};
 pub use traits::{CatalogSource, LicenceCheck, PolicyRule, Reporter};
 pub use version_source::Fetcher;
 

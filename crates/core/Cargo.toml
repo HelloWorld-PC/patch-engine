@@ -11,6 +11,7 @@ homepage.workspace = true
 
 [dependencies]
 patch-engine-protocol.workspace = true
+chrono.workspace = true
 ed25519-dalek.workspace = true
 rand_core.workspace = true
 reqwest.workspace = true

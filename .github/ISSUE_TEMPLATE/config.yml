@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/HelloWorld-PC/patch-engine/security/advisories/new
+    about: A wrong Team ID accepted, a tampered catalog accepted, leaked credentials or a helper privilege issue. Please report privately.
+  - name: Documentation
+    url: https://helloworld-pc.github.io/patch-engine/
+    about: Install, architecture, catalog format and CLI usage.
+  - name: Catalog format
+    url: https://helloworld-pc.github.io/patch-engine/catalog-format.html
+    about: Every field, version source and signing step.

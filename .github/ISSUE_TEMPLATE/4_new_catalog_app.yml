@@ -1,0 +1,68 @@
+name: New catalog app
+description: An app the catalog should cover, or a correction to an existing entry
+title: "[Catalog] "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the suggestion. The most useful thing here is a verifiable Team ID and a stable download and version source. Read the [catalog format](https://helloworld-pc.github.io/patch-engine/catalog-format.html) first.
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Before you open this
+      options:
+        - label: "I searched [existing issues](https://github.com/HelloWorld-PC/patch-engine/issues?q=is%3Aissue) and this isn't one of them."
+          required: true
+        - label: "The app isn't already in `catalog/`."
+          required: true
+        - label: "I read the [catalog format](https://helloworld-pc.github.io/patch-engine/catalog-format.html)."
+          required: true
+  - type: input
+    id: app
+    attributes:
+      label: App name and bundle id
+      placeholder: "Slack, com.tinyspeck.slackmacgap"
+    validations:
+      required: true
+  - type: input
+    id: team
+    attributes:
+      label: Expected Team ID
+      description: "Output of `codesign -dv --verbose=4 /Applications/App.app` (`TeamIdentifier=`). Do not guess."
+      placeholder: "BQR82RBBHL"
+    validations:
+      required: true
+  - type: dropdown
+    id: installer
+    attributes:
+      label: Installer type
+      options:
+        - "dmg"
+        - "pkg"
+        - "zip"
+        - "pkg inside dmg"
+        - "Not sure"
+    validations:
+      required: true
+  - type: textarea
+    id: urls
+    attributes:
+      label: Download URLs
+      description: "Per architecture (arm64, x86_64 or universal), as stable vendor URLs rather than a one-off build."
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: version_source
+    attributes:
+      label: Version source
+      description: "One of `vendor_json`, `sparkle_feed`, `redirect_header` or `fixed_url`, with the URL and any JSON Pointer or header."
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: "Minimum macOS, blocking processes, pkg-only limitations, licence notes, links."

@@ -91,6 +91,7 @@ Commercial extensions build on the core traits; the open build works on its own.
 
 Full docs: <https://helloworld-pc.github.io/patch-engine/>
 
+- [Quickstart](https://helloworld-pc.github.io/patch-engine/quickstart.html)
 - [Install](https://helloworld-pc.github.io/patch-engine/install.html)
 - [CLI usage](https://helloworld-pc.github.io/patch-engine/cli-usage.html)
 - [Catalog format](https://helloworld-pc.github.io/patch-engine/catalog-format.html)

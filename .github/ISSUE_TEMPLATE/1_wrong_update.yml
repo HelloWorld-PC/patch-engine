@@ -1,0 +1,92 @@
+name: Wrong update or version
+description: A catalog app reports the wrong installed or latest version, or won't update when it should
+title: "[Update] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. If the engine installs something signed by the wrong Team ID, or accepts a tampered catalog, report it privately as described in [SECURITY.md](https://github.com/HelloWorld-PC/patch-engine/blob/main/SECURITY.md) instead.
+
+        The [catalog format](https://helloworld-pc.github.io/patch-engine/catalog-format.html) explains `version_source`, `install_path` and the per-arch download URLs.
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Before you open this
+      options:
+        - label: "I searched [existing issues](https://github.com/HelloWorld-PC/patch-engine/issues?q=is%3Aissue) and this isn't one of them."
+          required: true
+        - label: "I'm on the latest release (`patch-engine --version`), or I checked that the latest release still has this problem."
+          required: true
+        - label: "I read the catalog entry and the [catalog format](https://helloworld-pc.github.io/patch-engine/catalog-format.html)."
+          required: true
+  - type: input
+    id: app
+    attributes:
+      label: App and catalog id
+      description: "The display name and `id` from the catalog entry."
+      placeholder: "Slack (slack)"
+    validations:
+      required: true
+  - type: dropdown
+    id: what
+    attributes:
+      label: What's wrong
+      options:
+        - "`check` says up to date, but a newer version exists"
+        - "`check` says update, but the installed app is current"
+        - "The installed version is read incorrectly"
+        - "The latest version is fetched incorrectly"
+        - "`plan` chooses the wrong action, or none"
+        - "The app is reported as not installed when it is"
+        - "Something else"
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: "The relevant `check`, `plan` or `status --json` output. Remove hostnames or paths you don't want to share."
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: How you know the right answer
+      description: "Installed version from the app's Info.plist or About box, the vendor release page, the feed or redirect, and the catalog entry if it isn't the bundled one."
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: patch-engine version
+      description: "Output of `patch-engine --version`."
+      placeholder: "patch-engine 0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: macOS version and architecture
+      description: "Output of `sw_vers -productVersion` and `uname -m`."
+      placeholder: "macOS 15.6 arm64"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you installed patch-engine
+      options:
+        - "Jamf pkg"
+        - "Release archive"
+        - "Built from source"
+        - "Running with --user-mode"
+        - "Not installed yet / not relevant"
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: "Custom `--catalog`, signed manifest, proxy, logs from `~/Library/Logs/patch-engine/`, links, screenshots."

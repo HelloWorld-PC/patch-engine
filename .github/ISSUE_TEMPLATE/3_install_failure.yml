@@ -1,0 +1,89 @@
+name: Install failure
+description: An app downloads but won't install or update, or the helper refuses it
+title: "[Install] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Do not paste private keys, signing identities or a private catalog. If the helper accepted a file signed by the wrong Team ID, report it privately as described in [SECURITY.md](https://github.com/HelloWorld-PC/patch-engine/blob/main/SECURITY.md).
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Before you open this
+      options:
+        - label: "I searched [existing issues](https://github.com/HelloWorld-PC/patch-engine/issues?q=is%3Aissue) and this isn't one of them."
+          required: true
+        - label: "I'm on the latest release (`patch-engine --version`), or I checked that the latest release still has this problem."
+          required: true
+        - label: "The app's Team ID in the catalog matches `codesign -dv --verbose=4` on the downloaded app."
+          required: true
+  - type: input
+    id: app
+    attributes:
+      label: App and catalog id
+      placeholder: "Slack (slack)"
+    validations:
+      required: true
+  - type: dropdown
+    id: stage
+    attributes:
+      label: Where it fails
+      options:
+        - "Download"
+        - "SHA-256 check"
+        - "Team ID / code signature check"
+        - "Mounting or unpacking (dmg, pkg, zip, pkg in dmg)"
+        - "Helper request or peer check"
+        - "Copy into /Applications or ~/Applications"
+        - "Post-install verification"
+        - "Not sure"
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output and logs
+      description: "`patch-engine install <app> --verbose`, the helper log, and the last error from `status --json`. Remove anything private."
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: signature
+    attributes:
+      label: Signature evidence
+      description: "Output of `codesign -dv --verbose=4 <path>` and `spctl -a -vv <path>` for the downloaded app or installer, plus the catalog's `expected_team_id`."
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: patch-engine version
+      description: "Output of `patch-engine --version`."
+      placeholder: "patch-engine 0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: macOS version and architecture
+      description: "Output of `sw_vers -productVersion` and `uname -m`."
+      placeholder: "macOS 15.6 arm64"
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options:
+        - "Normal (helper, /Applications)"
+        - "--user-mode (~/Applications)"
+        - "Not sure"
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: "Custom catalog, proxy, blocked process, Gatekeeper prompt, links, screenshots."

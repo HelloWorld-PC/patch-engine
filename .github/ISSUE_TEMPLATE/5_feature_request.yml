@@ -1,0 +1,44 @@
+name: Feature request
+description: A new mode, output format, flag or integration (for a new app, use New catalog app)
+title: "[Feature] "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea. Describe the job you're trying to do first; there may already be a way. The [documentation](https://helloworld-pc.github.io/patch-engine/) lists the current commands and flags.
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Before you open this
+      options:
+        - label: "I searched [existing issues](https://github.com/HelloWorld-PC/patch-engine/issues?q=is%3Aissue) and this isn't one of them."
+          required: true
+        - label: "I'm on the latest release (`patch-engine --version`), or I checked that the latest release still has this problem."
+          required: true
+        - label: "I checked `patch-engine --help` and the documentation for an existing flag or mode."
+          required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you're trying to do
+      description: "The job, not the solution. e.g. block updates while a specific process is running."
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help
+      description: "The flag, output or behaviour you have in mind."
+    validations:
+      required: true
+  - type: textarea
+    id: workaround
+    attributes:
+      label: What you do today
+      description: "Scripts around `status --json`, Jamf policies, nothing yet."
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: "Jamf environment, managed profile keys, user mode, links, screenshots."

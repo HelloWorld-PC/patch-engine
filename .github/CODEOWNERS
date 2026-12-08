@@ -1,0 +1,5 @@
+# The committed catalog key and manifest are the development trust root.
+# Production releases must embed the release public key from a protected
+# secret, not from these files.
+/catalog/catalog.pub @fakiolinho
+/catalog/catalog.json @fakiolinho

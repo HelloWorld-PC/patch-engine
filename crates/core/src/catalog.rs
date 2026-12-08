@@ -166,6 +166,10 @@ pub enum VersionSource {
         url: String,
         #[serde(default)]
         json_pointer: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        method: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        body: Option<String>,
     },
     /// Read the first item of a Sparkle appcast.
     SparkleFeed { url: String },
@@ -182,10 +186,42 @@ pub enum VersionSource {
 impl VersionSource {
     fn validate(&self, app_id: &str) -> Result<()> {
         let url = match self {
-            Self::VendorJson { url, json_pointer } => {
+            Self::VendorJson {
+                url,
+                json_pointer,
+                method,
+                body,
+            } => {
                 if !json_pointer.is_empty() && !json_pointer.starts_with('/') {
                     return Err(
                         format!("{app_id}: vendor_json json_pointer must start with '/'").into(),
+                    );
+                }
+                if let Some(method) = method {
+                    match method.to_ascii_lowercase().as_str() {
+                        "get" | "post" => {}
+                        other => {
+                            return Err(format!(
+                                "{app_id}: vendor_json method must be get or post, got {other:?}"
+                            )
+                            .into())
+                        }
+                    }
+                }
+                if method
+                    .as_deref()
+                    .is_some_and(|method| method.eq_ignore_ascii_case("post"))
+                    && body.as_deref().is_none_or(|body| body.trim().is_empty())
+                {
+                    return Err(format!("{app_id}: vendor_json POST requires a body").into());
+                }
+                if body.is_some()
+                    && !method
+                        .as_deref()
+                        .is_some_and(|method| method.eq_ignore_ascii_case("post"))
+                {
+                    return Err(
+                        format!("{app_id}: vendor_json body requires method = \"post\"").into(),
                     );
                 }
                 url
@@ -300,6 +336,8 @@ mod tests {
             VersionSource::VendorJson {
                 url: "https://example.com/releases.json".into(),
                 json_pointer: "/current/version".into(),
+                method: None,
+                body: None,
             }
         );
     }

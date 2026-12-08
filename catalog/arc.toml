@@ -1,0 +1,14 @@
+id = "arc"
+name = "Arc"
+bundle_id = "company.thebrowser.Browser"
+install_path = "/Applications/Arc.app"
+installer_type = "dmg"
+expected_team_id = "S6N382Y83G"
+blocking_processes = ["Arc"]
+
+[download_url]
+universal = "https://releases.arc.net/release/Arc-latest.dmg"
+
+[version_source]
+type = "redirect_header"
+url = "https://arc.net/release/Arc-latest.dmg"

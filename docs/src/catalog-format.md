@@ -49,6 +49,10 @@ helper; the helper copies the verified artifact into its root-owned staging
 path and re-verifies it there. When `sha256` is set, a download that does not
 match is refused.
 
+Google Drive and Gemini use the Omaha update endpoint with an arm64/macOS 26
+request body. Drive is universal, so that version applies across the fleet.
+Gemini is Apple-silicon-only and intentionally has no `x86_64` URL.
+
 `download_url` is a table:
 
 ```toml
@@ -83,6 +87,18 @@ pointer means the document root.
 type = "vendor_json"
 url = "https://example.com/releases.json"
 json_pointer = "/current/version"
+```
+
+For a POST endpoint, add `method = "post"` and a JSON `body`. A leading Google
+`)]}'` prefix is stripped before parsing.
+
+```toml
+[version_source]
+type = "vendor_json"
+url = "https://update.googleapis.com/service/update2/json"
+method = "post"
+body = '{"request": ... }'
+json_pointer = "/response/apps/0/updatecheck/nextversion"
 ```
 
 ### `sparkle_feed`
@@ -141,6 +157,18 @@ Verify it independently:
 ```sh
 patch-engine catalog verify catalog.json --key keys/catalog.pub
 ```
+
+The repo commits `catalog/catalog.pub` and the signed `catalog/catalog.json`.
+The dev private key is kept outside the repo at
+`~/.config/patch-engine/catalog/catalog.key`. After changing any TOML, rebuild
+and re-sign the manifest; CI verifies the committed manifest matches the TOMLs.
+A release binary embeds the public key with
+`PATCH_ENGINE_CATALOG_PUBKEY=$(cat catalog/catalog.pub)`.
+
+Some vendors only publish a versioned artifact URL or a JSON feed that contains
+the URL. Phase 4 pins the current artifact URL in the signed catalog; a new
+vendor release means updating the entry and re-signing the catalog. Python 3.x
+and Node have extra side-by-side/LTS handling in a later phase.
 
 The signature covers the canonical JSON of `{ schema_version, apps }`, with
 apps sorted by `id`. Changing any field invalidates the signature, and a

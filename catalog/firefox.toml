@@ -1,0 +1,15 @@
+id = "firefox"
+name = "Firefox"
+bundle_id = "org.mozilla.firefox"
+install_path = "/Applications/Firefox.app"
+installer_type = "pkg"
+expected_team_id = "43AQ936H96"
+blocking_processes = ["firefox"]
+
+[download_url]
+universal = "https://download.mozilla.org/?product=firefox-pkg-latest-ssl&os=osx&lang=en-US"
+
+[version_source]
+type = "vendor_json"
+url = "https://product-details.mozilla.org/1.0/firefox_versions.json"
+json_pointer = "/LATEST_FIREFOX_VERSION"

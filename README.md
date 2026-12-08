@@ -12,10 +12,12 @@ prompt users with [swiftDialog](https://github.com/swiftDialog/swiftDialog) and
 install updates with as little root as possible. It is written in Rust with an OS agnostic core,
 so Windows and Linux can follow the Mac version through their own adapters.
 
-> **Status: early (0.0.1).** The catalog schema and loader, Ed25519-signed
-> manifests, version sources, `check`, user-mode `dmg`/`zip` installs, the root
-> helper and root `pkg`/`dmg` installs work. Prompting, `run`, `status --json`
-> and the pkg/LaunchDaemon packaging are **not yet implemented**.
+> **Status: early (0.0.1).** The full PoC catalog is signed and checked:
+> Slack, Chrome, Brave, Claude, Cursor, Grok Bot, Google Drive, Gemini, Firefox,
+> Edge, Arc, Python 3.14/3.15 and Node LTS. `check`, user-mode installs, the
+> root helper and root installs work. Prompting, `run`, `status --json`, Python/
+> Node special handling and the pkg/LaunchDaemon packaging are **not yet
+> implemented**.
 
 ## Quick start
 

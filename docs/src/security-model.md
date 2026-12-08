@@ -40,11 +40,19 @@ easy to review.
 
 ## Catalog signing
 
-The catalog is compiled to JSON and signed with Ed25519. A release build embeds
-the public key with `PATCH_ENGINE_CATALOG_PUBKEY`; an unsigned or tampered
-manifest is refused. The private key never goes in the repo. A directory of
-TOML files is accepted only in debug builds; release builds require a signed
-manifest and an embedded public key.
+The catalog is compiled to JSON and signed with Ed25519. The repo commits the
+signed `catalog/catalog.json` and the public `catalog/catalog.pub`; the dev
+private key stays outside the repo at
+`~/.config/patch-engine/catalog/catalog.key`. A release build embeds the public
+key with `PATCH_ENGINE_CATALOG_PUBKEY`; an unsigned or tampered manifest is
+refused. A directory of TOML files is accepted only in debug builds; release
+builds require a signed manifest and an embedded public key.
+
+The committed key and manifest are the development trust root and are marked in
+`.github/CODEOWNERS`. CI verifies the committed catalog for drift; it cannot
+detect rotation of the committed key. Production releases must embed the
+release public key from a protected secret or build-time value, never read
+`catalog/catalog.pub` as the trust root.
 
 ## Not yet implemented
 

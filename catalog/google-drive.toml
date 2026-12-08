@@ -1,0 +1,19 @@
+# Google's update endpoint is queried with an arm64/macOS 26 request body.
+# Drive is universal, so the returned version is the same across the fleet.
+id = "google-drive"
+name = "Google Drive"
+bundle_id = "com.google.drivefs"
+install_path = "/Applications/Google Drive.app"
+installer_type = "pkg_in_dmg"
+expected_team_id = "EQHXZ8M8AV"
+blocking_processes = ["Google Docs", "Google Drive", "Google Sheets", "Google Slides"]
+
+[download_url]
+universal = "https://dl.google.com/drive-file-stream/GoogleDrive.dmg"
+
+[version_source]
+type = "vendor_json"
+url = "https://update.googleapis.com/service/update2/json"
+method = "post"
+body = '{"request":{"@updater":"GoogleUpdater","domainjoined":true,"protocol":"4.0","dlpref":"cacheable","dedup":"cr","os":{"platform":"MacOSX","version":"26.0.0","arch":"arm64"},"@os":"mac","arch":"arm64","acceptformat":"crx3,download,puff,run,xz,zucc","apps":[{"ap":"m1-prod","enabled":true,"version":"1.00.0.000","updatecheck":{},"appid":"com.google.drivefs"}]}}'
+json_pointer = "/response/apps/0/updatecheck/nextversion"

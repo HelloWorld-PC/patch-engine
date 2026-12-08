@@ -54,41 +54,49 @@ impl Fetcher {
 
     /// Fetch a URL as text, failing on a non-2xx status or an oversized body.
     pub async fn text(&self, url: &str) -> Result<String> {
-        let mut response = self
+        let response = self
             .client
             .get(url)
             .send()
             .await
             .map_err(|e| format!("{url}: {e}"))?;
-        let status = response.status();
-        if !status.is_success() {
-            return Err(format!("{url}: HTTP {status}").into());
-        }
-        if response
-            .content_length()
-            .is_some_and(|len| len > MAX_BODY as u64)
-        {
-            return Err(format!("{url}: response larger than {MAX_BODY} bytes").into());
-        }
+        read_text(url, response).await
+    }
 
-        let mut body = Vec::new();
-        while let Some(chunk) = response.chunk().await.map_err(|e| format!("{url}: {e}"))? {
-            if body.len() + chunk.len() > MAX_BODY {
-                return Err(format!("{url}: response larger than {MAX_BODY} bytes").into());
-            }
-            body.extend_from_slice(chunk.as_ref());
-        }
-
-        let text = String::from_utf8(body).map_err(|e| format!("{url}: {e}"))?;
-        Ok(text)
+    async fn post_text(&self, url: &str, body: &str) -> Result<String> {
+        let response = self
+            .client
+            .post(url)
+            .header(reqwest::header::CONTENT_TYPE, "application/json")
+            .body(body.to_owned())
+            .send()
+            .await
+            .map_err(|e| format!("{url}: {e}"))?;
+        read_text(url, response).await
     }
 
     /// Resolve the latest version for one catalog entry.
     pub async fn latest(&self, source: &VersionSource) -> Result<String> {
         match source {
-            VersionSource::VendorJson { url, json_pointer } => {
-                let body = self.text(url).await?;
-                latest_from_vendor_json(&body, json_pointer)
+            VersionSource::VendorJson {
+                url,
+                json_pointer,
+                method,
+                body,
+            } => {
+                let text = if method
+                    .as_deref()
+                    .is_some_and(|method| method.eq_ignore_ascii_case("post"))
+                {
+                    self.post_text(
+                        url,
+                        body.as_deref().ok_or("vendor_json POST requires a body")?,
+                    )
+                    .await?
+                } else {
+                    self.text(url).await?
+                };
+                latest_from_vendor_json(&text, json_pointer)
             }
             VersionSource::SparkleFeed { url } => {
                 let body = self.text(url).await?;
@@ -116,12 +124,39 @@ impl Fetcher {
     }
 }
 
+async fn read_text(url: &str, mut response: reqwest::Response) -> Result<String> {
+    let status = response.status();
+    if !status.is_success() {
+        return Err(format!("{url}: HTTP {status}").into());
+    }
+    if response
+        .content_length()
+        .is_some_and(|len| len > MAX_BODY as u64)
+    {
+        return Err(format!("{url}: response larger than {MAX_BODY} bytes").into());
+    }
+
+    let mut body = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|e| format!("{url}: {e}"))? {
+        if body.len() + chunk.len() > MAX_BODY {
+            return Err(format!("{url}: response larger than {MAX_BODY} bytes").into());
+        }
+        body.extend_from_slice(chunk.as_ref());
+    }
+
+    Ok(String::from_utf8(body).map_err(|e| format!("{url}: {e}"))?)
+}
+
 fn user_agent() -> String {
     format!("patch-engine/{}", env!("CARGO_PKG_VERSION"))
 }
 
 /// Read a version from JSON at `json_pointer` (an RFC 6901 pointer).
 pub fn latest_from_vendor_json(body: &str, json_pointer: &str) -> Result<String> {
+    let body = body
+        .strip_prefix(")]}'")
+        .map(|rest| rest.trim_start_matches(['\r', '\n']))
+        .unwrap_or(body);
     let value: Value = serde_json::from_str(body)?;
     let selected = if json_pointer.is_empty() {
         &value
@@ -257,6 +292,12 @@ mod tests {
             latest_from_vendor_json(body, "/current/version").unwrap(),
             "1.2.3"
         );
+    }
+
+    #[test]
+    fn strips_the_google_json_prefix() {
+        let body = ")]}'\n{\"version\":\"1.2.3\"}";
+        assert_eq!(latest_from_vendor_json(body, "/version").unwrap(), "1.2.3");
     }
 
     #[test]

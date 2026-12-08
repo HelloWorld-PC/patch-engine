@@ -67,6 +67,16 @@ jobs:
           cargo build --release --locked -p patch-engine
           ./target/release/patch-engine catalog keygen --out /tmp/patch-keys
           PATCH_ENGINE_CATALOG_PUBKEY=$(cat /tmp/patch-keys/catalog.pub) cargo build --release --locked -p patch-engine
+      - name: Verify the committed dev catalog (drift check)
+        run: |
+          ./target/release/patch-engine catalog verify catalog/catalog.json --key catalog/catalog.pub
+          ./target/release/patch-engine catalog build catalog --out /tmp/catalog.unsigned.json
+          python3 - <<'PY'
+          import json
+          signed = json.load(open("catalog/catalog.json"))["manifest"]
+          unsigned = json.load(open("/tmp/catalog.unsigned.json"))
+          assert signed == unsigned, "catalog/catalog.json is stale; rebuild and re-sign it"
+          PY
       - name: Exercise the release gate
         run: |
           mkdir -p /tmp/catalog

@@ -1,0 +1,14 @@
+id = "brave"
+name = "Brave Browser"
+bundle_id = "com.brave.Browser"
+install_path = "/Applications/Brave Browser.app"
+installer_type = "dmg"
+expected_team_id = "KL8N8XSYF4"
+blocking_processes = ["Brave Browser"]
+
+[download_url]
+universal = "https://referrals.brave.com/latest/Brave-Browser.dmg"
+
+[version_source]
+type = "sparkle_feed"
+url = "https://updates.bravesoftware.com/sparkle/Brave-Browser/stable-arm64/appcast.xml"

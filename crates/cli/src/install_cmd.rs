@@ -107,6 +107,7 @@ pub(crate) async fn install_app(
         install_path: app.install_path.clone(),
         expected_team_id: app.expected_team_id.clone(),
         installer_type: app.installer_type,
+        installed_version_key: app.installed_version_key,
     };
 
     let summary = if user_mode {
@@ -138,6 +139,7 @@ pub(crate) async fn install_app(
             bundle_id: app.bundle_id.clone(),
             install_path: app.install_path.clone(),
             installer_type: app.installer_type.as_str().into(),
+            installed_version_key: app.installed_version_key.as_str().into(),
             expected_team_id: app.expected_team_id.clone(),
             artifact_path: download.path.display().to_string(),
         };

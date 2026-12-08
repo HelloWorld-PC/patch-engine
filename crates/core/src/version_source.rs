@@ -98,9 +98,16 @@ impl Fetcher {
                 };
                 latest_from_vendor_json(&text, json_pointer)
             }
-            VersionSource::SparkleFeed { url } => {
+            VersionSource::SparkleFeed {
+                url,
+                prefer_build_version,
+            } => {
                 let body = self.text(url).await?;
-                latest_from_sparkle_feed(&body)
+                if *prefer_build_version {
+                    latest_from_sparkle_build_version(&body)
+                } else {
+                    latest_from_sparkle_feed(&body)
+                }
             }
             VersionSource::RedirectHeader { url, header } => {
                 let response = self
@@ -190,6 +197,22 @@ pub fn latest_from_sparkle_feed(xml: &str) -> Result<String> {
         }
     }
     Err("sparkle feed has no sparkle:shortVersionString or sparkle:version".into())
+}
+
+/// Read the first item's build number from a Sparkle appcast.
+///
+/// Some vendors publish a marketing version in `shortVersionString` that does
+/// not match the installed bundle; Brave publishes the bundle build as
+/// `sparkle:version`.
+pub fn latest_from_sparkle_build_version(xml: &str) -> Result<String> {
+    let item = first_item(xml).unwrap_or(xml);
+    if let Some(value) = tag_text(item, "sparkle:version") {
+        return non_empty(value, "sparkle:version");
+    }
+    if let Some(value) = attr_value(item, "sparkle:version") {
+        return non_empty(value, "sparkle:version");
+    }
+    Err("sparkle feed has no sparkle:version".into())
 }
 
 /// Read the version from a redirect target or a fixed URL.
@@ -339,6 +362,24 @@ mod tests {
             </rss>
         "#;
         assert_eq!(latest_from_sparkle_feed(xml).unwrap(), "1.2.3");
+    }
+
+    #[test]
+    fn reads_sparkle_build_version_on_request() {
+        let xml = r#"
+            <rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+              <channel>
+                <item>
+                  <title>Brave-Browser 200.62</title>
+                  <enclosure url="https://example.com/Brave-Browser.dmg"
+                    sparkle:version="200.62"
+                    sparkle:shortVersionString="1.100.62.0" />
+                </item>
+              </channel>
+            </rss>
+        "#;
+        assert_eq!(latest_from_sparkle_feed(xml).unwrap(), "1.100.62.0");
+        assert_eq!(latest_from_sparkle_build_version(xml).unwrap(), "200.62");
     }
 
     #[test]

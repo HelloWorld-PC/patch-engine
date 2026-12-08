@@ -4,7 +4,7 @@ use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Output};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use patch_engine_core::{App, InstallerType, Result};
+use patch_engine_core::{App, InstalledVersionKey, InstallerType, Result};
 
 use crate::installed_version;
 
@@ -29,6 +29,7 @@ pub struct InstallSpec {
     pub install_path: String,
     pub expected_team_id: String,
     pub installer_type: InstallerType,
+    pub installed_version_key: InstalledVersionKey,
 }
 
 impl InstallSpec {
@@ -272,7 +273,7 @@ fn install_pkg_in_dmg_root(spec: &InstallSpec, dmg: &Path) -> Result<InstallOutc
 
 fn finish_install(spec: &InstallSpec, dest: &Path) -> Result<InstallOutcome> {
     verify_app(dest, &spec.expected_team_id)?;
-    let version = crate::imp::installed_version_at(dest)?;
+    let version = crate::imp::installed_version_at(dest, spec.installed_version_key)?;
     Ok(InstallOutcome::Installed {
         path: dest.to_path_buf(),
         version,

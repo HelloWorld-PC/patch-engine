@@ -28,13 +28,15 @@
         "install_path": "/Applications/Brave Browser.app",
         "version_source": {
           "type": "sparkle_feed",
-          "url": "https://updates.bravesoftware.com/sparkle/Brave-Browser/stable-arm64/appcast.xml"
+          "url": "https://updates.bravesoftware.com/sparkle/Brave-Browser/stable-arm64/appcast.xml",
+          "prefer_build_version": true
         },
         "download_url": {
           "universal": "https://referrals.brave.com/latest/Brave-Browser.dmg"
         },
         "installer_type": "dmg",
         "expected_team_id": "KL8N8XSYF4",
+        "installed_version_key": "bundle",
         "blocking_processes": [
           "Brave Browser"
         ]
@@ -276,5 +278,5 @@
       }
     ]
   },
-  "signature": "f320a50278b4c3a4b32bd3d33509bc015c1af0c3a9b2172c566161e776d1736d3110cda1fa08ea97fe641f58e1e8b708832e8c7469262bc6d5b2c051c70ecd0b"
+  "signature": "9cda8014608a7363fd038189c396bab7f50499019a658ff4577be4ca7cc4ec197a7d9103e10694ebcc9a3e876a9fae99f6dae17384a5d66a0786f3f765998307"
 }

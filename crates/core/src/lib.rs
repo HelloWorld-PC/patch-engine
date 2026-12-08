@@ -13,7 +13,7 @@ pub mod traits;
 pub mod version;
 pub mod version_source;
 
-pub use catalog::{App, DownloadUrls, InstallerType, VersionSource};
+pub use catalog::{App, DownloadUrls, InstalledVersionKey, InstallerType, VersionSource};
 pub use check::{CheckRow, CheckStatus};
 pub use download::Download;
 pub use manifest::{Manifest, SignedManifest};

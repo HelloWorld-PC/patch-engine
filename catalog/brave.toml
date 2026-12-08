@@ -4,6 +4,9 @@ bundle_id = "com.brave.Browser"
 install_path = "/Applications/Brave Browser.app"
 installer_type = "dmg"
 expected_team_id = "KL8N8XSYF4"
+# Brave's appcast shortVersionString (1.100.62.0) does not match the installed
+# CFBundleShortVersionString (158.1.100.62). Compare the build numbers instead.
+installed_version_key = "bundle"
 blocking_processes = ["Brave Browser"]
 
 [download_url]
@@ -12,3 +15,4 @@ universal = "https://referrals.brave.com/latest/Brave-Browser.dmg"
 [version_source]
 type = "sparkle_feed"
 url = "https://updates.bravesoftware.com/sparkle/Brave-Browser/stable-arm64/appcast.xml"
+prefer_build_version = true

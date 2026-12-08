@@ -73,8 +73,7 @@ jobs:
         run: |
           a="$(cat /tmp/patch-keys-a/catalog.pub)"
           dev="$(cat catalog/catalog.pub)"
-          if PATCH_ENGINE_CATALOG_PUBKEY="$a
-$dev" ./scripts/release-build.sh; then
+          if PATCH_ENGINE_CATALOG_PUBKEY="$(printf '%s\n%s' "$a" "$dev")" ./scripts/release-build.sh; then
             echo "release-build accepted a newline-separated dev key"
             exit 1
           fi

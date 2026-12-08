@@ -65,6 +65,10 @@ jobs:
             catalog checks; the catalog tests and CI cover those. Use only `gh pr view`,
             `gh pr diff`, and the inline-comment `gh api` call below.
 
+            Never create or write files, and never use /tmp or any directory outside the
+            repo. Post comments with the `-f`/`-F` fields shown; do not use `--input` or
+            temp files.
+
             Post each finding as an inline review comment on the changed line as soon as
             you find it, at most 8 comments. Use:
               gh api --method POST repos/${{ github.repository }}/pulls/${{ github.event.issue.number }}/comments \

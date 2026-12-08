@@ -9,7 +9,10 @@ use chrono::{DateTime, Local};
 pub const NOW_OVERRIDE_ENV: &str = "PATCH_ENGINE_NOW_UNIX";
 
 /// Current local time.
+///
+/// The override is compiled out of release builds.
 pub fn now() -> DateTime<Local> {
+    #[cfg(debug_assertions)]
     if let Ok(raw) = std::env::var(NOW_OVERRIDE_ENV) {
         if let Ok(seconds) = raw.trim().parse::<i64>() {
             if let Some(time) = DateTime::from_timestamp(seconds, 0) {

@@ -271,6 +271,7 @@ fn dialog_dir() -> Result<PathBuf> {
 }
 
 fn dialog_binary() -> Result<PathBuf> {
+    #[cfg(debug_assertions)]
     if let Some(path) = std::env::var_os("PATCH_ENGINE_DIALOG") {
         let path = PathBuf::from(path);
         if path.is_file() {

@@ -2,11 +2,14 @@
 
 use std::path::Path;
 
-use patch_engine_core::check::{check_apps, CheckRow, CheckStatus};
-use patch_engine_core::{clock, policy, Result, State};
+use patch_engine_core::Result;
 
 #[cfg(target_os = "macos")]
 use chrono::{DateTime, Local};
+#[cfg(target_os = "macos")]
+use patch_engine_core::check::{check_apps, CheckRow, CheckStatus};
+#[cfg(target_os = "macos")]
+use patch_engine_core::{clock, policy, State};
 #[cfg(target_os = "macos")]
 use patch_engine_core::{App, AppState, DeferChoice, PolicyConfig};
 #[cfg(target_os = "macos")]
@@ -86,7 +89,7 @@ async fn run_macos(
     let mut due_ids = Vec::new();
     for row in &pending {
         let app_state = state.app_mut(&row.app_id);
-        if policy::is_due(app_state, now.timestamp()) {
+        if policy::is_due(app_state, now.timestamp(), &config) {
             due_ids.push(row.app_id.clone());
         }
     }
@@ -97,7 +100,6 @@ async fn run_macos(
         return Ok(());
     }
 
-    let prompt_apps = prompt_apps(&rows, &due_ids);
     let apps = apps_for_ids(&manifest.apps, &due_ids)?;
     let mut running_any = false;
     for app in &apps {
@@ -136,73 +138,64 @@ async fn run_macos(
         return Ok(());
     }
 
-    let mut countdown = false;
-    for id in &due_ids {
-        let app_state = state.app_mut(id);
-        policy::record_first_prompt(app_state, now.timestamp());
-        if policy::countdown_due(app_state, now.timestamp(), &config) {
-            countdown = true;
-        }
-    }
-    state.save(&state_path)?;
+    let (countdown_ids, prompt_ids) = split_countdown(&due_ids, &state, now.timestamp(), &config);
 
-    if countdown {
-        println!("countdown for {} update(s)", due_ids.len());
-        if let Err(error) = patch_engine_macos::countdown(&prompt_apps, config.countdown_seconds) {
-            state.fail(error.to_string());
-            state.save(&state_path)?;
-            return Err(error);
-        }
-    } else {
-        let remaining = due_ids
-            .iter()
-            .filter_map(|id| state.apps.get(id))
-            .map(|app| policy::remaining_deferrals(app, &config))
-            .min()
-            .unwrap_or(0);
-        match patch_engine_macos::prompt(&prompt_apps, remaining)? {
-            PromptChoice::UpdateNow => {}
-            PromptChoice::Defer => {
-                if let Some(choice) = patch_engine_macos::defer_prompt()? {
-                    defer_due(&mut state, &due_ids, now, choice, &config)?;
-                    state.save(&state_path)?;
-                }
-                return Ok(());
-            }
-            PromptChoice::DeferHour => {
-                defer_due(&mut state, &due_ids, now, DeferChoice::Hour, &config)?;
-                state.save(&state_path)?;
-                return Ok(());
-            }
-            PromptChoice::Cancelled => {
-                println!("update prompt was cancelled");
-                state.save(&state_path)?;
-                return Ok(());
-            }
-        }
+    if !countdown_ids.is_empty() {
+        prompt_and_install(
+            &mut state,
+            &fetcher,
+            &manifest.apps,
+            &rows,
+            &countdown_ids,
+            true,
+            now,
+            &config,
+            user_mode,
+            &state_path,
+        )
+        .await?;
+    }
+    if !prompt_ids.is_empty() {
+        prompt_and_install(
+            &mut state,
+            &fetcher,
+            &manifest.apps,
+            &rows,
+            &prompt_ids,
+            false,
+            now,
+            &config,
+            user_mode,
+            &state_path,
+        )
+        .await?;
     }
 
-    let progress = patch_engine_macos::progress(
-        "Updating apps",
-        &format!("Installing {} update(s)...", apps.len()),
-    )
-    .map_err(|error| {
-        tracing::warn!("could not show progress dialog: {error}");
-        error
-    })
-    .ok();
-    let (installed, failed) = install_apps(
-        &mut state,
-        &fetcher,
-        &apps,
-        user_mode,
-        &state_path,
-        progress,
-    )
-    .await?;
-    println!("{installed} installed, {failed} failed");
     state.save(&state_path)?;
     Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn split_countdown(
+    due_ids: &[String],
+    state: &State,
+    now_unix: i64,
+    config: &PolicyConfig,
+) -> (Vec<String>, Vec<String>) {
+    let mut countdown = Vec::new();
+    let mut prompt = Vec::new();
+    for id in due_ids {
+        let due_for_countdown = state
+            .apps
+            .get(id)
+            .is_some_and(|app| policy::countdown_due(app, now_unix, config));
+        if due_for_countdown {
+            countdown.push(id.clone());
+        } else {
+            prompt.push(id.clone());
+        }
+    }
+    (countdown, prompt)
 }
 
 #[cfg(target_os = "macos")]
@@ -261,11 +254,87 @@ fn defer_due(
     config: &PolicyConfig,
 ) -> Result<()> {
     for id in ids {
-        let app = state.app_mut(id);
-        if !policy::record_deferral(app, now, choice, config) {
+        if policy::remaining_deferrals(state.app_mut(id), config) == 0 {
             return Err(format!("{id}: no deferrals left").into());
         }
     }
+    for id in ids {
+        let _ = policy::record_deferral(state.app_mut(id), now, choice, config);
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+#[allow(clippy::too_many_arguments)]
+async fn prompt_and_install(
+    state: &mut State,
+    fetcher: &patch_engine_core::Fetcher,
+    apps: &[App],
+    rows: &[CheckRow],
+    ids: &[String],
+    countdown: bool,
+    now: DateTime<Local>,
+    config: &PolicyConfig,
+    user_mode: bool,
+    state_path: &Path,
+) -> Result<()> {
+    let prompt_apps = prompt_apps(rows, ids);
+    let selected = apps_for_ids(apps, ids)?;
+
+    if countdown {
+        println!("countdown for {} update(s)", ids.len());
+        if let Err(error) = patch_engine_macos::countdown(&prompt_apps, config.countdown_seconds) {
+            state.fail(error.to_string());
+            state.save(state_path)?;
+            return Err(error);
+        }
+    } else {
+        for id in ids {
+            policy::record_first_prompt(state.app_mut(id), now.timestamp());
+        }
+        state.save(state_path)?;
+
+        let remaining = ids
+            .iter()
+            .filter_map(|id| state.apps.get(id))
+            .map(|app| policy::remaining_deferrals(app, config))
+            .min()
+            .unwrap_or(0);
+        match patch_engine_macos::prompt(&prompt_apps, remaining)? {
+            PromptChoice::UpdateNow => {}
+            PromptChoice::Defer => {
+                if let Some(choice) = patch_engine_macos::defer_prompt()? {
+                    defer_due(state, ids, now, choice, config)?;
+                    state.save(state_path)?;
+                }
+                return Ok(());
+            }
+            PromptChoice::DeferHour => {
+                defer_due(state, ids, now, DeferChoice::Hour, config)?;
+                state.save(state_path)?;
+                return Ok(());
+            }
+            PromptChoice::Cancelled => {
+                println!("update prompt was cancelled");
+                state.save(state_path)?;
+                return Ok(());
+            }
+        }
+    }
+
+    let progress = patch_engine_macos::progress(
+        "Updating apps",
+        &format!("Installing {} update(s)...", selected.len()),
+    )
+    .map_err(|error| {
+        tracing::warn!("could not show progress dialog: {error}");
+        error
+    })
+    .ok();
+    let (installed, failed) =
+        install_apps(state, fetcher, &selected, user_mode, state_path, progress).await?;
+    println!("{installed} installed, {failed} failed");
+    state.save(state_path)?;
     Ok(())
 }
 
@@ -426,6 +495,12 @@ fn plan_action(
     if !has_console {
         return "install silently (no console user)".into();
     }
+    if let Some(app) = app {
+        if !policy::is_due(app, now.timestamp(), config) {
+            let until = app.defer_until.unwrap_or(0);
+            return format!("deferred until {}", policy::display_time(until));
+        }
+    }
     if !running {
         return "install silently (not running)".into();
     }
@@ -438,10 +513,6 @@ fn plan_action(
     let Some(app) = app else {
         return format!("prompt ({} deferrals left)", config.max_deferrals);
     };
-    if !policy::is_due(app, now.timestamp()) {
-        let until = app.defer_until.unwrap_or(0);
-        return format!("deferred until {}", policy::display_time(until));
-    }
     if policy::countdown_due(app, now.timestamp(), config) {
         return "countdown".into();
     }
@@ -538,6 +609,70 @@ mod tests {
         };
         let action = plan_action(Some(&app), now, &PolicyConfig::default(), true, false, true);
         assert!(action.starts_with("deferred until"));
+    }
+
+    #[test]
+    fn a_closed_but_deferred_app_is_not_reported_as_silent() {
+        let now = at(12, 0);
+        let app = AppState {
+            first_prompt_at: Some(now.timestamp()),
+            deferrals: 1,
+            defer_until: Some(now.timestamp() + 3_600),
+            ..AppState::default()
+        };
+        let action = plan_action(
+            Some(&app),
+            now,
+            &PolicyConfig::default(),
+            true,
+            false,
+            false,
+        );
+        assert!(action.starts_with("deferred until"));
+    }
+
+    #[test]
+    fn the_deadline_overrides_a_pending_deferral() {
+        let now = at(12, 0);
+        let app = AppState {
+            first_prompt_at: Some(now.timestamp() - 5 * 86_400),
+            deferrals: 1,
+            defer_until: Some(now.timestamp() + 86_400),
+            ..AppState::default()
+        };
+        assert_eq!(
+            plan_action(Some(&app), now, &PolicyConfig::default(), true, false, true),
+            "countdown"
+        );
+    }
+
+    #[test]
+    fn countdown_is_decided_per_app() {
+        let now = at(12, 0);
+        let mut state = State::default();
+        state.apps.insert(
+            "cap".into(),
+            AppState {
+                first_prompt_at: Some(now.timestamp()),
+                deferrals: 3,
+                ..AppState::default()
+            },
+        );
+        state.apps.insert(
+            "new".into(),
+            AppState {
+                first_prompt_at: Some(now.timestamp()),
+                ..AppState::default()
+            },
+        );
+        let (countdown, prompt) = split_countdown(
+            &["cap".to_string(), "new".to_string()],
+            &state,
+            now.timestamp(),
+            &PolicyConfig::default(),
+        );
+        assert_eq!(countdown, vec!["cap".to_string()]);
+        assert_eq!(prompt, vec!["new".to_string()]);
     }
 
     #[test]

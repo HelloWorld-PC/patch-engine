@@ -42,9 +42,11 @@ impl PolicyConfig {
     /// Defaults with a test-friendly countdown override.
     ///
     /// `PATCH_ENGINE_COUNTDOWN_SECONDS` is intended for manual deadline tests;
-    /// it does not change the other policy values.
+    /// it is compiled out of release builds and does not change the other
+    /// policy values.
     pub fn from_env() -> Self {
         let mut config = Self::default();
+        #[cfg(debug_assertions)]
         if let Ok(raw) = std::env::var("PATCH_ENGINE_COUNTDOWN_SECONDS") {
             if let Ok(seconds) = raw.trim().parse::<u64>() {
                 config.countdown_seconds = seconds.max(1);
@@ -79,8 +81,10 @@ pub fn countdown_due(app: &AppState, now_unix: i64, config: &PolicyConfig) -> bo
 }
 
 /// Whether a deferred update is due again.
-pub fn is_due(app: &AppState, now_unix: i64) -> bool {
-    app.defer_until.is_none_or(|until| now_unix >= until)
+///
+/// A pending deferral cannot push an update past its deadline.
+pub fn is_due(app: &AppState, now_unix: i64, config: &PolicyConfig) -> bool {
+    deadline_reached(app, now_unix, config) || app.defer_until.is_none_or(|until| now_unix >= until)
 }
 
 /// Record the first prompt for the current update.
@@ -231,8 +235,23 @@ mod tests {
         assert!(record_deferral(&mut app, now, DeferChoice::Hour, &config()));
         assert_eq!(app.deferrals, 1);
         assert_eq!(app.defer_until, Some(now.timestamp() + 3_600));
-        assert!(!is_due(&app, now.timestamp() + 3_599));
-        assert!(is_due(&app, now.timestamp() + 3_600));
+        assert!(!is_due(&app, now.timestamp() + 3_599, &config()));
+        assert!(is_due(&app, now.timestamp() + 3_600, &config()));
+    }
+
+    #[test]
+    fn the_deadline_overrides_a_pending_deferral() {
+        let now = at(12, 0);
+        let mut app = AppState {
+            first_prompt_at: Some(now.timestamp()),
+            deferrals: 1,
+            defer_until: Some(now.timestamp() + 86_400),
+            ..AppState::default()
+        };
+        assert!(!is_due(&app, now.timestamp(), &config()));
+        assert!(is_due(&app, now.timestamp() + 5 * 86_400, &config()));
+        app.first_prompt_at = None;
+        assert!(!is_due(&app, now.timestamp(), &config()));
     }
 
     #[test]

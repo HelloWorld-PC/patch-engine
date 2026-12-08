@@ -139,7 +139,7 @@ configuration profile.
 
 ### Testing overrides
 
-These are development helpers, not deployment settings:
+These are development helpers for debug builds, not deployment settings:
 
 | Variable | Effect |
 | --- | --- |

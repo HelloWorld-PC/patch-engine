@@ -141,14 +141,17 @@ impl InstalledVersionKey {
     }
 
     pub fn parse(value: &str) -> Option<Self> {
-        match value {
-            "short" => Some(Self::Short),
-            "bundle" => Some(Self::Bundle),
-            "node" => Some(Self::Node),
-            "python" => Some(Self::Python),
-            "java" => Some(Self::Java),
-            _ => None,
-        }
+        let key = match value {
+            "short" => Self::Short,
+            "bundle" => Self::Bundle,
+            "node" => Self::Node,
+            "python" => Self::Python,
+            "java" => Self::Java,
+            _ => return None,
+        };
+        patch_engine_protocol::helper::SUPPORTED_INSTALLED_VERSION_KEYS
+            .contains(&key.as_str())
+            .then_some(key)
     }
 }
 

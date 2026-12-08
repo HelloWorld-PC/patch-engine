@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- No-root mode guide, troubleshooting page and the v0.1 release checklist.
 - `status --json` and the protocol `StatusReport`: engine version, last run, pending updates, deferrals left and last error, read from the state file without network access.
 - Managed profile support for `com.helloworldpc.patch-engine`: deferrals, deadline, countdown, quiet hours, allowed apps and catalog URL.
 - Jamf packaging: engine/helper/LaunchDaemon/LaunchAgent pkg, postinstall daemon bootstrap, optional Developer ID signing and notarization, and Extension Attribute scripts.

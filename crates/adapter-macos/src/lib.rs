@@ -1,11 +1,39 @@
-//! macOS adapter. Everything here is a stub for now and only builds the real
-//! functions on macOS.
+//! macOS adapter. Everything here is a stub for now except the installed
+//! version lookup.
 
 #[cfg(target_os = "macos")]
 mod imp {
     use std::path::Path;
 
     use patch_engine_core::{App, Result};
+
+    /// Read the installed version from the app's `Info.plist`.
+    pub fn installed_version(app: &App, user_mode: bool) -> Result<Option<String>> {
+        installed_version_at(&app.install_path(user_mode))
+    }
+
+    pub(crate) fn installed_version_at(app_path: &Path) -> Result<Option<String>> {
+        let info = app_path.join("Contents/Info.plist");
+        if !info.exists() {
+            return Ok(None);
+        }
+
+        let value =
+            plist::Value::from_file(&info).map_err(|e| format!("{}: {e}", info.display()))?;
+        let dict = value
+            .as_dictionary()
+            .ok_or_else(|| format!("{}: not a dictionary", info.display()))?;
+
+        for key in ["CFBundleShortVersionString", "CFBundleVersion"] {
+            if let Some(version) = dict.get(key).and_then(plist::Value::as_string) {
+                let version = version.trim();
+                if !version.is_empty() {
+                    return Ok(Some(version.to_string()));
+                }
+            }
+        }
+        Ok(None)
+    }
 
     /// Check that the app at `path` is signed by the Team ID in the catalog.
     pub fn verify_signature(_path: &Path, _app: &App) -> Result<bool> {
@@ -20,3 +48,76 @@ mod imp {
 
 #[cfg(target_os = "macos")]
 pub use imp::*;
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use std::fs;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    use super::imp::installed_version_at;
+
+    fn temp_bundle(name: &str, plist: &str) -> std::path::PathBuf {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!(
+            "patch-engine-macos-{name}-{}-{stamp}",
+            std::process::id()
+        ));
+        let contents = root.join("Test.app/Contents");
+        fs::create_dir_all(&contents).unwrap();
+        fs::write(contents.join("Info.plist"), plist).unwrap();
+        root
+    }
+
+    #[test]
+    fn reads_the_short_version() {
+        let root = temp_bundle(
+            "short",
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleShortVersionString</key>
+  <string>1.2.3</string>
+  <key>CFBundleVersion</key>
+  <string>123</string>
+</dict>
+</plist>"#,
+        );
+        assert_eq!(
+            installed_version_at(&root.join("Test.app")).unwrap(),
+            Some("1.2.3".into())
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn falls_back_to_the_bundle_version() {
+        let root = temp_bundle(
+            "bundle",
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleVersion</key>
+  <string>456</string>
+</dict>
+</plist>"#,
+        );
+        assert_eq!(
+            installed_version_at(&root.join("Test.app")).unwrap(),
+            Some("456".into())
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn reports_a_missing_app_as_not_installed() {
+        assert_eq!(
+            installed_version_at(std::path::Path::new("/does/not/exist.app")).unwrap(),
+            None
+        );
+    }
+}

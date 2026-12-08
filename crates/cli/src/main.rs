@@ -1,31 +1,84 @@
-use std::path::PathBuf;
+mod catalog_cmd;
+mod check_cmd;
 
 use clap::{Parser, Subcommand};
+use patch_engine_core::Result;
+use tracing::Level;
 
 #[derive(Parser)]
 #[command(version, about)]
 struct Cli {
+    /// Catalog directory, signed manifest file, or URL
+    #[arg(long, global = true, default_value = "catalog")]
+    catalog: String,
+
+    /// Look for apps under ~/Applications instead of /Applications
+    #[arg(long, global = true)]
+    user_mode: bool,
+
+    /// Show what would happen without changing anything
+    #[arg(long, global = true)]
+    dry_run: bool,
+
+    /// Verbose logging
+    #[arg(long, global = true)]
+    verbose: bool,
+
+    /// Public key for signed catalogs (debug builds only)
+    #[cfg(debug_assertions)]
+    #[arg(long, global = true, value_name = "PATH")]
+    catalog_key: Option<std::path::PathBuf>,
+
     #[command(subcommand)]
     command: Command,
 }
 
 #[derive(Subcommand)]
 enum Command {
-    /// List the apps in the catalog
-    List {
-        /// Directory with one TOML file per app
-        #[arg(long, default_value = "catalog")]
-        catalog: PathBuf,
+    /// Check installed apps against the latest catalog versions
+    Check,
+    /// Catalog maintenance: keys, build, verify
+    Catalog {
+        #[command(subcommand)]
+        command: catalog_cmd::CatalogCommand,
     },
 }
 
-fn main() -> patch_engine_core::Result<()> {
-    match Cli::parse().command {
-        Command::List { catalog } => {
-            for app in patch_engine_core::catalog::load_dir(&catalog)? {
-                println!("{}\t{}\t{}", app.name, app.bundle_id, app.team_id);
-            }
-        }
+#[tokio::main]
+async fn main() {
+    let cli = Cli::parse();
+    init_tracing(cli.verbose);
+
+    if let Err(error) = run(cli).await {
+        eprintln!("error: {error}");
+        std::process::exit(1);
     }
-    Ok(())
+}
+
+async fn run(cli: Cli) -> Result<()> {
+    match cli.command {
+        Command::Check => {
+            if cli.dry_run {
+                tracing::debug!("dry run: check is read-only");
+            }
+
+            #[cfg(debug_assertions)]
+            let catalog_key = cli.catalog_key.as_deref();
+            #[cfg(not(debug_assertions))]
+            let catalog_key: Option<&std::path::Path> = None;
+
+            check_cmd::run(&cli.catalog, cli.user_mode, catalog_key).await
+        }
+        Command::Catalog { command } => catalog_cmd::run(command),
+    }
+}
+
+fn init_tracing(verbose: bool) {
+    let level = if verbose { Level::DEBUG } else { Level::WARN };
+    let _ = tracing_subscriber::fmt()
+        .with_max_level(level)
+        .with_target(false)
+        .with_ansi(false)
+        .with_writer(std::io::stderr)
+        .try_init();
 }

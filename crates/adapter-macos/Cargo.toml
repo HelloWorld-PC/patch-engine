@@ -11,3 +11,4 @@ homepage.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 patch-engine-core.workspace = true
+plist.workspace = true

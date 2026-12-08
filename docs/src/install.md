@@ -1,6 +1,7 @@
 # Install
 
-> patch-engine is at 0.0.1. Only `patch-engine list` does real work so far.
+> patch-engine is at 0.0.1. Catalog loading, Ed25519 signing and
+> `patch-engine check` work so far.
 
 ## From crates.io
 

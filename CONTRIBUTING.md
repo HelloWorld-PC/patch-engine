@@ -9,6 +9,7 @@ Thanks for helping out. Keep changes small and focused.
    cargo fmt --all -- --check
    cargo clippy --workspace --all-targets -- -D warnings
    cargo test --workspace
+   mdbook build docs
    ```
 
 3. Add or update an entry in `CHANGELOG.md` under `[Unreleased]`.

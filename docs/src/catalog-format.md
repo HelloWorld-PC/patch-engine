@@ -33,7 +33,7 @@ json_pointer = "/version"
 | `id` | yes | Stable identifier, unique in the catalog |
 | `name` | yes | Display name |
 | `bundle_id` | yes | The app's bundle identifier |
-| `install_path` | yes | Absolute path to the `.app`, normally under `/Applications` |
+| `install_path` | yes | Absolute path to the `.app`, normally under `/Applications`; must not contain `..` |
 | `installer_type` | yes | One of `dmg`, `pkg`, `zip`, `pkg_in_dmg` |
 | `expected_team_id` | yes | Apple Team ID the app must be signed with |
 | `sha256` | no | Expected SHA-256 of the downloaded file, 64 hex characters |
@@ -41,6 +41,13 @@ json_pointer = "/version"
 | `min_os` | no | Minimum macOS version, for example `15.0` (parsed now; enforced in a later phase) |
 | `download_url` | yes | At least one of `arm64`, `x86_64`, `universal` |
 | `version_source` | yes | Where the latest version comes from |
+
+`dmg` and `zip` installers work in user mode and copy into `~/Applications`.
+User mode only maps `install_path` values under `/Applications/`, and fails
+closed if `HOME` is unset. `pkg` and `pkg_in_dmg` need the root helper; in user
+mode they are verified and reported, not installed, and phase 3 re-downloads
+them into the helper's root-owned staging path. When `sha256` is set, a download
+that does not match is refused.
 
 `download_url` is a table:
 

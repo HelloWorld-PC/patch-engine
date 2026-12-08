@@ -2,32 +2,13 @@ use std::path::Path;
 
 use patch_engine_core::{
     check::{check_apps, CheckRow, CheckStatus},
-    manifest, App, Fetcher, Result,
+    App, Result,
 };
 
+use crate::catalog_load;
+
 pub async fn run(source: &str, user_mode: bool, catalog_key: Option<&Path>) -> Result<()> {
-    let fetcher = Fetcher::new()?;
-
-    let key = match catalog_key {
-        Some(path) => {
-            tracing::debug!("using catalog key {}", path.display());
-            Some(manifest::read_verifying_key(path)?)
-        }
-        None => manifest::embedded_public_key()?,
-    };
-
-    if cfg!(not(debug_assertions)) && key.is_none() {
-        return Err(
-            "release build has no catalog public key; rebuild with PATCH_ENGINE_CATALOG_PUBKEY"
-                .into(),
-        );
-    }
-
-    let (manifest, signed) = manifest::load_catalog(source, key.as_ref(), &fetcher).await?;
-    if !signed {
-        tracing::warn!("unsigned catalog directory; release builds only accept a signed manifest");
-    }
-
+    let (manifest, fetcher) = catalog_load::load(source, catalog_key).await?;
     let rows = check_apps(&manifest.apps, &fetcher, |app| {
         installed_version(app, user_mode)
     })

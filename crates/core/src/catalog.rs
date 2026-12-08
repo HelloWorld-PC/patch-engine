@@ -1,7 +1,7 @@
 //! Catalog of apps the engine can keep up to date. One TOML file per app.
 
 use std::collections::HashSet;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
@@ -41,6 +41,12 @@ impl App {
         if !self.install_path.starts_with('/') {
             return Err(format!("{}: install_path must be absolute", self.id).into());
         }
+        if Path::new(&self.install_path)
+            .components()
+            .any(|component| matches!(component, Component::ParentDir))
+        {
+            return Err(format!("{}: install_path must not contain '..'", self.id).into());
+        }
         if self.expected_team_id.trim().is_empty() {
             return Err(format!("{}: expected_team_id is empty", self.id).into());
         }
@@ -57,15 +63,32 @@ impl App {
     }
 
     /// Where the app lives, optionally under the user's home in no-root mode.
-    pub fn install_path(&self, user_mode: bool) -> PathBuf {
-        if user_mode {
-            if let Some(rest) = self.install_path.strip_prefix("/Applications/") {
-                if let Some(home) = std::env::var_os("HOME") {
-                    return PathBuf::from(home).join("Applications").join(rest);
-                }
-            }
+    ///
+    /// User mode fails closed when `HOME` is unset, and only maps paths under
+    /// `/Applications/` into `~/Applications/`. It never falls back to a
+    /// system path.
+    pub fn install_path(&self, user_mode: bool) -> Result<PathBuf> {
+        self.install_path_with_home(user_mode, std::env::var_os("HOME").map(PathBuf::from))
+    }
+
+    fn install_path_with_home(&self, user_mode: bool, home: Option<PathBuf>) -> Result<PathBuf> {
+        if !user_mode {
+            return Ok(PathBuf::from(&self.install_path));
         }
-        PathBuf::from(&self.install_path)
+
+        let home = home.ok_or_else(|| {
+            format!(
+                "{}: HOME is not set; user mode cannot resolve ~/Applications",
+                self.id
+            )
+        })?;
+        let rest = self.install_path.strip_prefix("/Applications/").ok_or_else(|| {
+            format!(
+                "{}: install_path {} is not under /Applications, so it cannot be mapped to ~/Applications",
+                self.id, self.install_path
+            )
+        })?;
+        Ok(home.join("Applications").join(rest))
     }
 }
 
@@ -310,6 +333,39 @@ mod tests {
         let mut app: App = toml::from_str(FULL_ENTRY).unwrap();
         app.install_path = "Applications/Slack.app".into();
         assert!(app.validate().is_err());
+    }
+
+    #[test]
+    fn rejects_a_parent_dir_install_path() {
+        let mut app: App = toml::from_str(FULL_ENTRY).unwrap();
+        app.install_path = "/Applications/../Evil.app".into();
+        assert!(app.validate().is_err());
+    }
+
+    #[test]
+    fn user_mode_install_path_fails_closed_without_home() {
+        let app: App = toml::from_str(FULL_ENTRY).unwrap();
+        assert!(app.install_path_with_home(true, None).is_err());
+
+        let home = PathBuf::from("/Users/example");
+        assert_eq!(
+            app.install_path_with_home(true, Some(home.clone()))
+                .unwrap(),
+            home.join("Applications/Slack.app")
+        );
+        assert_eq!(
+            app.install_path_with_home(false, None).unwrap(),
+            PathBuf::from("/Applications/Slack.app")
+        );
+    }
+
+    #[test]
+    fn user_mode_rejects_a_non_applications_path() {
+        let mut app: App = toml::from_str(FULL_ENTRY).unwrap();
+        app.install_path = "/Library/Slack.app".into();
+        assert!(app
+            .install_path_with_home(true, Some(PathBuf::from("/Users/example")))
+            .is_err());
     }
 
     #[test]

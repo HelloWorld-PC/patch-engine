@@ -13,8 +13,9 @@ install updates with as little root as possible. It is written in Rust with an O
 so Windows and Linux can follow the Mac version through their own adapters.
 
 > **Status: early (0.0.1).** The catalog schema and loader, Ed25519-signed
-> manifests, version sources and `patch-engine check` work. Prompting,
-> installing, the root helper and `status --json` are **not yet implemented**.
+> manifests, version sources, `check`, and user-mode `dmg`/`zip` installs work.
+> Root installs, `pkg` installs, the helper, prompting, `run` and `status --json`
+> are **not yet implemented**.
 
 ## Quick start
 
@@ -36,8 +37,11 @@ From source:
 git clone https://github.com/HelloWorld-PC/patch-engine
 cd patch-engine
 cargo run -p patch-engine -- check --catalog catalog
-# APP    INSTALLED  LATEST    STATUS
-# Slack  4.53.292   4.53.304  update
+# APP            INSTALLED       LATEST         STATUS
+# Google Chrome  158.0.8127.108  159.0.8154.59  update
+# Slack          4.53.292        4.53.304       update
+
+cargo run -p patch-engine -- install chrome --user-mode --dry-run
 ```
 
 Catalog signing:
@@ -61,16 +65,17 @@ flowchart LR
 
 The engine reads a signed catalog manifest and decides what needs updating.
 Only the small helper runs as root, and it is meant to re-verify the app
-signature before installing. Today the catalog and `check` side works; the
-prompt, the helper and the install path are stubs. See
+signature before installing. Today the catalog, `check` and user-mode
+`dmg`/`zip` installs work; the helper, root and `pkg` installs, the prompt and
+`run` are next. See
 [Security model](https://helloworld-pc.github.io/patch-engine/security-model.html)
 for what runs as root.
 
 | Path | What |
 | --- | --- |
-| `crates/core` | `patch-engine-core`: catalog, signed manifest, version sources, check, version compare, deferral logic, extension traits |
+| `crates/core` | `patch-engine-core`: catalog, signed manifest, version sources, check, download and SHA-256, version compare, deferral logic, extension traits |
 | `crates/protocol` | `patch-engine-protocol`: report format |
-| `crates/adapter-macos` | `patch-engine-macos`: installed version lookup; signature checks, installs and swiftDialog (stubs) |
+| `crates/adapter-macos` | `patch-engine-macos`: installed version lookup, signature checks, user-mode `dmg`/`zip` installers; swiftDialog (stub) |
 | `crates/helper` | `patch-engine-helper`: small root helper (stub) |
 | `crates/cli` | `patch-engine`: the binary admins run |
 | `catalog/` | one TOML file per app |

@@ -2,9 +2,9 @@
 
 | Crate | Role |
 | --- | --- |
-| `patch-engine-core` | Catalog schema and loader, signed manifest, version sources, check logic, version compare, deferral logic, extension traits |
+| `patch-engine-core` | Catalog schema and loader, signed manifest, version sources, check logic, download and SHA-256, version compare, deferral logic, extension traits |
 | `patch-engine-protocol` | The report format the agent sends |
-| `patch-engine-macos` | macOS specifics: installed version lookup, signature checks, installs, swiftDialog |
+| `patch-engine-macos` | macOS specifics: installed version lookup, signature checks, user-mode installers, swiftDialog |
 | `patch-engine-helper` | Small root helper, run as a LaunchDaemon |
 | `patch-engine` | The command line tool |
 
@@ -29,6 +29,18 @@ compares it with the latest version, and returns one row per app. An app-level
 error becomes an `error` row; it does not abort the whole check. The macOS
 adapter reads `Contents/Info.plist`, preferring `CFBundleShortVersionString`
 and falling back to `CFBundleVersion`.
+
+## Download and install
+
+`download` streams an artifact to the user cache, hashes it while writing,
+enforces a size cap and renames a `.part` file only after a complete download.
+
+The macOS adapter verifies the artifact before touching an app:
+`codesign --verify --deep --strict`, `TeamIdentifier` from `codesign -dv`,
+`pkgutil --check-signature` for pkg files, and `spctl` assessment. User mode
+mounts dmg files read-only, extracts zip files, finds the app by bundle ID,
+copies with `ditto` and swaps it into `~/Applications` with a rename. `pkg` and
+`pkg in dmg` artifacts are verified and reported as needing the root helper.
 
 ## Least privilege
 

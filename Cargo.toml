@@ -1,0 +1,20 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+authors = ["HelloWorld PC"]
+repository = "https://github.com/HelloWorld-PC/patch-engine"
+homepage = "https://helloworld-pc.github.io/patch-engine/"
+
+[workspace.dependencies]
+patch-engine-core = { path = "crates/core", version = "0.0.1" }
+patch-engine-protocol = { path = "crates/protocol", version = "0.0.1" }
+clap = { version = "4", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"

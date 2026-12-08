@@ -1,0 +1,13 @@
+[package]
+name = "patch-engine-macos"
+description = "macOS adapter for patch-engine: signature checks, installs, swiftDialog"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+patch-engine-core.workspace = true

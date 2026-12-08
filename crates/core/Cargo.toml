@@ -1,0 +1,15 @@
+[package]
+name = "patch-engine-core"
+description = "OS-agnostic core of patch-engine: catalog, version compare, deferral logic"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+patch-engine-protocol.workspace = true
+serde.workspace = true
+toml.workspace = true

@@ -1,0 +1,14 @@
+[package]
+name = "patch-engine"
+description = "Keep Mac apps up to date from Jamf, with a swiftDialog prompt"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+patch-engine-core.workspace = true
+clap.workspace = true

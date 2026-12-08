@@ -1,0 +1,4 @@
+name = "Slack"
+bundle_id = "com.tinyspeck.slackmacgap"
+team_id = "BQR82RBBHL"
+download_url = "https://example.com/slack.dmg" # placeholder

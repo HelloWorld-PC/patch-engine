@@ -1,0 +1,10 @@
+[package]
+name = "patch-engine-helper"
+description = "Small root helper for patch-engine, run as a LaunchDaemon"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true

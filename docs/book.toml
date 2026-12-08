@@ -1,0 +1,8 @@
+[book]
+title = "patch-engine"
+authors = ["HelloWorld PC"]
+language = "en"
+
+[output.html]
+site-url = "/patch-engine/"
+git-repository-url = "https://github.com/HelloWorld-PC/patch-engine"

@@ -2,9 +2,9 @@
 
 | Crate | Role |
 | --- | --- |
-| `patch-engine-core` | Catalog schema and loader, signed manifest, version sources, check logic, download and SHA-256, version compare, deferral logic, extension traits |
+| `patch-engine-core` | Catalog schema and loader, signed manifest, version sources, check logic, download and SHA-256, version compare, deferral/deadline/quiet-hours policy, state file, extension traits |
 | `patch-engine-protocol` | The report format the agent sends |
-| `patch-engine-macos` | macOS specifics: installed version lookup, signature checks, user-mode installers, swiftDialog |
+| `patch-engine-macos` | macOS specifics: installed version lookup, signature checks, user-mode installers, swiftDialog, console user, Focus/presentation detection, blocking processes |
 | `patch-engine-helper` | Root helper: Unix socket, peer/signature auth, staging and root installs |
 | `patch-engine` | The command line tool |
 
@@ -42,6 +42,26 @@ mounts dmg files read-only, extracts zip files, finds the app by bundle ID,
 copies with `ditto` and swaps it into `~/Applications` with a rename. In root
 mode the engine hands the verified artifact to the helper, which copies and
 re-verifies it in its root-owned staging path before installing.
+
+## Run policy and state
+
+`policy` owns the pure decisions: quiet hours, the five-day deadline, deferral
+counts, countdown eligibility and the deferral timestamps. `state` owns the JSON
+state file and writes it atomically; a malformed state file is an error, not a
+reset. `clock` provides the local time and the `PATCH_ENGINE_NOW_UNIX` test
+override.
+
+`patch-engine run` checks the catalog, then decides per app. A closed app is
+installed silently, with a swiftDialog banner. A running app gets one prompt for
+all pending apps, with a second dialog for 1 hour / 4 hours / tomorrow. Cmd+Q is
+a one-hour deferral. After three deferrals or the deadline, a countdown dialog
+runs and the update proceeds. Quiet hours, Focus and presentations suppress the
+prompt but not silent installs.
+
+The macOS adapter keeps all UI and process work out of core: `dialog` builds the
+JSON and command files and runs swiftDialog with `launchctl asuser`; `system`
+reads the console user and best-effort Focus/presentation state; `processes`
+finds and stops catalog `blocking_processes`.
 
 ## Helper boundary
 

@@ -1,0 +1,175 @@
+//! Persistent run state: deferrals, deadlines and the last run error.
+//!
+//! The file is written atomically so a crash cannot lose a deferral.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+
+use crate::Result;
+
+/// Per-app state for one pending update.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AppState {
+    /// Unix time of the first prompt for the current update.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_prompt_at: Option<i64>,
+    /// How many times the user has deferred this update.
+    #[serde(default)]
+    pub deferrals: u32,
+    /// Unix time before which the app should not be prompted again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub defer_until: Option<i64>,
+    /// Last install error for this app, kept across runs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_error: Option<String>,
+}
+
+/// The complete state file.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct State {
+    /// Unix time of the last completed run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_run: Option<i64>,
+    /// Last run-level error, such as a quiet-hours skip or a dialog failure.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_error: Option<String>,
+    /// State per app id.
+    #[serde(default)]
+    pub apps: BTreeMap<String, AppState>,
+}
+
+impl State {
+    /// Load the state file, treating a missing file as a fresh state.
+    ///
+    /// A malformed file is an error instead of being silently replaced, so a
+    /// broken write cannot throw away deferrals.
+    pub fn load(path: &Path) -> Result<Self> {
+        match std::fs::read(path) {
+            Ok(bytes) => serde_json::from_slice(&bytes)
+                .map_err(|e| format!("{}: invalid state file: {e}", path.display()).into()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
+            Err(error) => Err(format!("{}: {error}", path.display()).into()),
+        }
+    }
+
+    /// Write the state file atomically.
+    pub fn save(&self, path: &Path) -> Result<()> {
+        if let Some(parent) = path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+        {
+            std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+        }
+        let file_name = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("state.json");
+        let temp = path.with_file_name(format!(".{file_name}.tmp"));
+        let bytes = serde_json::to_vec_pretty(self)?;
+        if let Err(error) = std::fs::write(&temp, bytes) {
+            let _ = std::fs::remove_file(&temp);
+            return Err(format!("{}: {error}", temp.display()).into());
+        }
+        if let Err(error) = std::fs::rename(&temp, path) {
+            let _ = std::fs::remove_file(&temp);
+            return Err(format!("{}: {error}", path.display()).into());
+        }
+        Ok(())
+    }
+
+    /// Return the state for an app, creating an empty entry if needed.
+    pub fn app_mut(&mut self, id: &str) -> &mut AppState {
+        self.apps.entry(id.to_string()).or_default()
+    }
+
+    /// Drop an app's state after a successful update.
+    pub fn completed(&mut self, id: &str) {
+        self.apps.remove(id);
+    }
+
+    /// Record a run-level error without disturbing per-app deferrals.
+    pub fn fail(&mut self, error: impl Into<String>) {
+        self.last_error = Some(error.into());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    use super::*;
+
+    fn temp_path(name: &str) -> PathBuf {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        std::env::temp_dir().join(format!(
+            "patch-engine-state-{name}-{}-{stamp}.json",
+            std::process::id()
+        ))
+    }
+
+    #[test]
+    fn a_missing_file_is_a_fresh_state() {
+        let path = temp_path("missing");
+        assert_eq!(State::load(&path).unwrap(), State::default());
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn round_trips_and_writes_atomically() {
+        let path = temp_path("round-trip");
+        let mut state = State {
+            last_run: Some(1_700_000_000),
+            ..State::default()
+        };
+        let slack = state.app_mut("slack");
+        slack.first_prompt_at = Some(1_700_000_000);
+        slack.deferrals = 2;
+        slack.defer_until = Some(1_700_003_600);
+        slack.last_error = Some("network".into());
+
+        state.save(&path).unwrap();
+        assert_eq!(State::load(&path).unwrap(), state);
+        assert!(!path
+            .with_file_name(format!(
+                ".{}.tmp",
+                path.file_name().unwrap().to_str().unwrap()
+            ))
+            .exists());
+
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn a_corrupt_file_is_an_error() {
+        let path = temp_path("corrupt");
+        std::fs::write(&path, b"{not json").unwrap();
+        assert!(State::load(&path)
+            .unwrap_err()
+            .to_string()
+            .contains("invalid state file"));
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn completed_drops_the_entry() {
+        let mut state = State::default();
+        state.app_mut("slack").deferrals = 1;
+        state.completed("slack");
+        assert!(state.apps.is_empty());
+    }
+
+    #[test]
+    fn a_run_error_does_not_clear_deferrals() {
+        let mut state = State::default();
+        state.app_mut("slack").deferrals = 2;
+        state.fail("dialog failed");
+        assert_eq!(state.apps["slack"].deferrals, 2);
+        assert_eq!(state.last_error.as_deref(), Some("dialog failed"));
+    }
+}

@@ -2,9 +2,15 @@
 //! user-mode installers.
 
 #[cfg(target_os = "macos")]
+pub mod dialog;
+#[cfg(target_os = "macos")]
 pub mod helper_client;
 #[cfg(target_os = "macos")]
 pub mod installer;
+#[cfg(target_os = "macos")]
+pub mod processes;
+#[cfg(target_os = "macos")]
+pub mod system;
 
 #[cfg(target_os = "macos")]
 mod imp {
@@ -51,13 +57,13 @@ mod imp {
         crate::installer::verify_app(path, &app.expected_team_id)?;
         Ok(true)
     }
-
-    /// Show the swiftDialog prompt. Returns the dialog's exit code.
-    pub fn show_dialog(_json_file: &Path) -> Result<i32> {
-        Err("not implemented".into())
-    }
 }
 
+#[cfg(target_os = "macos")]
+pub use dialog::{
+    banner, countdown, defer_prompt, parse_defer_exit, parse_prompt_exit, progress, prompt,
+    DialogSession, PromptApp, PromptChoice,
+};
 #[cfg(target_os = "macos")]
 pub use helper_client::install_via_helper;
 #[cfg(target_os = "macos")]
@@ -66,6 +72,10 @@ pub use imp::*;
 pub use installer::{
     cache_dir, install, install_root, verify_artifact, InstallOutcome, InstallSpec,
 };
+#[cfg(target_os = "macos")]
+pub use processes::{blocking_running, stop_blocking_processes};
+#[cfg(target_os = "macos")]
+pub use system::{console_user, prompt_suppression, state_path, support_dir, ConsoleUser};
 
 #[cfg(all(test, target_os = "macos"))]
 mod tests {

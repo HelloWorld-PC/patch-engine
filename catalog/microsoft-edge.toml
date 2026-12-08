@@ -1,0 +1,14 @@
+id = "microsoft-edge"
+name = "Microsoft Edge"
+bundle_id = "com.microsoft.edgemac"
+install_path = "/Applications/Microsoft Edge.app"
+installer_type = "pkg"
+expected_team_id = "UBF8T346G9"
+blocking_processes = ["Microsoft Edge"]
+
+[download_url]
+universal = "https://go.microsoft.com/fwlink/?linkid=2093504"
+
+[version_source]
+type = "redirect_header"
+url = "https://go.microsoft.com/fwlink/?linkid=2093504"

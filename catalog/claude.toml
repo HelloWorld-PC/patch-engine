@@ -1,0 +1,14 @@
+id = "claude"
+name = "Claude"
+bundle_id = "com.anthropic.claudefordesktop"
+install_path = "/Applications/Claude.app"
+installer_type = "zip"
+expected_team_id = "Q6L2SF6YDW"
+blocking_processes = ["Claude", "Claude Helper"]
+
+[download_url]
+universal = "https://downloads.claude.ai/releases/darwin/universal/18.57950.0/Claude-c454c0e7492ac348b5559823b4551e6815654124.zip"
+
+[version_source]
+type = "fixed_url"
+url = "https://downloads.claude.ai/releases/darwin/universal/18.57950.0/Claude-c454c0e7492ac348b5559823b4551e6815654124.zip"

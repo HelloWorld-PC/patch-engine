@@ -1,0 +1,14 @@
+id = "python-3.15"
+name = "Python 3.15"
+bundle_id = "org.python.python"
+install_path = "/Library/Frameworks/Python.framework/Versions/3.15/Resources/Python.app"
+installer_type = "pkg"
+expected_team_id = "BMM5U3QVKW"
+blocking_processes = ["Python", "IDLE", "Python Launcher"]
+
+[download_url]
+universal = "https://www.python.org/ftp/python/3.15.3/python-3.15.3-macos11.pkg"
+
+[version_source]
+type = "fixed_url"
+url = "https://www.python.org/ftp/python/3.15.3/python-3.15.3-macos11.pkg"

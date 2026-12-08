@@ -26,6 +26,9 @@ All notable changes to this project are documented here. The format follows
 - Added the root helper: Unix socket, `getpeereid`/`LOCAL_PEERPID` peer checks, engine code-signature checks, root-owned staging with `O_NOFOLLOW`, request logging and root installers.
 - Added the engine-to-helper client; `install` without `--user-mode` now installs through the helper.
 - Added the helper request/response protocol, root `pkg`, `pkg in dmg`, `dmg` and `zip` installers, and helper peer/staging tests.
+- Added the full PoC catalog: Brave, Claude, Cursor, Grok Bot, Google Drive, Gemini, Firefox, Edge, Arc, Python 3.14/3.15 and Node LTS.
+- Added a signed catalog manifest and public key, a per-entry catalog/signature test, and CI verification that the committed manifest matches the TOMLs.
+- Added optional POST support to `vendor_json`, including Google's `)]}'` response prefix, for the Drive and Gemini update APIs.
 
 ### Changed
 

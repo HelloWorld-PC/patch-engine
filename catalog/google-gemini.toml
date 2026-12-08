@@ -1,0 +1,16 @@
+id = "google-gemini"
+name = "Google Gemini"
+bundle_id = "com.google.GeminiMacOS"
+install_path = "/Applications/Gemini.app"
+installer_type = "dmg"
+expected_team_id = "EQHXZ8M8AV"
+
+[download_url]
+arm64 = "https://dl.google.com/release2/j33ro/release/Gemini.dmg"
+
+[version_source]
+type = "vendor_json"
+url = "https://update.googleapis.com/service/update2/json"
+method = "post"
+body = '{"request":{"@updater":"GoogleUpdater","domainjoined":true,"protocol":"4.0","dlpref":"cacheable","dedup":"cr","os":{"platform":"MacOSX","version":"26.0.0","arch":"arm64"},"@os":"mac","arch":"arm64","acceptformat":"crx3,download,puff,run,xz,zucc","apps":[{"ap":"m1-prod","enabled":true,"version":"1.00.0.000","updatecheck":{},"appid":"com.google.GeminiMacOS"}]}}'
+json_pointer = "/response/apps/0/updatecheck/nextversion"

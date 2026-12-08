@@ -1,0 +1,278 @@
+{
+  "manifest": {
+    "schema_version": 1,
+    "apps": [
+      {
+        "id": "arc",
+        "name": "Arc",
+        "bundle_id": "company.thebrowser.Browser",
+        "install_path": "/Applications/Arc.app",
+        "version_source": {
+          "type": "redirect_header",
+          "url": "https://arc.net/release/Arc-latest.dmg",
+          "header": "location"
+        },
+        "download_url": {
+          "universal": "https://releases.arc.net/release/Arc-latest.dmg"
+        },
+        "installer_type": "dmg",
+        "expected_team_id": "S6N382Y83G",
+        "blocking_processes": [
+          "Arc"
+        ]
+      },
+      {
+        "id": "brave",
+        "name": "Brave Browser",
+        "bundle_id": "com.brave.Browser",
+        "install_path": "/Applications/Brave Browser.app",
+        "version_source": {
+          "type": "sparkle_feed",
+          "url": "https://updates.bravesoftware.com/sparkle/Brave-Browser/stable-arm64/appcast.xml"
+        },
+        "download_url": {
+          "universal": "https://referrals.brave.com/latest/Brave-Browser.dmg"
+        },
+        "installer_type": "dmg",
+        "expected_team_id": "KL8N8XSYF4",
+        "blocking_processes": [
+          "Brave Browser"
+        ]
+      },
+      {
+        "id": "chrome",
+        "name": "Google Chrome",
+        "bundle_id": "com.google.Chrome",
+        "install_path": "/Applications/Google Chrome.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://versionhistory.googleapis.com/v1/chrome/platforms/mac/channels/stable/versions",
+          "json_pointer": "/versions/0/version"
+        },
+        "download_url": {
+          "universal": "https://dl.google.com/chrome/mac/universal/stable/GGRO/googlechrome.dmg"
+        },
+        "installer_type": "dmg",
+        "expected_team_id": "EQHXZ8M8AV",
+        "blocking_processes": [
+          "Google Chrome"
+        ]
+      },
+      {
+        "id": "claude",
+        "name": "Claude",
+        "bundle_id": "com.anthropic.claudefordesktop",
+        "install_path": "/Applications/Claude.app",
+        "version_source": {
+          "type": "fixed_url",
+          "url": "https://downloads.claude.ai/releases/darwin/universal/18.57950.0/Claude-c454c0e7492ac348b5559823b4551e6815654124.zip"
+        },
+        "download_url": {
+          "universal": "https://downloads.claude.ai/releases/darwin/universal/18.57950.0/Claude-c454c0e7492ac348b5559823b4551e6815654124.zip"
+        },
+        "installer_type": "zip",
+        "expected_team_id": "Q6L2SF6YDW",
+        "blocking_processes": [
+          "Claude",
+          "Claude Helper"
+        ]
+      },
+      {
+        "id": "cursor",
+        "name": "Cursor",
+        "bundle_id": "com.todesktop.230313mzl4w4u92",
+        "install_path": "/Applications/Cursor.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://www.cursor.com/api/download?platform=darwin-universal&releaseTrack=latest",
+          "json_pointer": "/version"
+        },
+        "download_url": {
+          "universal": "https://downloads.cursor.com/production/da7d658efea8dca5259143d66fbb2bbf4d289fc2/darwin/universal/GrokBuild-darwin-universal.dmg"
+        },
+        "installer_type": "dmg",
+        "expected_team_id": "VDXQ22DGB9",
+        "blocking_processes": [
+          "Cursor",
+          "Grok Build"
+        ]
+      },
+      {
+        "id": "firefox",
+        "name": "Firefox",
+        "bundle_id": "org.mozilla.firefox",
+        "install_path": "/Applications/Firefox.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://product-details.mozilla.org/1.0/firefox_versions.json",
+          "json_pointer": "/LATEST_FIREFOX_VERSION"
+        },
+        "download_url": {
+          "universal": "https://download.mozilla.org/?product=firefox-pkg-latest-ssl&os=osx&lang=en-US"
+        },
+        "installer_type": "pkg",
+        "expected_team_id": "43AQ936H96",
+        "blocking_processes": [
+          "firefox"
+        ]
+      },
+      {
+        "id": "google-drive",
+        "name": "Google Drive",
+        "bundle_id": "com.google.drivefs",
+        "install_path": "/Applications/Google Drive.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://update.googleapis.com/service/update2/json",
+          "json_pointer": "/response/apps/0/updatecheck/nextversion",
+          "method": "post",
+          "body": "{\"request\":{\"@updater\":\"GoogleUpdater\",\"domainjoined\":true,\"protocol\":\"4.0\",\"dlpref\":\"cacheable\",\"dedup\":\"cr\",\"os\":{\"platform\":\"MacOSX\",\"version\":\"26.0.0\",\"arch\":\"arm64\"},\"@os\":\"mac\",\"arch\":\"arm64\",\"acceptformat\":\"crx3,download,puff,run,xz,zucc\",\"apps\":[{\"ap\":\"m1-prod\",\"enabled\":true,\"version\":\"1.00.0.000\",\"updatecheck\":{},\"appid\":\"com.google.drivefs\"}]}}"
+        },
+        "download_url": {
+          "universal": "https://dl.google.com/drive-file-stream/GoogleDrive.dmg"
+        },
+        "installer_type": "pkg_in_dmg",
+        "expected_team_id": "EQHXZ8M8AV",
+        "blocking_processes": [
+          "Google Docs",
+          "Google Drive",
+          "Google Sheets",
+          "Google Slides"
+        ]
+      },
+      {
+        "id": "google-gemini",
+        "name": "Google Gemini",
+        "bundle_id": "com.google.GeminiMacOS",
+        "install_path": "/Applications/Gemini.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://update.googleapis.com/service/update2/json",
+          "json_pointer": "/response/apps/0/updatecheck/nextversion",
+          "method": "post",
+          "body": "{\"request\":{\"@updater\":\"GoogleUpdater\",\"domainjoined\":true,\"protocol\":\"4.0\",\"dlpref\":\"cacheable\",\"dedup\":\"cr\",\"os\":{\"platform\":\"MacOSX\",\"version\":\"26.0.0\",\"arch\":\"arm64\"},\"@os\":\"mac\",\"arch\":\"arm64\",\"acceptformat\":\"crx3,download,puff,run,xz,zucc\",\"apps\":[{\"ap\":\"m1-prod\",\"enabled\":true,\"version\":\"1.00.0.000\",\"updatecheck\":{},\"appid\":\"com.google.GeminiMacOS\"}]}}"
+        },
+        "download_url": {
+          "arm64": "https://dl.google.com/release2/j33ro/release/Gemini.dmg"
+        },
+        "installer_type": "dmg",
+        "expected_team_id": "EQHXZ8M8AV",
+        "blocking_processes": []
+      },
+      {
+        "id": "grok-bot",
+        "name": "Grok Bot",
+        "bundle_id": "com.anysphere.sand",
+        "install_path": "/Applications/Grok Bot.app",
+        "version_source": {
+          "type": "fixed_url",
+          "url": "https://downloads.cursor.com/grokbot/stable/darwin-arm64/1.9.0/Grok_Bot_1.9.0.zip"
+        },
+        "download_url": {
+          "arm64": "https://downloads.cursor.com/grokbot/stable/darwin-arm64/1.9.0/Grok_Bot_1.9.0.zip",
+          "x86_64": "https://downloads.cursor.com/grokbot/stable/darwin-x64/1.9.0/Grok_Bot_1.9.0_x64.zip"
+        },
+        "installer_type": "zip",
+        "expected_team_id": "DCNK4UB866",
+        "blocking_processes": [
+          "Grok Bot"
+        ]
+      },
+      {
+        "id": "microsoft-edge",
+        "name": "Microsoft Edge",
+        "bundle_id": "com.microsoft.edgemac",
+        "install_path": "/Applications/Microsoft Edge.app",
+        "version_source": {
+          "type": "redirect_header",
+          "url": "https://go.microsoft.com/fwlink/?linkid=2093504",
+          "header": "location"
+        },
+        "download_url": {
+          "universal": "https://go.microsoft.com/fwlink/?linkid=2093504"
+        },
+        "installer_type": "pkg",
+        "expected_team_id": "UBF8T346G9",
+        "blocking_processes": [
+          "Microsoft Edge"
+        ]
+      },
+      {
+        "id": "node-lts",
+        "name": "Node.js LTS",
+        "bundle_id": "org.nodejs.node",
+        "install_path": "/usr/local",
+        "version_source": {
+          "type": "fixed_url",
+          "url": "https://nodejs.org/dist/v26.14.0/node-v26.14.0.pkg"
+        },
+        "download_url": {
+          "universal": "https://nodejs.org/dist/v26.14.0/node-v26.14.0.pkg"
+        },
+        "installer_type": "pkg",
+        "expected_team_id": "HX7739G8FX",
+        "blocking_processes": []
+      },
+      {
+        "id": "python-3.14",
+        "name": "Python 3.14",
+        "bundle_id": "org.python.python",
+        "install_path": "/Library/Frameworks/Python.framework/Versions/3.14/Resources/Python.app",
+        "version_source": {
+          "type": "fixed_url",
+          "url": "https://www.python.org/ftp/python/3.14.11/python-3.14.11-macos11.pkg"
+        },
+        "download_url": {
+          "universal": "https://www.python.org/ftp/python/3.14.11/python-3.14.11-macos11.pkg"
+        },
+        "installer_type": "pkg",
+        "expected_team_id": "BMM5U3QVKW",
+        "blocking_processes": [
+          "Python",
+          "IDLE",
+          "Python Launcher"
+        ]
+      },
+      {
+        "id": "python-3.15",
+        "name": "Python 3.15",
+        "bundle_id": "org.python.python",
+        "install_path": "/Library/Frameworks/Python.framework/Versions/3.15/Resources/Python.app",
+        "version_source": {
+          "type": "fixed_url",
+          "url": "https://www.python.org/ftp/python/3.15.3/python-3.15.3-macos11.pkg"
+        },
+        "download_url": {
+          "universal": "https://www.python.org/ftp/python/3.15.3/python-3.15.3-macos11.pkg"
+        },
+        "installer_type": "pkg",
+        "expected_team_id": "BMM5U3QVKW",
+        "blocking_processes": [
+          "Python",
+          "IDLE",
+          "Python Launcher"
+        ]
+      },
+      {
+        "id": "slack",
+        "name": "Slack",
+        "bundle_id": "com.tinyspeck.slackmacgap",
+        "install_path": "/Applications/Slack.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://slack.com/api/desktop.latestRelease?arch=universal&variant=pkg",
+          "json_pointer": "/version"
+        },
+        "download_url": {
+          "universal": "https://slack.com/api/desktop.latestRelease?redirect=1&variant=pkg&arch=universal"
+        },
+        "installer_type": "pkg",
+        "expected_team_id": "BQR82RBBHL",
+        "blocking_processes": [
+          "Slack"
+        ]
+      }
+    ]
+  },
+  "signature": "1556b26d6e15fdbacc7491cae3b3225a3acdd98ff3989f7ded558bd9343aef2f02c1a1c77bca714780f59c8f5144094cdc1fa339240c28ebd1315a3e8380a008"
+}

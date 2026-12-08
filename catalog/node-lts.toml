@@ -1,0 +1,13 @@
+id = "node-lts"
+name = "Node.js LTS"
+bundle_id = "org.nodejs.node"
+install_path = "/usr/local"
+installer_type = "pkg"
+expected_team_id = "HX7739G8FX"
+
+[download_url]
+universal = "https://nodejs.org/dist/v26.14.0/node-v26.14.0.pkg"
+
+[version_source]
+type = "fixed_url"
+url = "https://nodejs.org/dist/v26.14.0/node-v26.14.0.pkg"

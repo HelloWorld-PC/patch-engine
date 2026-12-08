@@ -158,6 +158,20 @@ ok: 1 apps, schema version 1
 
 Exits non-zero if the signature is missing or does not match.
 
+The repo commits `catalog/catalog.pub` and a signed `catalog/catalog.json`.
+Debug builds can use the committed catalog directly:
+
+```sh
+patch-engine check --catalog catalog/catalog.json --catalog-key catalog/catalog.pub
+```
+
+Release builds embed the key:
+
+```sh
+PATCH_ENGINE_CATALOG_PUBKEY=$(cat catalog/catalog.pub) cargo build --release
+patch-engine check --catalog catalog/catalog.json
+```
+
 ## Exit codes
 
 | Code | Meaning |

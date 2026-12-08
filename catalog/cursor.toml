@@ -1,0 +1,15 @@
+id = "cursor"
+name = "Cursor"
+bundle_id = "com.todesktop.230313mzl4w4u92"
+install_path = "/Applications/Cursor.app"
+installer_type = "dmg"
+expected_team_id = "VDXQ22DGB9"
+blocking_processes = ["Cursor", "Grok Build"]
+
+[download_url]
+universal = "https://downloads.cursor.com/production/da7d658efea8dca5259143d66fbb2bbf4d289fc2/darwin/universal/GrokBuild-darwin-universal.dmg"
+
+[version_source]
+type = "vendor_json"
+url = "https://www.cursor.com/api/download?platform=darwin-universal&releaseTrack=latest"
+json_pointer = "/version"

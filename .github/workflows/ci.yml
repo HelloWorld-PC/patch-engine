@@ -62,11 +62,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
-      - name: Build release with a throwaway key
+      - name: Build release with throwaway rotation keys
         run: |
           cargo build --release --locked -p patch-engine
-          ./target/release/patch-engine catalog keygen --out /tmp/patch-keys
-          PATCH_ENGINE_CATALOG_PUBKEY=$(cat /tmp/patch-keys/catalog.pub) cargo build --release --locked -p patch-engine
+          ./target/release/patch-engine catalog keygen --out /tmp/patch-keys-a
+          ./target/release/patch-engine catalog keygen --out /tmp/patch-keys-b
+          ./target/release/patch-engine catalog keygen --out /tmp/patch-keys-c
+          PATCH_ENGINE_CATALOG_PUBKEY="$(cat /tmp/patch-keys-a/catalog.pub),$(cat /tmp/patch-keys-b/catalog.pub)" cargo build --release --locked -p patch-engine
       - name: Verify the committed dev catalog (drift check)
         run: |
           ./target/release/patch-engine catalog verify catalog/catalog.json --key catalog/catalog.pub
@@ -95,20 +97,31 @@ jobs:
           type = "fixed_url"
           url = "https://example.com/Test-1.2.3.dmg"
           TOML
-          ./target/release/patch-engine catalog build /tmp/catalog --out /tmp/catalog.json --key /tmp/patch-keys/catalog.key
-          ./target/release/patch-engine check --catalog /tmp/catalog.json
+          ./target/release/patch-engine catalog build /tmp/catalog --out /tmp/catalog-a.json --key /tmp/patch-keys-a/catalog.key
+          ./target/release/patch-engine catalog build /tmp/catalog --out /tmp/catalog-b.json --key /tmp/patch-keys-b/catalog.key
+          ./target/release/patch-engine catalog build /tmp/catalog --out /tmp/catalog-c.json --key /tmp/patch-keys-c/catalog.key
+          ./target/release/patch-engine check --catalog /tmp/catalog-a.json
+          ./target/release/patch-engine check --catalog /tmp/catalog-b.json
+          if ./target/release/patch-engine check --catalog /tmp/catalog-c.json; then
+            echo "release accepted a catalog signed by an untrusted key"
+            exit 1
+          fi
+          if ./target/release/patch-engine check --catalog catalog/catalog.json; then
+            echo "release accepted the dev-signed catalog"
+            exit 1
+          fi
           if ./target/release/patch-engine check --catalog /tmp/catalog; then
             echo "release accepted an unsigned directory"
             exit 1
           fi
           python3 - <<'PY'
           import json
-          path = "/tmp/catalog.json"
+          path = "/tmp/catalog-a.json"
           data = json.load(open(path))
           data["manifest"]["apps"][0]["name"] = "Tampered"
           json.dump(data, open(path, "w"))
           PY
-          if ./target/release/patch-engine check --catalog /tmp/catalog.json; then
+          if ./target/release/patch-engine check --catalog /tmp/catalog-a.json; then
             echo "release accepted a tampered manifest"
             exit 1
           fi

@@ -15,6 +15,9 @@ All notable changes to this project are documented here. The format follows
 - swiftDialog JSON/command-file driver, console-user detection, and process helpers in the macOS adapter.
 - Brave compares `CFBundleVersion` and the Sparkle build number, avoiding the mismatched short-version schemes.
 - `installed_version_key` and `sparkle_feed.prefer_build_version` catalog options, plus `scripts/resign-catalog.sh` for the pinned-feed re-sign step.
+- Multi-key release trust roots: `PATCH_ENGINE_CATALOG_PUBKEY` accepts comma-separated keys for rotation, and a catalog is accepted if any key verifies it.
+- `scripts/release-build.sh` refuses to build a release that trusts the committed dev catalog key.
+- CI release gate checks that a dev-signed, untrusted-key, unsigned-directory or tampered catalog is refused.
 - Full catalog schema and loader: per-arch download URLs, installer types, expected Team ID, optional SHA-256, blocking processes, minimum macOS, and four version sources.
 - Ed25519-signed catalog manifests with `catalog keygen`, `catalog build` and `catalog verify`. Release builds embed the public key and refuse unsigned or tampered manifests.
 - `check` command: installed vs latest version, per-app status, and a working Slack entry.

@@ -93,6 +93,26 @@ impl SignedManifest {
         self.manifest.validate()
     }
 
+    /// Verify against any of the trusted keys.
+    ///
+    /// A release can embed an old and a new key during rotation; the catalog
+    /// only needs to be signed by one of them.
+    pub fn verify_any(&self, keys: &[VerifyingKey]) -> Result<()> {
+        if keys.is_empty() {
+            return Err("signed catalog requires a public key".into());
+        }
+        let bytes = self.manifest.to_bytes()?;
+        let signature = decode_signature(&self.signature)?;
+        if !keys
+            .iter()
+            .any(|key| key.verify(&bytes, &signature).is_ok())
+        {
+            return Err("catalog signature does not match any trusted key".into());
+        }
+        self.manifest.check_schema_version()?;
+        self.manifest.validate()
+    }
+
     pub fn to_pretty_json(&self) -> Result<String> {
         Ok(serde_json::to_string_pretty(self)?)
     }
@@ -157,19 +177,31 @@ pub fn read_signed_manifest(path: &Path) -> Result<SignedManifest> {
     Ok(signed)
 }
 
-/// The public key baked into this build, if any.
+/// The public keys baked into this build.
 ///
-/// Set `PATCH_ENGINE_CATALOG_PUBKEY` to the hex-encoded public key when
-/// building a release. `--catalog-key` in debug builds overrides this.
-pub fn embedded_public_key() -> Result<Option<VerifyingKey>> {
-    match option_env!("PATCH_ENGINE_CATALOG_PUBKEY") {
-        Some(value) if !value.trim().is_empty() => {
-            let key = decode_verifying_key(value.trim())
-                .map_err(|e| format!("PATCH_ENGINE_CATALOG_PUBKEY: {e}"))?;
-            Ok(Some(key))
+/// Set `PATCH_ENGINE_CATALOG_PUBKEY` to one or more hex-encoded public keys,
+/// separated by commas or newlines, when building a release. `--catalog-key`
+/// in debug builds overrides this.
+pub fn embedded_public_keys() -> Result<Vec<VerifyingKey>> {
+    let Some(value) = option_env!("PATCH_ENGINE_CATALOG_PUBKEY") else {
+        return Ok(Vec::new());
+    };
+    let mut keys = Vec::new();
+    for part in value.split([',', '\n']) {
+        let part = part.trim();
+        if part.is_empty() {
+            continue;
         }
-        _ => Ok(None),
+        let key =
+            decode_verifying_key(part).map_err(|e| format!("PATCH_ENGINE_CATALOG_PUBKEY: {e}"))?;
+        keys.push(key);
     }
+    Ok(keys)
+}
+
+/// The first public key baked into this build, if any.
+pub fn embedded_public_key() -> Result<Option<VerifyingKey>> {
+    Ok(embedded_public_keys()?.into_iter().next())
 }
 
 /// Load a catalog from a directory, a signed manifest file, or a URL.
@@ -184,18 +216,39 @@ pub async fn load_catalog(
     load_catalog_with(source, key, fetcher, ALLOW_UNSIGNED_DIRS).await
 }
 
+/// Load a catalog and verify it against any of `keys`.
+pub async fn load_catalog_keys(
+    source: &str,
+    keys: &[VerifyingKey],
+    fetcher: &Fetcher,
+) -> Result<(Manifest, bool)> {
+    load_catalog_keys_with(source, keys, fetcher, ALLOW_UNSIGNED_DIRS).await
+}
+
 async fn load_catalog_with(
     source: &str,
     key: Option<&VerifyingKey>,
     fetcher: &Fetcher,
     allow_unsigned_dirs: bool,
 ) -> Result<(Manifest, bool)> {
+    let keys: Vec<VerifyingKey> = key.into_iter().copied().collect();
+    load_catalog_keys_with(source, &keys, fetcher, allow_unsigned_dirs).await
+}
+
+async fn load_catalog_keys_with(
+    source: &str,
+    keys: &[VerifyingKey],
+    fetcher: &Fetcher,
+    allow_unsigned_dirs: bool,
+) -> Result<(Manifest, bool)> {
     if source.starts_with("http://") || source.starts_with("https://") {
-        let key = key.ok_or("signed catalog requires a public key")?;
+        if keys.is_empty() {
+            return Err("signed catalog requires a public key".into());
+        }
         let body = fetcher.text(source).await?;
         let signed: SignedManifest =
             serde_json::from_str(&body).map_err(|e| format!("{source}: {e}"))?;
-        signed.verify(key)?;
+        signed.verify_any(keys)?;
         return Ok((signed.manifest, true));
     }
 
@@ -213,9 +266,11 @@ async fn load_catalog_with(
         return Ok((manifest, false));
     }
     if path.is_file() {
-        let key = key.ok_or("signed catalog requires a public key")?;
+        if keys.is_empty() {
+            return Err("signed catalog requires a public key".into());
+        }
         let signed = read_signed_manifest(path)?;
-        signed.verify(key)?;
+        signed.verify_any(keys)?;
         return Ok((signed.manifest, true));
     }
 
@@ -308,6 +363,18 @@ mod tests {
         let signed = sign(&manifest, &signing).unwrap();
         signed.verify(&verifying).unwrap();
         assert_eq!(signed.signature.len(), 128);
+    }
+
+    #[test]
+    fn accepts_either_trusted_key_during_rotation() {
+        let manifest = Manifest::from_apps(vec![app("slack")]);
+        let (signing, verifying_a) = generate_keypair();
+        let (_signing_b, verifying_b) = generate_keypair();
+        let signed = sign(&manifest, &signing).unwrap();
+
+        signed.verify_any(&[verifying_a, verifying_b]).unwrap();
+        assert!(signed.verify_any(&[verifying_b]).is_err());
+        assert!(signed.verify_any(&[]).is_err());
     }
 
     #[test]

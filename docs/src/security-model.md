@@ -54,6 +54,36 @@ detect rotation of the committed key. Production releases must embed the
 release public key from a protected secret or build-time value, never read
 `catalog/catalog.pub` as the trust root.
 
+`PATCH_ENGINE_CATALOG_PUBKEY` accepts one or more hex public keys separated by
+commas or newlines. A manifest is accepted if any trusted key verifies it.
+`scripts/release-build.sh` refuses to build when the value includes the
+committed dev key.
+
+### Release key storage
+
+- Generate the release key pair once on an offline or access-controlled Mac
+  with `patch-engine catalog keygen`.
+- Store the private key in the organisation's secret manager, not in the repo.
+  Only release managers should be able to read it.
+- Put the public key in the protected release workflow secret or environment,
+  not in a PR-controlled file.
+- The repo commits only the development public key and catalog.
+
+### Rotation
+
+Rotation uses an overlap release so existing clients are not stranded:
+
+1. Generate key B and store it.
+2. Publish release N+1 with `PATCH_ENGINE_CATALOG_PUBKEY=A,B`.
+3. Sign the catalog with B and publish it. Clients on N+1 accept it; clients on
+   N cannot until they receive N+1.
+4. Publish release N+2 with `PATCH_ENGINE_CATALOG_PUBKEY=B`.
+5. Retire key A after the fleet is on N+1 or later.
+
+The multi-key path is covered by the `release-catalog` CI job: a catalog signed
+with either throwaway key passes, and a catalog signed with an untrusted or dev
+key is refused.
+
 ## Not yet implemented
 
 - **Helper packaging and launch.** The helper runs correctly when started by

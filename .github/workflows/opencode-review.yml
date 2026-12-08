@@ -3,9 +3,13 @@ name: opencode-review
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  issue_comment:
+    types: [created]
 
 jobs:
   review:
+    # Runs on every PR update, or on demand when someone comments "oc run" on a PR.
+    if: github.event_name == 'pull_request' || (github.event.issue.pull_request && contains(github.event.comment.body, 'oc run'))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -21,7 +25,8 @@ jobs:
           model: openrouter/deepseek/deepseek-v4.1-flash-1017
           variant: high
           use_github_token: true
+          mentions: oc run
           prompt: |
             Review this pull request.
-            Flag bugs, security issues (especially in the root helper), and scope creep.
+            Flag bugs, security issues, and scope creep.
             Be short. No praise. Don't change code.

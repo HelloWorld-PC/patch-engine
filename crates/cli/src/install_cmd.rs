@@ -4,6 +4,10 @@ use patch_engine_core::Result;
 
 #[cfg(target_os = "macos")]
 use patch_engine_core::{App, InstallerType};
+#[cfg(target_os = "macos")]
+use patch_engine_macos::InstallSpec;
+#[cfg(target_os = "macos")]
+use patch_engine_protocol::helper::InstallRequest;
 
 #[cfg(target_os = "macos")]
 use crate::catalog_load;
@@ -51,10 +55,6 @@ async fn run_macos(
         return Ok(());
     }
 
-    if !user_mode {
-        return Err("root installs require the helper (phase 3); pass --user-mode".into());
-    }
-
     std::fs::create_dir_all(&staging).map_err(|e| format!("{}: {e}", staging.display()))?;
 
     println!("downloading {url}");
@@ -72,25 +72,65 @@ async fn run_macos(
         download.path.display()
     );
 
-    let outcome = patch_engine_macos::install(app, &download.path, user_mode)?;
-    match outcome {
-        patch_engine_macos::InstallOutcome::Installed { path, version } => {
-            match version {
-                Some(version) => {
-                    println!("installed {} {} at {}", app.name, version, path.display())
+    let spec = InstallSpec {
+        app_id: app.id.clone(),
+        app_name: app.name.clone(),
+        bundle_id: app.bundle_id.clone(),
+        install_path: app.install_path.clone(),
+        expected_team_id: app.expected_team_id.clone(),
+        installer_type: app.installer_type,
+    };
+
+    if user_mode {
+        let outcome = patch_engine_macos::install(app, &download.path, user_mode)?;
+        match outcome {
+            patch_engine_macos::InstallOutcome::Installed { path, version } => {
+                match version {
+                    Some(version) => {
+                        println!("installed {} {} at {}", app.name, version, path.display())
+                    }
+                    None => println!("installed {} at {}", app.name, path.display()),
                 }
-                None => println!("installed {} at {}", app.name, path.display()),
+                cleanup(&staging, &download.path);
             }
-            cleanup(&staging, &download.path);
+            patch_engine_macos::InstallOutcome::RequiresHelper { reason } => {
+                // The artifact is user-owned. Phase 3 re-downloads into the
+                // helper's root-owned staging path and re-verifies it there.
+                println!("not installed: {reason}");
+                cleanup(&staging, &download.path);
+            }
         }
-        patch_engine_macos::InstallOutcome::RequiresHelper { reason } => {
-            // The artifact is user-owned. Phase 3 re-downloads into the
-            // helper's root-owned staging path and re-verifies it there.
-            println!("not installed: {reason}");
-            cleanup(&staging, &download.path);
+    } else {
+        // The engine verifies once; the helper re-verifies in its own
+        // root-owned staging path before installing.
+        patch_engine_macos::verify_artifact(&spec, &download.path)?;
+        let request = InstallRequest {
+            request_id: request_id(),
+            app_id: app.id.clone(),
+            app_name: app.name.clone(),
+            bundle_id: app.bundle_id.clone(),
+            install_path: app.install_path.clone(),
+            installer_type: app.installer_type.as_str().into(),
+            expected_team_id: app.expected_team_id.clone(),
+            artifact_path: download.path.display().to_string(),
+        };
+        let response = patch_engine_macos::install_via_helper(&request)?;
+        if !response.ok {
+            return Err(format!("helper refused: {}", response.message).into());
         }
+        println!("{}", response.message);
+        cleanup(&staging, &download.path);
     }
     Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn request_id() -> String {
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    format!("{}-{stamp}", std::process::id())
 }
 
 #[cfg(target_os = "macos")]
@@ -126,7 +166,7 @@ fn print_plan(app: &App, url: &str, artifact: &Path, user_mode: bool) -> Result<
     println!("staging: {}", artifact.display());
     println!("destination: {}", app.install_path(user_mode)?.display());
     if !user_mode {
-        println!("mode: root install requires the helper (phase 3)");
+        println!("mode: root install goes through the helper");
     }
     Ok(())
 }

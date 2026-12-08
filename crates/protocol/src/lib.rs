@@ -1,5 +1,7 @@
 //! Report format sent by the agent and read by dashboards.
 
+pub mod helper;
+
 use serde::{Deserialize, Serialize};
 
 /// Outcome of a patch run for one app.

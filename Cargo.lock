@@ -829,6 +829,7 @@ dependencies = [
  "clap",
  "patch-engine-core",
  "patch-engine-macos",
+ "patch-engine-protocol",
  "tokio",
  "tracing",
  "tracing-subscriber",
@@ -852,13 +853,23 @@ dependencies = [
 [[package]]
 name = "patch-engine-helper"
 version = "0.0.1"
+dependencies = [
+ "libc",
+ "patch-engine-core",
+ "patch-engine-macos",
+ "patch-engine-protocol",
+ "serde_json",
+ "tokio",
+]
 
 [[package]]
 name = "patch-engine-macos"
 version = "0.0.1"
 dependencies = [
  "patch-engine-core",
+ "patch-engine-protocol",
  "plist",
+ "serde_json",
 ]
 
 [[package]]

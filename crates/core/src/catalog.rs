@@ -102,6 +102,17 @@ pub enum InstallerType {
     PkgInDmg,
 }
 
+impl InstallerType {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Dmg => "dmg",
+            Self::Pkg => "pkg",
+            Self::Zip => "zip",
+            Self::PkgInDmg => "pkg_in_dmg",
+        }
+    }
+}
+
 /// Download URLs, one per architecture. `universal` is the fallback.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DownloadUrls {

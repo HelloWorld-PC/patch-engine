@@ -2,6 +2,8 @@
 //! user-mode installers.
 
 #[cfg(target_os = "macos")]
+pub mod helper_client;
+#[cfg(target_os = "macos")]
 pub mod installer;
 
 #[cfg(target_os = "macos")]
@@ -57,9 +59,13 @@ mod imp {
 }
 
 #[cfg(target_os = "macos")]
+pub use helper_client::install_via_helper;
+#[cfg(target_os = "macos")]
 pub use imp::*;
 #[cfg(target_os = "macos")]
-pub use installer::{cache_dir, install, InstallOutcome};
+pub use installer::{
+    cache_dir, install, install_root, verify_artifact, InstallOutcome, InstallSpec,
+};
 
 #[cfg(all(test, target_os = "macos"))]
 mod tests {

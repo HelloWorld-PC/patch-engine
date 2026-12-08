@@ -13,9 +13,9 @@ install updates with as little root as possible. It is written in Rust with an O
 so Windows and Linux can follow the Mac version through their own adapters.
 
 > **Status: early (0.0.1).** The catalog schema and loader, Ed25519-signed
-> manifests, version sources, `check`, and user-mode `dmg`/`zip` installs work.
-> Root installs, `pkg` installs, the helper, prompting, `run` and `status --json`
-> are **not yet implemented**.
+> manifests, version sources, `check`, user-mode `dmg`/`zip` installs, the root
+> helper and root `pkg`/`dmg` installs work. Prompting, `run`, `status --json`
+> and the pkg/LaunchDaemon packaging are **not yet implemented**.
 
 ## Quick start
 
@@ -64,10 +64,11 @@ flowchart LR
 ```
 
 The engine reads a signed catalog manifest and decides what needs updating.
-Only the small helper runs as root, and it is meant to re-verify the app
-signature before installing. Today the catalog, `check` and user-mode
-`dmg`/`zip` installs work; the helper, root and `pkg` installs, the prompt and
-`run` are next. See
+The small root helper listens on a Unix socket, accepts only the signed engine,
+copies the artifact into a root-owned staging path and re-verifies it before
+installing. The catalog, `check`, user-mode installs and root installs through
+the helper work; the prompt, `run`, `status --json` and pkg/LaunchDaemon
+packaging are next. See
 [Security model](https://helloworld-pc.github.io/patch-engine/security-model.html)
 for what runs as root.
 
@@ -76,7 +77,7 @@ for what runs as root.
 | `crates/core` | `patch-engine-core`: catalog, signed manifest, version sources, check, download and SHA-256, version compare, deferral logic, extension traits |
 | `crates/protocol` | `patch-engine-protocol`: report format |
 | `crates/adapter-macos` | `patch-engine-macos`: installed version lookup, signature checks, user-mode `dmg`/`zip` installers; swiftDialog (stub) |
-| `crates/helper` | `patch-engine-helper`: small root helper (stub) |
+| `crates/helper` | `patch-engine-helper`: root helper with peer/signature auth, staging and root installs |
 | `crates/cli` | `patch-engine`: the binary admins run |
 | `catalog/` | one TOML file per app |
 | `packaging/` | pkg build script and LaunchDaemon plist |

@@ -27,10 +27,16 @@ easy to review.
   to `~/Applications`. `pkg` apps are verified and reported, not installed.
   User mode fails closed when `HOME` is unset; it never falls back to
   `/Applications` or `/tmp`.
-- `patch-engine-helper` runs as root only if you install the pkg, which
-  registers it as a LaunchDaemon. Right now it prints
-  `patch-engine-helper: not implemented` and exits with code 1. It accepts no
-  requests and installs nothing.
+- `install` without `--user-mode` downloads and verifies as the user, then asks
+  the helper to install. The helper repeats the signature and Team ID checks
+  in its own root-owned staging path before running the installer.
+- `patch-engine-helper` listens on `/var/run/patch-engine/helper.sock`. It
+  checks `getpeereid` and `LOCAL_PEERPID`, refuses root peers, resolves the
+  caller with `proc_pidpath`, and requires the engine's code-signing identifier
+  and (in release builds) Team ID. It copies the artifact into a root-owned
+  staging directory with `O_NOFOLLOW`, re-verifies it, installs it with the
+  root installers, cleans up, and logs every request to
+  `/var/log/patch-engine-helper.log`.
 
 ## Catalog signing
 
@@ -42,28 +48,35 @@ manifest and an embedded public key.
 
 ## Not yet implemented
 
-- **Engine to helper requests.** The channel between them and the request
-  format are not defined.
-- **Helper-side app signature checks.** The user-mode installer checks the
-  signature and Team ID before copying an app, and verifies the installer
-  signature for `pkg` files. The helper will re-check the Team ID itself before
-  every root install rather than trust the engine. Catalog signatures are
-  already checked.
-- **No-root mode.** `dmg` and `zip` apps install into `~/Applications` without
-  the helper. `pkg` apps are reported and wait for the helper; phase 3
-  re-downloads them into the helper's root-owned staging path and re-verifies
-  them there. Root installs into `/Applications` are phase 3.
+- **Helper packaging and launch.** The helper runs correctly when started by
+  hand with `sudo`; the pkg, LaunchDaemon and LaunchAgent wiring are phase 6.
+- **UI, `run`, deferrals and `status --json`.** Later phases.
+- **Developer ID signing and notarization in CI.** Planned for deployment.
+
+## No-root mode
+
+`dmg` and `zip` apps install into `~/Applications` without the helper. `pkg`
+apps and root installs into `/Applications` use the helper, which re-downloads
+nothing: the engine hands it the already downloaded artifact, the helper copies
+it into its root-owned staging path and re-verifies it there.
 
 ## Signing and notarization
 
 Nothing in the repo signs or notarizes today. The release binaries and the pkg
 from `packaging/build-pkg.sh` have no Developer ID signature.
 
-**Your own Macs.** An ad hoc signature is enough:
+**Your own Macs.** An ad hoc signature is enough. The engine must carry the
+identifier the helper expects:
 
 ```sh
-codesign --force --sign - /usr/local/bin/patch-engine /usr/local/libexec/patch-engine-helper
+codesign --force --sign - --identifier com.helloworldpc.patch-engine \
+  /usr/local/bin/patch-engine
+codesign --force --sign - --identifier com.helloworldpc.patch-engine.helper \
+  /usr/local/libexec/patch-engine-helper
 ```
+
+A debug helper accepts an ad-hoc engine with that identifier. A release helper
+must be built with `PATCH_ENGINE_TEAM_ID` and requires the matching Team ID.
 
 If macOS blocks a binary you downloaded in a browser, remove the quarantine
 flag with `xattr -d com.apple.quarantine <file>`.

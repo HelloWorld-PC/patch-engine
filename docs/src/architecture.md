@@ -5,7 +5,7 @@
 | `patch-engine-core` | Catalog schema and loader, signed manifest, version sources, check logic, download and SHA-256, version compare, deferral logic, extension traits |
 | `patch-engine-protocol` | The report format the agent sends |
 | `patch-engine-macos` | macOS specifics: installed version lookup, signature checks, user-mode installers, swiftDialog |
-| `patch-engine-helper` | Small root helper, run as a LaunchDaemon |
+| `patch-engine-helper` | Root helper: Unix socket, peer/signature auth, staging and root installs |
 | `patch-engine` | The command line tool |
 
 ## Catalog and check
@@ -39,8 +39,22 @@ The macOS adapter verifies the artifact before touching an app:
 `codesign --verify --deep --strict`, `TeamIdentifier` from `codesign -dv`,
 `pkgutil --check-signature` for pkg files, and `spctl` assessment. User mode
 mounts dmg files read-only, extracts zip files, finds the app by bundle ID,
-copies with `ditto` and swaps it into `~/Applications` with a rename. `pkg` and
-`pkg in dmg` artifacts are verified and reported as needing the root helper.
+copies with `ditto` and swaps it into `~/Applications` with a rename. In root
+mode the engine hands the verified artifact to the helper, which copies and
+re-verifies it in its root-owned staging path before installing.
+
+## Helper boundary
+
+The helper listens on `/var/run/patch-engine/helper.sock`. Before reading a
+request it checks the peer with `getpeereid`, `LOCAL_PEERPID`, `proc_pidpath`
+and `codesign`: the engine must carry the expected identifier and, in release
+builds, the expected Team ID. Root peers are refused.
+
+Requests are newline-delimited JSON from the protocol crate. The helper
+validates the paths, copies the artifact into a root-owned staging directory
+with `O_NOFOLLOW`, re-verifies the copy, installs it as root, cleans up, and
+logs the request. The engine-side client lives in `adapter-macos`; `install`
+without `--user-mode` uses it.
 
 ## Least privilege
 

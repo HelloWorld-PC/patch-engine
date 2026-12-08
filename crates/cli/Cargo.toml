@@ -18,3 +18,4 @@ tracing-subscriber.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 patch-engine-macos.workspace = true
+patch-engine-protocol.workspace = true

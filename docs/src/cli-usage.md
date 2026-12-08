@@ -1,8 +1,8 @@
 # CLI usage
 
-The binary is `patch-engine`. Phase 2 provides `check`, `install` and the
-catalog signing commands. `plan`, `run` and `status --json` come in later
-phases.
+The binary is `patch-engine`. Phase 3 provides `check`, `install`, the root
+helper and the catalog signing commands. `plan`, `run` and `status --json`
+come in later phases.
 
 ```text
 Usage: patch-engine [OPTIONS] <COMMAND>
@@ -97,7 +97,13 @@ installed Google Chrome 159.0.8154.59 at /Users/you/Applications/Google Chrome.a
 
 User mode handles `dmg` and `zip` installers. `pkg` and `pkg in dmg` artifacts
 are downloaded and verified, then reported as needing the root helper; they are
-not installed. Root installs into `/Applications` also need the helper.
+not installed in user mode.
+
+Without `--user-mode`, the engine downloads and verifies the artifact as the
+user, then sends the install request to the root helper. The helper must be
+running and listens on `/var/run/patch-engine/helper.sock`. It copies the
+artifact into a root-owned staging path, re-verifies it, installs it, and logs
+the request.
 
 User mode requires `HOME`. Without it the command fails instead of falling back
 to `/Applications` or a shared temp directory, and `check --user-mode` reports
@@ -106,8 +112,18 @@ the app as an error.
 A wrong Team ID or a SHA-256 mismatch is a hard error and leaves the existing
 app untouched. The downloaded artifact is kept on verification failure for
 inspection and removed after a successful install or a reported helper-only
-app. For `pkg`, phase 3 re-downloads the artifact into the helper's root-owned
-staging path and re-verifies it there.
+app.
+
+For local development, sign the debug engine after building so the helper can
+recognise it:
+
+```sh
+codesign --force --sign - --identifier com.helloworldpc.patch-engine \
+  target/debug/patch-engine
+```
+
+A debug helper accepts an ad-hoc engine with that identifier. A release helper
+must be built with `PATCH_ENGINE_TEAM_ID` and requires the matching Team ID.
 
 ## `patch-engine catalog keygen`
 
@@ -152,14 +168,14 @@ Exits non-zero if the signature is missing or does not match.
 
 ## Paths
 
-The state file and logs are not written yet. Later phases use:
-
 - Downloads: `~/Library/Caches/patch-engine/downloads/`
-- State: `~/Library/Application Support/patch-engine/state.json`
-- Logs: `~/Library/Logs/patch-engine/`
+- Helper socket: `/var/run/patch-engine/helper.sock`
+- Helper staging: `/var/run/patch-engine/staging/`
+- Helper log: `/var/log/patch-engine-helper.log`
+- Engine state and logs: `~/Library/Application Support/patch-engine/` and
+  `~/Library/Logs/patch-engine/` (later phases)
 
 ## Not implemented yet
 
-`plan`, `run` and `status --json` are later phases. Root installs into
-`/Applications`, including `pkg` apps, need the root helper; it is still a
-stub.
+`plan`, `run` and `status --json` are later phases. The helper runs by hand
+with `sudo`; pkg and LaunchDaemon packaging is phase 6.

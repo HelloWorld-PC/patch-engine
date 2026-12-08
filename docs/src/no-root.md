@@ -26,10 +26,11 @@ to `/Applications` or a shared temporary directory.
 ## What does not
 
 - `pkg` and `pkg_in_dmg` apps are downloaded and verified, then reported as
-  needing the helper. They are not installed in user mode. This includes Slack,
-  Firefox, Edge, Google Drive and the upstream Python and Node pkg entries. A
-  `run` counts them as failed and retries them on the next run; a single
-  `install` reports the same reason without a retry.
+  not installed because they need the helper. They are not installed in user
+  mode. This includes Slack, Firefox, Edge, Google Drive and the upstream
+  Python and Node pkg entries. A `run` records that as a failed update and
+  retries it on the next run; a single `install` reports the same reason
+  without a retry.
 - The root helper and `/Applications` are not touched.
 - Homebrew and nvm installs are not managed by this catalog. The entries target
   the upstream python.org and nodejs.org pkg layouts; a Homebrew Python or an
@@ -39,7 +40,7 @@ to `/Applications` or a shared temporary directory.
 
 ## Filtering apps
 
-A user-mode run with the full catalog will report the pkg-only apps as failures
-and retry them next run. For a quiet single-app test, use the profile
-`allowed_apps` list or `plan --user-mode` first. A future `run --app` will make
-this one command.
+A user-mode run with the full catalog reports the pkg-only apps as not installed
+because they need the helper, then retries them next run. For a quiet single-app
+test, use the profile `allowed_apps` list or `plan --user-mode` first. A future
+`run --app` will make this one command.

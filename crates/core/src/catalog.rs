@@ -61,6 +61,23 @@ impl App {
                 return Err(format!("{}: sha256 must be 64 hex characters", self.id).into());
             }
         }
+        if let VersionSource::SparkleFeed {
+            prefer_build_version,
+            ..
+        } = &self.version_source
+        {
+            let paired = matches!(
+                (prefer_build_version, self.installed_version_key),
+                (true, InstalledVersionKey::Bundle) | (false, InstalledVersionKey::Short)
+            );
+            if !paired {
+                return Err(format!(
+                    "{}: sparkle prefer_build_version and installed_version_key must agree",
+                    self.id
+                )
+                .into());
+            }
+        }
         self.version_source.validate(&self.id)?;
         Ok(())
     }
@@ -104,6 +121,23 @@ pub enum InstalledVersionKey {
     Short,
     /// `CFBundleVersion`, for feeds that publish a build number.
     Bundle,
+}
+
+impl InstalledVersionKey {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Short => "short",
+            Self::Bundle => "bundle",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "short" => Some(Self::Short),
+            "bundle" => Some(Self::Bundle),
+            _ => None,
+        }
+    }
 }
 
 /// The supported installer shapes.
@@ -400,6 +434,31 @@ mod tests {
                 prefer_build_version: true,
             }
         );
+    }
+
+    #[test]
+    fn rejects_a_sparkle_version_key_mismatch() {
+        let app: App = toml::from_str(
+            r#"
+            id = "mismatch"
+            name = "Mismatch"
+            bundle_id = "com.example.mismatch"
+            install_path = "/Applications/Mismatch.app"
+            installer_type = "dmg"
+            expected_team_id = "BQR82RBBHL"
+            installed_version_key = "short"
+
+            [download_url]
+            universal = "https://example.com/Mismatch.dmg"
+
+            [version_source]
+            type = "sparkle_feed"
+            url = "https://example.com/appcast.xml"
+            prefer_build_version = true
+            "#,
+        )
+        .unwrap();
+        assert!(app.validate().is_err());
     }
 
     #[test]

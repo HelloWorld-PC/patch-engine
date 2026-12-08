@@ -11,6 +11,11 @@ if [[ ! -f "$key" ]]; then
   exit 1
 fi
 
-cargo run -q -p patch-engine -- catalog build catalog --out catalog/catalog.json --key "$key"
-cargo run -q -p patch-engine -- catalog verify catalog/catalog.json --key catalog/catalog.pub
+out="catalog/catalog.json.tmp"
+trap 'rm -f "$out"' EXIT
+
+cargo run -q -p patch-engine -- catalog build catalog --out "$out" --key "$key"
+cargo run -q -p patch-engine -- catalog verify "$out" --key catalog/catalog.pub
+mv "$out" catalog/catalog.json
+trap - EXIT
 echo "rebuilt and verified catalog/catalog.json"

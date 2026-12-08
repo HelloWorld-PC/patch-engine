@@ -13,6 +13,8 @@ pub struct InstallRequest {
     pub bundle_id: String,
     pub install_path: String,
     pub installer_type: String,
+    #[serde(default = "default_installed_version_key")]
+    pub installed_version_key: String,
     pub expected_team_id: String,
     pub artifact_path: String,
 }
@@ -52,10 +54,18 @@ impl InstallRequest {
             return Err("artifact_path must be absolute".into());
         }
         match self.installer_type.as_str() {
-            "dmg" | "pkg" | "zip" | "pkg_in_dmg" => Ok(()),
-            other => Err(format!("unsupported installer_type {other:?}")),
+            "dmg" | "pkg" | "zip" | "pkg_in_dmg" => {}
+            other => return Err(format!("unsupported installer_type {other:?}")),
+        }
+        match self.installed_version_key.as_str() {
+            "short" | "bundle" => Ok(()),
+            other => Err(format!("unsupported installed_version_key {other:?}")),
         }
     }
+}
+
+fn default_installed_version_key() -> String {
+    "short".into()
 }
 
 /// The helper's reply.
@@ -104,6 +114,7 @@ mod tests {
             bundle_id: "com.tinyspeck.slackmacgap".into(),
             install_path: "/Applications/Slack.app".into(),
             installer_type: "pkg".into(),
+            installed_version_key: "short".into(),
             expected_team_id: "BQR82RBBHL".into(),
             artifact_path: "/Users/me/Library/Caches/patch-engine/slack.pkg".into(),
         }
@@ -154,6 +165,10 @@ mod tests {
 
         let mut request = sample_request();
         request.installer_type = "tar".into();
+        assert!(request.validate().is_err());
+
+        let mut request = sample_request();
+        request.installed_version_key = "chromium".into();
         assert!(request.validate().is_err());
     }
 }

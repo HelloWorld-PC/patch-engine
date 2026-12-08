@@ -6,7 +6,7 @@ use std::os::unix::io::AsRawFd;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use patch_engine_core::{InstallerType, Result};
+use patch_engine_core::{InstalledVersionKey, InstallerType, Result};
 use patch_engine_macos::{install_root, InstallOutcome, InstallSpec};
 use patch_engine_protocol::helper::{InstallRequest, InstallResponse};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
@@ -110,6 +110,13 @@ async fn handle_connection(stream: UnixStream, staging: &Path) -> Result<()> {
 
 fn process_request(request: &InstallRequest, staging: &Path) -> Result<(String, Option<String>)> {
     let installer_type = parse_installer_type(&request.installer_type)?;
+    let installed_version_key = InstalledVersionKey::parse(&request.installed_version_key)
+        .ok_or_else(|| {
+            format!(
+                "unsupported installed_version_key {:?}",
+                request.installed_version_key
+            )
+        })?;
     let spec = InstallSpec {
         app_id: request.app_id.clone(),
         app_name: request.app_name.clone(),
@@ -117,6 +124,7 @@ fn process_request(request: &InstallRequest, staging: &Path) -> Result<(String, 
         install_path: request.install_path.clone(),
         expected_team_id: request.expected_team_id.clone(),
         installer_type,
+        installed_version_key,
     };
     spec.validate()?;
 

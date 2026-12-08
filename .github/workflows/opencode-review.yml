@@ -165,7 +165,7 @@ jobs:
           use_github_token: true
           mentions: oc fix
           prompt: |
-            Read every comment on this pull request: the conversation comments, the review comments, and the comments on code lines.
+            Read every comment on pull request #${{ github.event.issue.number || github.event.pull_request.number }}: the conversation comments, the review comments, and the comments on code lines.
             Fix every open point they raise, with the smallest change that addresses each one.
             Work only inside this repository.
 
@@ -182,7 +182,30 @@ jobs:
             If a check fails, fix the cause and run the gate again.
             Do not commit or push; the workflow commits and pushes your changes
             through a pre-commit hook that reruns the gate.
-            If you cannot fix a comment, leave the code unchanged and explain why.
+
+            After addressing each inline review comment, reply on that comment with
+            one line saying what changed, then resolve its review thread. List the
+            threads with:
+              gh api graphql -f query='
+                query {
+                  repository(owner: "${{ github.repository_owner }}", name: "${{ github.event.repository.name }}") {
+                    pullRequest(number: ${{ github.event.issue.number || github.event.pull_request.number }}) {
+                      reviewThreads(first: 100) {
+                        nodes { id isResolved comments(first: 100) { nodes { databaseId path line body } } }
+                      }
+                    }
+                  }
+                }'
+            Match the comment `databaseId`, then resolve with:
+              gh api graphql -f query='
+                mutation {
+                  resolveReviewThread(input: {threadId: "<thread-id>"}) { thread { isResolved } }
+                }'
+            Reply with:
+              gh api --method POST repos/${{ github.repository }}/pulls/${{ github.event.issue.number || github.event.pull_request.number }}/comments/<databaseId>/replies -f body="..."
+            Conversation comments have no resolve action; do not try to resolve them.
+            If you cannot fix an inline comment, leave the code unchanged, reply with
+            why, and leave its thread open.
 
             Then reply with one short list: each comment and what you changed, or why you skipped it.
       - name: Complete fix check

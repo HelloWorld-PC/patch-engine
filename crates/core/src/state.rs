@@ -12,6 +12,15 @@ use crate::Result;
 /// Per-app state for one pending update.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AppState {
+    /// Display name, stored so `status --json` does not need the catalog.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app_name: Option<String>,
+    /// Version seen at the start of the last run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub installed_version: Option<String>,
+    /// Latest version seen at the start of the last run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub latest_version: Option<String>,
     /// Unix time of the first prompt for the current update.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub first_prompt_at: Option<i64>,

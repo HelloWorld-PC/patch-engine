@@ -19,7 +19,7 @@ use patch_engine_macos::{DialogSession, PromptApp, PromptChoice};
 use crate::{catalog_load, install_cmd};
 
 pub async fn run(
-    source: &str,
+    source: Option<&str>,
     user_mode: bool,
     dry_run: bool,
     catalog_key: Option<&Path>,
@@ -36,20 +36,32 @@ pub async fn run(
     }
 }
 
-pub async fn plan(source: &str, user_mode: bool, catalog_key: Option<&Path>) -> Result<()> {
+pub async fn plan(source: Option<&str>, user_mode: bool, catalog_key: Option<&Path>) -> Result<()> {
     run(source, user_mode, true, catalog_key).await
 }
 
 #[cfg(target_os = "macos")]
 async fn run_macos(
-    source: &str,
+    source: Option<&str>,
     user_mode: bool,
     dry_run: bool,
     catalog_key: Option<&Path>,
 ) -> Result<()> {
-    let (manifest, fetcher) = catalog_load::load(source, catalog_key).await?;
+    let profile = crate::profile::Profile::load()?;
+    let source = match source {
+        Some(source) => source,
+        None => profile.catalog_url.as_deref().unwrap_or("catalog"),
+    };
+    let (mut manifest, fetcher) = catalog_load::load(source, catalog_key).await?;
+    if let Some(allowed) = &profile.allowed_apps {
+        manifest.apps.retain(|app| {
+            allowed
+                .iter()
+                .any(|id| id.eq_ignore_ascii_case(&app.id) || id.eq_ignore_ascii_case(&app.name))
+        });
+    }
     let now = clock::now();
-    let config = PolicyConfig::from_env();
+    let config = profile.policy.with_env_overrides();
     let state_path = patch_engine_macos::state_path()?;
     let mut state = State::load(&state_path)?;
     let rows = check_apps(&manifest.apps, &fetcher, |app| {
@@ -89,6 +101,9 @@ async fn run_macos(
     let mut due_ids = Vec::new();
     for row in &pending {
         let app_state = state.app_mut(&row.app_id);
+        app_state.app_name = Some(row.app_name.clone());
+        app_state.installed_version = row.installed.clone();
+        app_state.latest_version = row.latest.clone();
         if policy::is_due(app_state, now.timestamp(), &config) {
             due_ids.push(row.app_id.clone());
         }
@@ -371,7 +386,9 @@ async fn install_apps(
                     app.name,
                     still_running.join(", ")
                 );
-                state.app_mut(&app.id).last_error = Some(message.clone());
+                let app_state = state.app_mut(&app.id);
+                app_state.app_name = Some(app.name.clone());
+                app_state.last_error = Some(message.clone());
                 state.save(state_path)?;
                 println!("{message}");
                 failed += 1;
@@ -386,13 +403,17 @@ async fn install_apps(
                 println!("{}", summary.message);
             }
             Ok(summary) => {
-                state.app_mut(&app.id).last_error = Some(summary.message.clone());
+                let app_state = state.app_mut(&app.id);
+                app_state.app_name = Some(app.name.clone());
+                app_state.last_error = Some(summary.message.clone());
                 failed += 1;
                 println!("{}", summary.message);
             }
             Err(error) => {
                 let message = format!("{}: {error}", app.name);
-                state.app_mut(&app.id).last_error = Some(message.clone());
+                let app_state = state.app_mut(&app.id);
+                app_state.app_name = Some(app.name.clone());
+                app_state.last_error = Some(message.clone());
                 failed += 1;
                 println!("error: {message}");
             }
@@ -673,6 +694,37 @@ mod tests {
         );
         assert_eq!(countdown, vec!["cap".to_string()]);
         assert_eq!(prompt, vec!["new".to_string()]);
+    }
+
+    #[test]
+    fn pruning_drops_current_and_unknown_apps() {
+        let mut state = State::default();
+        state.apps.insert("current".into(), AppState::default());
+        state.apps.insert("pending".into(), AppState::default());
+        state.apps.insert("removed".into(), AppState::default());
+
+        let rows = vec![
+            CheckRow {
+                app_id: "current".into(),
+                app_name: "Current".into(),
+                installed: Some("1.0".into()),
+                latest: Some("1.0".into()),
+                status: CheckStatus::UpToDate,
+                error: None,
+            },
+            CheckRow {
+                app_id: "pending".into(),
+                app_name: "Pending".into(),
+                installed: Some("1.0".into()),
+                latest: Some("2.0".into()),
+                status: CheckStatus::Update,
+                error: None,
+            },
+        ];
+        prune_state(&mut state, &rows);
+        assert!(!state.apps.contains_key("current"));
+        assert!(state.apps.contains_key("pending"));
+        assert!(!state.apps.contains_key("removed"));
     }
 
     #[test]

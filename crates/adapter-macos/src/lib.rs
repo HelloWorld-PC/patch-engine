@@ -81,7 +81,10 @@ pub use installer::{
 #[cfg(target_os = "macos")]
 pub use processes::{blocking_running, stop_blocking_processes};
 #[cfg(target_os = "macos")]
-pub use system::{console_user, prompt_suppression, state_path, support_dir, ConsoleUser};
+pub use system::{
+    console_user, home_dir, prompt_suppression, state_path, state_path_for_home, support_dir,
+    ConsoleUser,
+};
 
 #[cfg(all(test, target_os = "macos"))]
 mod tests {

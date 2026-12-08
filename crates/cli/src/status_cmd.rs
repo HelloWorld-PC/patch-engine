@@ -1,0 +1,146 @@
+//! `status --json` for Jamf Extension Attributes.
+
+use patch_engine_core::{policy, PolicyConfig, Result, State};
+use patch_engine_protocol::{PendingUpdate, StatusReport};
+
+#[cfg(target_os = "macos")]
+use crate::profile;
+
+pub fn run(json: bool) -> Result<()> {
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = json;
+        Err("status is macOS-only".into())
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        run_macos(json)
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn run_macos(json: bool) -> Result<()> {
+    let state_path = match patch_engine_macos::console_user()? {
+        Some(user) => {
+            let home = patch_engine_macos::home_dir(&user.name)?
+                .ok_or_else(|| format!("cannot resolve home for {}", user.name))?;
+            patch_engine_macos::state_path_for_home(&home)
+        }
+        None => patch_engine_macos::state_path()?,
+    };
+    let state = State::load(&state_path)?;
+    let profile = profile::Profile::load()?;
+    let report = build_report(&state, &profile.policy, env!("CARGO_PKG_VERSION"));
+
+    if json {
+        println!("{}", serde_json::to_string_pretty(&report)?);
+    } else {
+        println!("engine: {}", report.engine_version);
+        println!(
+            "last run: {}",
+            report
+                .last_run
+                .map(policy::display_time)
+                .unwrap_or_else(|| "never".into())
+        );
+        println!("pending updates: {}", report.pending_updates.len());
+        for update in &report.pending_updates {
+            println!(
+                "  {}: {} -> {} ({} deferrals left)",
+                update.app,
+                update
+                    .installed_version
+                    .as_deref()
+                    .unwrap_or("not installed"),
+                update.latest_version.as_deref().unwrap_or("unknown"),
+                update.deferrals_left
+            );
+        }
+        println!("deferrals left: {}", report.deferrals_left);
+        println!(
+            "last error: {}",
+            report.last_error.as_deref().unwrap_or("none")
+        );
+    }
+    Ok(())
+}
+
+/// Build the report from persisted state. No catalog or network access.
+pub fn build_report(state: &State, config: &PolicyConfig, version: &str) -> StatusReport {
+    let mut pending = Vec::with_capacity(state.apps.len());
+    for (id, app) in &state.apps {
+        pending.push(PendingUpdate {
+            app: app.app_name.clone().unwrap_or_else(|| id.clone()),
+            app_id: id.clone(),
+            installed_version: app.installed_version.clone(),
+            latest_version: app.latest_version.clone(),
+            deferrals_left: policy::remaining_deferrals(app, config),
+            defer_until: app.defer_until,
+        });
+    }
+    pending.sort_by(|a, b| a.app.cmp(&b.app).then_with(|| a.app_id.cmp(&b.app_id)));
+    let deferrals_left = pending
+        .iter()
+        .map(|update| update.deferrals_left)
+        .min()
+        .unwrap_or(0);
+
+    StatusReport {
+        engine_version: version.to_string(),
+        last_run: state.last_run,
+        pending_count: pending.len() as u32,
+        pending_updates: pending,
+        deferrals_left,
+        last_error: state.last_error.clone(),
+    }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use super::*;
+    use patch_engine_core::AppState;
+
+    #[test]
+    fn reports_pending_and_deferrals() {
+        let mut state = State {
+            last_run: Some(1_700_000_000),
+            ..State::default()
+        };
+        state.apps.insert(
+            "slack".into(),
+            AppState {
+                app_name: Some("Slack".into()),
+                installed_version: Some("4.0.0".into()),
+                latest_version: Some("4.1.0".into()),
+                deferrals: 1,
+                ..AppState::default()
+            },
+        );
+        state.apps.insert(
+            "chrome".into(),
+            AppState {
+                app_name: Some("Google Chrome".into()),
+                deferrals: 2,
+                ..AppState::default()
+            },
+        );
+
+        let report = build_report(&state, &PolicyConfig::default(), "0.1.0");
+        assert_eq!(report.engine_version, "0.1.0");
+        assert_eq!(report.pending_updates.len(), 2);
+        assert_eq!(report.pending_count, 2);
+        assert_eq!(report.deferrals_left, 1);
+        assert_eq!(report.pending_updates[0].app, "Google Chrome");
+        assert_eq!(report.pending_updates[1].app, "Slack");
+    }
+
+    #[test]
+    fn an_empty_state_reports_nothing() {
+        let report = build_report(&State::default(), &PolicyConfig::default(), "0.1.0");
+        assert!(report.pending_updates.is_empty());
+        assert_eq!(report.pending_count, 0);
+        assert_eq!(report.deferrals_left, 0);
+        assert!(report.last_run.is_none());
+    }
+}

@@ -891,6 +891,8 @@ dependencies = [
  "patch-engine-core",
  "patch-engine-macos",
  "patch-engine-protocol",
+ "plist",
+ "serde_json",
  "tokio",
  "tracing",
  "tracing-subscriber",

@@ -27,6 +27,32 @@ pub fn state_path() -> Result<PathBuf> {
     Ok(support_dir()?.join("state.json"))
 }
 
+/// State file path under a specific user's home, for root-run EAs.
+pub fn state_path_for_home(home: &Path) -> PathBuf {
+    home.join("Library/Application Support/patch-engine/state.json")
+}
+
+/// Resolve a local user's home directory with `dscl`.
+pub fn home_dir(user: &str) -> Result<Option<PathBuf>> {
+    let output = Command::new("dscl")
+        .args([".", "-read", &format!("/Users/{user}"), "NFSHomeDirectory"])
+        .output()
+        .map_err(|e| format!("dscl {user}: {e}"))?;
+    if !output.status.success() {
+        return Ok(None);
+    }
+    Ok(parse_dscl_home(&String::from_utf8_lossy(&output.stdout)))
+}
+
+pub fn parse_dscl_home(output: &str) -> Option<PathBuf> {
+    output
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("NFSHomeDirectory:"))
+        .map(str::trim)
+        .filter(|home| !home.is_empty())
+        .map(PathBuf::from)
+}
+
 /// Return the console user, or `None` at the login window.
 pub fn console_user() -> Result<Option<ConsoleUser>> {
     let output = Command::new("stat")
@@ -182,6 +208,15 @@ mod tests {
         assert_eq!(parse_console_name("loginwindow\n"), None);
         assert_eq!(parse_console_name(""), None);
         assert_eq!(parse_console_name("marios\n"), Some("marios".to_string()));
+    }
+
+    #[test]
+    fn parses_a_dscl_home() {
+        assert_eq!(
+            parse_dscl_home("NFSHomeDirectory: /Users/marios\n"),
+            Some(PathBuf::from("/Users/marios"))
+        );
+        assert_eq!(parse_dscl_home("no home"), None);
     }
 
     #[test]

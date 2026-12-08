@@ -1,0 +1,72 @@
+# Security model
+
+> patch-engine is at 0.0.1. This page separates what the code does today from
+> the design it is heading to.
+
+## Privilege boundary
+
+The design splits the work in two:
+
+- **`patch-engine`** runs unprivileged. It reads the catalog, compares
+  versions, decides what to update and talks to the user.
+- **`patch-engine-helper`** is a small root LaunchDaemon
+  (`com.helloworldpc.patch-engine.helper`). Its only job is to verify an app's
+  signature against the Team ID in the catalog and install it.
+
+Keeping the root side tiny keeps the code that can harm the machine small and
+easy to review.
+
+## What runs as root today
+
+- `patch-engine` never needs root. `list` only reads TOML files from the
+  catalog directory and makes no network calls.
+- `patch-engine-helper` runs as root only if you install the pkg, which
+  registers it as a LaunchDaemon. Right now it prints
+  `patch-engine-helper: not implemented` and exits with code 1. It accepts no
+  requests and installs nothing.
+
+## Not yet implemented
+
+- **Engine to helper requests.** The channel between them and the request
+  format are not defined.
+- **Signature checks.** `verify_signature` in `patch-engine-macos` is a stub.
+  The helper will re-check the Team ID itself before every install rather
+  than trust the engine.
+- **No-root mode.** Planned: install apps into the user's home folder without
+  the helper, for Macs where you do not want a root daemon.
+
+## Signing and notarization
+
+Nothing in the repo signs or notarizes today. The release binaries and the pkg
+from `packaging/build-pkg.sh` have no Developer ID signature.
+
+**Your own Macs.** An ad hoc signature is enough:
+
+```sh
+codesign --force --sign - /usr/local/bin/patch-engine /usr/local/libexec/patch-engine-helper
+```
+
+If macOS blocks a binary you downloaded in a browser, remove the quarantine
+flag with `xattr -d com.apple.quarantine <file>`.
+
+**Managed fleets.** Use Developer ID and notarize, so Gatekeeper and MDM trust
+the package:
+
+```sh
+codesign --force --options runtime --timestamp \
+  --sign "Developer ID Application: <Your Org> (<TEAMID>)" \
+  patch-engine patch-engine-helper
+# build the pkg with the signed binaries, then:
+productsign --sign "Developer ID Installer: <Your Org> (<TEAMID>)" \
+  patch-engine-0.0.1.pkg patch-engine-0.0.1-signed.pkg
+xcrun notarytool submit patch-engine-0.0.1-signed.pkg \
+  --keychain-profile <profile> --wait
+xcrun stapler staple patch-engine-0.0.1-signed.pkg
+```
+
+Planned: sign and notarize in the release workflow.
+
+## Reporting a vulnerability
+
+Do not open a public issue. Follow the
+[security policy](https://github.com/HelloWorld-PC/patch-engine/blob/main/SECURITY.md).

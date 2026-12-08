@@ -1,6 +1,6 @@
 //! macOS installer adapter: verification, dmg/zip extraction, user-mode copy.
 
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Output};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -18,6 +18,44 @@ pub enum InstallOutcome {
     RequiresHelper {
         reason: String,
     },
+}
+
+/// The minimal, validated description the helper needs to install an app.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InstallSpec {
+    pub app_id: String,
+    pub app_name: String,
+    pub bundle_id: String,
+    pub install_path: String,
+    pub expected_team_id: String,
+    pub installer_type: InstallerType,
+}
+
+impl InstallSpec {
+    pub fn validate(&self) -> Result<()> {
+        if self.app_id.trim().is_empty()
+            || self.bundle_id.trim().is_empty()
+            || self.expected_team_id.trim().is_empty()
+        {
+            return Err("install spec has an empty id, bundle id or Team ID".into());
+        }
+        if !self.install_path.starts_with("/Applications/") {
+            return Err(
+                format!("{}: install_path must be under /Applications/", self.app_id).into(),
+            );
+        }
+        if Path::new(&self.install_path)
+            .components()
+            .any(|component| matches!(component, Component::ParentDir))
+        {
+            return Err(format!("{}: install_path must not contain '..'", self.app_id).into());
+        }
+        Ok(())
+    }
+
+    pub fn install_path(&self) -> PathBuf {
+        PathBuf::from(&self.install_path)
+    }
 }
 
 /// Download cache for the user-mode engine. Fails closed without `HOME`.
@@ -114,6 +152,130 @@ fn install_pkg_in_dmg(app: &App, dmg: &Path) -> Result<InstallOutcome> {
             "{} is a pkg in a dmg; installing it needs the root helper (phase 3)",
             app.name
         ),
+    })
+}
+
+/// Verify an artifact without installing it.
+pub fn verify_artifact(spec: &InstallSpec, artifact: &Path) -> Result<()> {
+    spec.validate()?;
+    match spec.installer_type {
+        InstallerType::Pkg => verify_pkg(artifact, &spec.expected_team_id),
+        InstallerType::PkgInDmg => verify_pkg_in_dmg(spec, artifact),
+        InstallerType::Dmg => verify_dmg(spec, artifact),
+        InstallerType::Zip => verify_zip(spec, artifact),
+    }
+}
+
+fn verify_dmg(spec: &InstallSpec, dmg: &Path) -> Result<()> {
+    let mount = MountedDmg::attach(dmg)?;
+    let source = find_app(mount.path(), &spec.bundle_id)?;
+    verify_app(&source, &spec.expected_team_id)
+}
+
+fn verify_zip(spec: &InstallSpec, zip: &Path) -> Result<()> {
+    let extract = extraction_dir(zip);
+    let _ = std::fs::remove_dir_all(&extract);
+    std::fs::create_dir_all(&extract).map_err(|e| format!("{}: {e}", extract.display()))?;
+    run(
+        Command::new("ditto")
+            .args(["-x", "-k"])
+            .arg(zip)
+            .arg(&extract),
+        "ditto -x",
+    )?;
+    let source = find_app(&extract, &spec.bundle_id)?;
+    verify_app(&source, &spec.expected_team_id)?;
+    let _ = std::fs::remove_dir_all(&extract);
+    Ok(())
+}
+
+fn verify_pkg_in_dmg(spec: &InstallSpec, dmg: &Path) -> Result<()> {
+    let mount = MountedDmg::attach(dmg)?;
+    let pkg = find_pkg(mount.path())?;
+    verify_pkg(&pkg, &spec.expected_team_id)
+}
+
+/// Install a verified artifact as root. The helper calls this.
+pub fn install_root(spec: &InstallSpec, artifact: &Path) -> Result<InstallOutcome> {
+    spec.validate()?;
+    match spec.installer_type {
+        InstallerType::Pkg => install_pkg_root(spec, artifact),
+        InstallerType::PkgInDmg => install_pkg_in_dmg_root(spec, artifact),
+        InstallerType::Dmg => install_dmg_root(spec, artifact),
+        InstallerType::Zip => install_zip_root(spec, artifact),
+    }
+}
+
+fn install_dmg_root(spec: &InstallSpec, dmg: &Path) -> Result<InstallOutcome> {
+    let mount = MountedDmg::attach(dmg)?;
+    let source = find_app(mount.path(), &spec.bundle_id)?;
+    verify_app(&source, &spec.expected_team_id)?;
+    install_verified_app(spec, &source)
+}
+
+fn install_zip_root(spec: &InstallSpec, zip: &Path) -> Result<InstallOutcome> {
+    let extract = extraction_dir(zip);
+    let _ = std::fs::remove_dir_all(&extract);
+    std::fs::create_dir_all(&extract).map_err(|e| format!("{}: {e}", extract.display()))?;
+    run(
+        Command::new("ditto")
+            .args(["-x", "-k"])
+            .arg(zip)
+            .arg(&extract),
+        "ditto -x",
+    )?;
+    let source = find_app(&extract, &spec.bundle_id)?;
+    verify_app(&source, &spec.expected_team_id)?;
+    let outcome = install_verified_app(spec, &source);
+    let _ = std::fs::remove_dir_all(&extract);
+    outcome
+}
+
+fn install_verified_app(spec: &InstallSpec, source: &Path) -> Result<InstallOutcome> {
+    let dest = spec.install_path();
+    let new_path = copy_app(source, &dest)?;
+    if let Err(error) = verify_app(&new_path, &spec.expected_team_id) {
+        let _ = std::fs::remove_dir_all(&new_path);
+        return Err(error);
+    }
+    swap_app(&new_path, &dest)?;
+    finish_install(spec, &dest)
+}
+
+fn install_pkg_root(spec: &InstallSpec, pkg: &Path) -> Result<InstallOutcome> {
+    verify_pkg(pkg, &spec.expected_team_id)?;
+    run(
+        Command::new("installer")
+            .args(["-pkg"])
+            .arg(pkg)
+            .args(["-target", "/"]),
+        "installer",
+    )?;
+    let dest = spec.install_path();
+    finish_install(spec, &dest)
+}
+
+fn install_pkg_in_dmg_root(spec: &InstallSpec, dmg: &Path) -> Result<InstallOutcome> {
+    let mount = MountedDmg::attach(dmg)?;
+    let pkg = find_pkg(mount.path())?;
+    verify_pkg(&pkg, &spec.expected_team_id)?;
+    run(
+        Command::new("installer")
+            .args(["-pkg"])
+            .arg(&pkg)
+            .args(["-target", "/"]),
+        "installer",
+    )?;
+    let dest = spec.install_path();
+    finish_install(spec, &dest)
+}
+
+fn finish_install(spec: &InstallSpec, dest: &Path) -> Result<InstallOutcome> {
+    verify_app(dest, &spec.expected_team_id)?;
+    let version = crate::imp::installed_version_at(dest)?;
+    Ok(InstallOutcome::Installed {
+        path: dest.to_path_buf(),
+        version,
     })
 }
 

@@ -23,6 +23,9 @@ All notable changes to this project are documented here. The format follows
 - User mode fails closed when `HOME` is unset, and catalog paths containing `..` are rejected.
 - Copied app bundles are re-verified before replacement; failed copies are cleaned up.
 - Added installer rejection, copy-cleanup and SHA-256 mismatch tests.
+- Added the root helper: Unix socket, `getpeereid`/`LOCAL_PEERPID` peer checks, engine code-signature checks, root-owned staging with `O_NOFOLLOW`, request logging and root installers.
+- Added the engine-to-helper client; `install` without `--user-mode` now installs through the helper.
+- Added the helper request/response protocol, root `pkg`, `pkg in dmg`, `dmg` and `zip` installers, and helper peer/staging tests.
 
 ### Changed
 

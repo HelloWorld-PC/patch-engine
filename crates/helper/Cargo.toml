@@ -8,3 +8,11 @@ license.workspace = true
 authors.workspace = true
 repository.workspace = true
 homepage.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+patch-engine-core.workspace = true
+patch-engine-macos.workspace = true
+patch-engine-protocol.workspace = true
+libc.workspace = true
+serde_json.workspace = true
+tokio.workspace = true

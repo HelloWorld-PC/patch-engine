@@ -11,4 +11,6 @@ homepage.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 patch-engine-core.workspace = true
+patch-engine-protocol.workspace = true
 plist.workspace = true
+serde_json.workspace = true

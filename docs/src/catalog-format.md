@@ -44,10 +44,10 @@ json_pointer = "/version"
 
 `dmg` and `zip` installers work in user mode and copy into `~/Applications`.
 User mode only maps `install_path` values under `/Applications/`, and fails
-closed if `HOME` is unset. `pkg` and `pkg_in_dmg` need the root helper; in user
-mode they are verified and reported, not installed, and phase 3 re-downloads
-them into the helper's root-owned staging path. When `sha256` is set, a download
-that does not match is refused.
+closed if `HOME` is unset. `pkg` and `pkg_in_dmg` install through the root
+helper; the helper copies the verified artifact into its root-owned staging
+path and re-verifies it there. When `sha256` is set, a download that does not
+match is refused.
 
 `download_url` is a table:
 

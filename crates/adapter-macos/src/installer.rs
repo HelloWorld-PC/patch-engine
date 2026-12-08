@@ -275,8 +275,14 @@ fn install_pkg_in_dmg_root(spec: &InstallSpec, dmg: &Path) -> Result<InstallOutc
 }
 
 fn finish_install(spec: &InstallSpec, dest: &Path) -> Result<InstallOutcome> {
-    let app_bundle = spec.install_path.starts_with("/Applications/");
-    if app_bundle {
+    let pkg_install = matches!(
+        spec.installer_type,
+        InstallerType::Pkg | InstallerType::PkgInDmg
+    );
+    // A verified pkg may install outside /Applications (Java, Python, Node).
+    // dmg/zip installs always verify the extracted app, wherever it lives.
+    let verify_installed = spec.install_path.starts_with("/Applications/") || !pkg_install;
+    if verify_installed {
         verify_app(dest, &spec.expected_team_id)?;
     } else if !dest.exists() {
         return Err(format!("{}: installed path missing", dest.display()).into());
@@ -284,7 +290,7 @@ fn finish_install(spec: &InstallSpec, dest: &Path) -> Result<InstallOutcome> {
 
     // The helper runs as root. Never execute a catalog-managed Node/Python
     // binary from a possibly admin-writable path just to read its version.
-    let version = if app_bundle {
+    let version = if verify_installed {
         match spec.installed_version_key {
             InstalledVersionKey::Node | InstalledVersionKey::Python => None,
             key => crate::imp::installed_version_at(dest, key)?,

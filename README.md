@@ -16,9 +16,9 @@ so Windows and Linux can follow the Mac version through their own adapters.
 > checked: Slack, Chrome, Brave, Claude, Cursor, Grok Bot, Google Drive, Gemini,
 > Firefox, Edge, Arc, Python 3.14/3.15, Node LTS and Java 25 (Temurin). `check`,
 > `plan`, `run` with swiftDialog deferrals, `status --json`, user-mode and helper
-> installs, the managed profile and the Jamf pkg/launchd packaging work. Python/
-> Node special handling, the signed/notarized release and the two-Mac pilot
-> remain. Safari is intentionally excluded; it updates with macOS.
+> installs, the managed profile and the Jamf pkg/launchd packaging work. The
+> signed/notarized release and the two-Mac pilot remain. Safari is intentionally
+> excluded; it updates with macOS.
 
 ## Quick start
 

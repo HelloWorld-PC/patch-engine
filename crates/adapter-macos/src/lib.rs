@@ -34,7 +34,9 @@ mod imp {
             InstalledVersionKey::Short | InstalledVersionKey::Bundle => {
                 plist_version(app_path, key)
             }
-            InstalledVersionKey::Node => command_version(&app_path.join("bin/node"), Some("v")),
+            InstalledVersionKey::Node => Ok(command_version(&app_path.join("bin/node"), Some("v"))
+                .ok()
+                .flatten()),
             InstalledVersionKey::Python => {
                 if let Some(python) = python_binary(app_path) {
                     if let Ok(Some(version)) = command_version(&python, Some("Python ")) {

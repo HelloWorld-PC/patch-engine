@@ -36,7 +36,7 @@ json_pointer = "/version"
 | `install_path` | yes | Absolute path to the `.app`, normally under `/Applications`; must not contain `..` |
 | `installer_type` | yes | One of `dmg`, `pkg`, `zip`, `pkg_in_dmg` |
 | `expected_team_id` | yes | Apple Team ID the app must be signed with |
-| `installed_version_key` | no | `short` (default), `bundle`, `node` or `python`; see [Installed version](#installed-version) |
+| `installed_version_key` | no | `short` (default), `bundle`, `node`, `python` or `java`; see [Installed version](#installed-version) |
 | `sha256` | no | Expected SHA-256 of the downloaded file, 64 hex characters |
 | `blocking_processes` | no | Process names that must be quit before installing |
 | `min_os` | no | Minimum macOS version, for example `15.0` (parsed now; enforced in a later phase) |

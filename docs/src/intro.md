@@ -97,6 +97,6 @@ packaging/build-pkg.sh 0.0.1
 <a href="troubleshooting.html"><strong>Troubleshooting</strong><span>Catalog, swiftDialog, helper and EA failures.</span></a>
 </div>
 
-<div class="pe-note"><strong>Early status.</strong> This is 0.0.1, targeting v0.1. The full 15-app catalog, <code>check</code>/<code>plan</code>/<code>run</code>, <code>status --json</code>, the managed profile and the Jamf pkg work. Python/Node special handling, the signed release and the two-Mac pilot are next. Safari is intentionally not in the catalog; it updates with macOS.</div>
+<div class="pe-note"><strong>Early status.</strong> This is 0.0.1, targeting v0.1. The full 15-app catalog, <code>check</code>/<code>plan</code>/<code>run</code>, <code>status --json</code>, the managed profile and the Jamf pkg work. The signed release and the two-Mac pilot are next. Safari is intentionally not in the catalog; it updates with macOS.</div>
 
 <div class="pe-footer">MIT OR Apache-2.0 · Rust · Docs generated with mdBook.</div>

@@ -1,5 +1,7 @@
 mod catalog_cmd;
+mod catalog_load;
 mod check_cmd;
+mod install_cmd;
 
 use clap::{Parser, Subcommand};
 use patch_engine_core::Result;
@@ -37,6 +39,11 @@ struct Cli {
 enum Command {
     /// Check installed apps against the latest catalog versions
     Check,
+    /// Install one app from the catalog
+    Install {
+        /// App id or name
+        app: String,
+    },
     /// Catalog maintenance: keys, build, verify
     Catalog {
         #[command(subcommand)]
@@ -68,6 +75,14 @@ async fn run(cli: Cli) -> Result<()> {
             let catalog_key: Option<&std::path::Path> = None;
 
             check_cmd::run(&cli.catalog, cli.user_mode, catalog_key).await
+        }
+        Command::Install { app } => {
+            #[cfg(debug_assertions)]
+            let catalog_key = cli.catalog_key.as_deref();
+            #[cfg(not(debug_assertions))]
+            let catalog_key: Option<&std::path::Path> = None;
+
+            install_cmd::run(&cli.catalog, &app, cli.user_mode, cli.dry_run, catalog_key).await
         }
         Command::Catalog { command } => catalog_cmd::run(command),
     }

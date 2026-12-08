@@ -42,6 +42,11 @@ json_pointer = "/version"
 | `download_url` | yes | At least one of `arm64`, `x86_64`, `universal` |
 | `version_source` | yes | Where the latest version comes from |
 
+`dmg` and `zip` installers work in user mode and copy into `~/Applications`.
+`pkg` and `pkg_in_dmg` need the root helper; in user mode they are verified and
+reported, not installed. When `sha256` is set, a download that does not match is
+refused.
+
 `download_url` is a table:
 
 ```toml

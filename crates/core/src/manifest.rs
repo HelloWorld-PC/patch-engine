@@ -104,7 +104,7 @@ pub fn sign(manifest: &Manifest, key: &SigningKey) -> Result<SignedManifest> {
     let signature = key.sign(&bytes);
     Ok(SignedManifest {
         manifest: manifest.clone(),
-        signature: hex_encode(&signature.to_bytes()),
+        signature: crate::hex::encode(&signature.to_bytes()),
     })
 }
 
@@ -116,11 +116,11 @@ pub fn generate_keypair() -> (SigningKey, VerifyingKey) {
 }
 
 pub fn encode_signing_key(key: &SigningKey) -> String {
-    hex_encode(&key.to_bytes())
+    crate::hex::encode(&key.to_bytes())
 }
 
 pub fn decode_signing_key(text: &str) -> Result<SigningKey> {
-    let bytes = hex_decode(text)?;
+    let bytes = crate::hex::decode(text)?;
     let array: [u8; 32] = bytes
         .as_slice()
         .try_into()
@@ -129,11 +129,11 @@ pub fn decode_signing_key(text: &str) -> Result<SigningKey> {
 }
 
 pub fn encode_verifying_key(key: &VerifyingKey) -> String {
-    hex_encode(key.as_bytes())
+    crate::hex::encode(key.as_bytes())
 }
 
 pub fn decode_verifying_key(text: &str) -> Result<VerifyingKey> {
-    let bytes = hex_decode(text)?;
+    let bytes = crate::hex::decode(text)?;
     let array: [u8; 32] = bytes
         .as_slice()
         .try_into()
@@ -235,45 +235,12 @@ impl crate::traits::CatalogSource for ManifestCatalog {
 }
 
 fn decode_signature(text: &str) -> Result<Signature> {
-    let bytes = hex_decode(text)?;
+    let bytes = crate::hex::decode(text)?;
     let array: [u8; 64] = bytes
         .as_slice()
         .try_into()
         .map_err(|_| "signature must be 64 bytes")?;
     Ok(Signature::from_bytes(&array))
-}
-
-fn hex_encode(bytes: &[u8]) -> String {
-    const HEX: &[u8; 16] = b"0123456789abcdef";
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        out.push(HEX[(byte >> 4) as usize] as char);
-        out.push(HEX[(byte & 0x0f) as usize] as char);
-    }
-    out
-}
-
-fn hex_decode(text: &str) -> Result<Vec<u8>> {
-    let text = text.trim();
-    if !text.len().is_multiple_of(2) {
-        return Err("hex value has an odd number of characters".into());
-    }
-    let mut out = Vec::with_capacity(text.len() / 2);
-    for pair in text.as_bytes().as_chunks::<2>().0 {
-        let hi = hex_nibble(pair[0])?;
-        let lo = hex_nibble(pair[1])?;
-        out.push((hi << 4) | lo);
-    }
-    Ok(out)
-}
-
-fn hex_nibble(byte: u8) -> Result<u8> {
-    match byte {
-        b'0'..=b'9' => Ok(byte - b'0'),
-        b'a'..=b'f' => Ok(byte - b'a' + 10),
-        b'A'..=b'F' => Ok(byte - b'A' + 10),
-        _ => Err(format!("invalid hex character {:?}", byte as char).into()),
-    }
 }
 
 #[cfg(test)]
@@ -372,11 +339,11 @@ mod tests {
     #[test]
     fn hex_round_trips() {
         let bytes = [0x00, 0x0f, 0xa0, 0xff];
-        let text = hex_encode(&bytes);
+        let text = crate::hex::encode(&bytes);
         assert_eq!(text, "000fa0ff");
-        assert_eq!(hex_decode(&text).unwrap(), bytes);
-        assert!(hex_decode("0").is_err());
-        assert!(hex_decode("zz").is_err());
+        assert_eq!(crate::hex::decode(&text).unwrap(), bytes);
+        assert!(crate::hex::decode("0").is_err());
+        assert!(crate::hex::decode("zz").is_err());
     }
 
     #[test]

@@ -1,5 +1,8 @@
-//! macOS adapter. Everything here is a stub for now except the installed
-//! version lookup.
+//! macOS adapter: installed version lookup, signature verification and
+//! user-mode installers.
+
+#[cfg(target_os = "macos")]
+pub mod installer;
 
 #[cfg(target_os = "macos")]
 mod imp {
@@ -42,8 +45,9 @@ mod imp {
     }
 
     /// Check that the app at `path` is signed by the Team ID in the catalog.
-    pub fn verify_signature(_path: &Path, _app: &App) -> Result<bool> {
-        Err("not implemented".into())
+    pub fn verify_signature(path: &Path, app: &App) -> Result<bool> {
+        crate::installer::verify_app(path, &app.expected_team_id)?;
+        Ok(true)
     }
 
     /// Show the swiftDialog prompt. Returns the dialog's exit code.
@@ -54,6 +58,8 @@ mod imp {
 
 #[cfg(target_os = "macos")]
 pub use imp::*;
+#[cfg(target_os = "macos")]
+pub use installer::{cache_dir, install, InstallOutcome};
 
 #[cfg(all(test, target_os = "macos"))]
 mod tests {

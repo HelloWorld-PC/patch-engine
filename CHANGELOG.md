@@ -14,6 +14,11 @@ All notable changes to this project are documented here. The format follows
 - macOS installed version lookup from `Contents/Info.plist`.
 - Universal macOS build and `mdbook build docs` in CI.
 - Catalog, signing and CLI documentation.
+- Downloads stream to `~/Library/Caches/patch-engine/downloads` with SHA-256 and a size cap.
+- User-mode `dmg` and `zip` installers with atomic replacement in `~/Applications`.
+- `codesign`, `pkgutil` and `spctl` verification with Team ID and optional SHA-256 enforcement.
+- `pkg` and `pkg in dmg` verification, reported as needing the root helper instead of installing.
+- `install <app>` with `--user-mode` and `--dry-run`, plus a Chrome dmg reference entry.
 
 ### Changed
 

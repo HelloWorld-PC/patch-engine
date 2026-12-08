@@ -39,6 +39,10 @@ impl Fetcher {
         })
     }
 
+    pub(crate) fn client(&self) -> &Client {
+        &self.client
+    }
+
     /// Fetch a URL as text, failing on a non-2xx status or an oversized body.
     pub async fn text(&self, url: &str) -> Result<String> {
         let mut response = self

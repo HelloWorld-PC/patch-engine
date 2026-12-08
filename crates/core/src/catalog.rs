@@ -425,6 +425,14 @@ mod tests {
     }
 
     #[test]
+    fn every_protocol_version_key_round_trips() {
+        for key in patch_engine_protocol::helper::SUPPORTED_INSTALLED_VERSION_KEYS {
+            let parsed = InstalledVersionKey::parse(key).unwrap();
+            assert_eq!(parsed.as_str(), *key);
+        }
+    }
+
+    #[test]
     fn parses_a_build_version_entry() {
         let app: App = toml::from_str(
             r#"

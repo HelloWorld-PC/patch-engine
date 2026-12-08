@@ -273,7 +273,12 @@ fn install_pkg_in_dmg_root(spec: &InstallSpec, dmg: &Path) -> Result<InstallOutc
 
 fn finish_install(spec: &InstallSpec, dest: &Path) -> Result<InstallOutcome> {
     verify_app(dest, &spec.expected_team_id)?;
-    let version = crate::imp::installed_version_at(dest, spec.installed_version_key)?;
+    // The helper runs as root. Never execute a catalog-managed Node/Python
+    // binary from a possibly admin-writable path just to read its version.
+    let version = match spec.installed_version_key {
+        InstalledVersionKey::Node | InstalledVersionKey::Python => None,
+        key => crate::imp::installed_version_at(dest, key)?,
+    };
     Ok(InstallOutcome::Installed {
         path: dest.to_path_buf(),
         version,

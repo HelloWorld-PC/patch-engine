@@ -113,6 +113,8 @@ These entries are pkg-only. In `--user-mode` they are reported as needing the
 helper; their installed versions are not mapped into the home directory.
 The probes only inspect the catalog-managed paths: a Homebrew Python or an nvm
 Node is a different install and is reported as not installed, not overwritten.
+The root helper never executes these binaries while reporting an install; the
+command probes run only in the engine-user context.
 
 ## Version sources
 

@@ -34,10 +34,10 @@ mod imp {
             InstalledVersionKey::Short | InstalledVersionKey::Bundle => {
                 plist_version(app_path, key)
             }
-            InstalledVersionKey::Node => command_version(&app_path.join("bin/node")),
+            InstalledVersionKey::Node => command_version(&app_path.join("bin/node"), Some("v")),
             InstalledVersionKey::Python => {
                 if let Some(python) = python_binary(app_path) {
-                    if let Some(version) = command_version(&python)? {
+                    if let Ok(Some(version)) = command_version(&python, Some("Python ")) {
                         return Ok(Some(version));
                     }
                 }
@@ -61,9 +61,7 @@ mod imp {
         let keys: &[&str] = match key {
             InstalledVersionKey::Short => &["CFBundleShortVersionString", "CFBundleVersion"],
             InstalledVersionKey::Bundle => &["CFBundleVersion"],
-            InstalledVersionKey::Node | InstalledVersionKey::Python => {
-                &["CFBundleShortVersionString"]
-            }
+            InstalledVersionKey::Node | InstalledVersionKey::Python => return Ok(None),
         };
         for key in keys {
             if let Some(version) = dict.get(key).and_then(plist::Value::as_string) {
@@ -76,7 +74,7 @@ mod imp {
         Ok(None)
     }
 
-    fn command_version(program: &Path) -> Result<Option<String>> {
+    fn command_version(program: &Path, prefix: Option<&str>) -> Result<Option<String>> {
         if !program.is_file() {
             return Ok(None);
         }
@@ -87,12 +85,19 @@ mod imp {
         if !output.status.success() {
             return Ok(None);
         }
-        let text = format!(
-            "{}{}",
-            String::from_utf8_lossy(&output.stdout),
-            String::from_utf8_lossy(&output.stderr)
-        );
-        Ok(version_from_url(text.trim()).ok())
+        Ok(parse_prefixed_version(&output.stdout, prefix)
+            .or_else(|| parse_prefixed_version(&output.stderr, prefix)))
+    }
+
+    fn parse_prefixed_version(output: &[u8], prefix: Option<&str>) -> Option<String> {
+        String::from_utf8_lossy(output).lines().find_map(|line| {
+            let line = line.trim();
+            let value = match prefix {
+                Some(prefix) => line.strip_prefix(prefix)?,
+                None => line,
+            };
+            version_from_url(value.trim()).ok()
+        })
     }
 
     fn python_binary(app_path: &Path) -> Option<PathBuf> {
@@ -264,7 +269,10 @@ mod tests {
     fn reads_node_from_the_pkg_binary() {
         let root = temp_dir("node");
         fs::create_dir_all(root.join("bin")).unwrap();
-        executable(&root.join("bin/node"), "#!/bin/sh\necho v26.14.0\n");
+        executable(
+            &root.join("bin/node"),
+            "#!/bin/sh\necho 'warning: old v0.0.0'\necho v26.14.0\n",
+        );
         assert_eq!(
             installed_version_at(&root, InstalledVersionKey::Node).unwrap(),
             Some("26.14.0".into())
@@ -280,7 +288,7 @@ mod tests {
         fs::create_dir_all(version.join("Resources/Python.app")).unwrap();
         executable(
             &version.join("bin/python3"),
-            "#!/bin/sh\necho 'Python 3.14.11'\n",
+            "#!/bin/sh\necho 'warning: old 3.0.0'\necho 'Python 3.14.11'\n",
         );
         assert_eq!(
             installed_version_at(

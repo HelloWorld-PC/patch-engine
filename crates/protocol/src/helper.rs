@@ -4,6 +4,9 @@ use std::path::{Component, Path};
 
 use serde::{Deserialize, Serialize};
 
+/// Installed-version keys understood by the engine and helper.
+pub const SUPPORTED_INSTALLED_VERSION_KEYS: &[&str] = &["short", "bundle", "node", "python"];
+
 /// The engine asks the helper to install one verified artifact.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct InstallRequest {
@@ -57,10 +60,13 @@ impl InstallRequest {
             "dmg" | "pkg" | "zip" | "pkg_in_dmg" => {}
             other => return Err(format!("unsupported installer_type {other:?}")),
         }
-        match self.installed_version_key.as_str() {
-            "short" | "bundle" | "node" | "python" => Ok(()),
-            other => Err(format!("unsupported installed_version_key {other:?}")),
+        if !SUPPORTED_INSTALLED_VERSION_KEYS.contains(&self.installed_version_key.as_str()) {
+            return Err(format!(
+                "unsupported installed_version_key {:?}",
+                self.installed_version_key
+            ));
         }
+        Ok(())
     }
 }
 
@@ -171,8 +177,10 @@ mod tests {
         request.installed_version_key = "chromium".into();
         assert!(request.validate().is_err());
 
-        let mut request = sample_request();
-        request.installed_version_key = "node".into();
-        request.validate().unwrap();
+        for key in SUPPORTED_INSTALLED_VERSION_KEYS {
+            let mut request = sample_request();
+            request.installed_version_key = (*key).into();
+            request.validate().unwrap();
+        }
     }
 }

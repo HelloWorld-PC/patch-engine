@@ -1,9 +1,9 @@
 use std::path::Path;
 
-use patch_engine_core::{Fetcher, Result};
+use patch_engine_core::Result;
 
 #[cfg(target_os = "macos")]
-use patch_engine_core::{App, InstallerType};
+use patch_engine_core::{App, Fetcher, InstallerType};
 #[cfg(target_os = "macos")]
 use patch_engine_macos::InstallSpec;
 #[cfg(target_os = "macos")]

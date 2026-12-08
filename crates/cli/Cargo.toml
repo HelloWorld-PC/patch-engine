@@ -20,3 +20,5 @@ tracing-subscriber.workspace = true
 chrono.workspace = true
 patch-engine-macos.workspace = true
 patch-engine-protocol.workspace = true
+plist.workspace = true
+serde_json.workspace = true

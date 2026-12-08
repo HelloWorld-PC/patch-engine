@@ -11,6 +11,7 @@ Commands:
   check    Check installed apps against the latest catalog versions
   plan     Show what run would do without prompting or installing
   run      Prompt for and install all pending updates
+  status   Report the last run as JSON for Jamf Extension Attributes
   install  Install one app from the catalog
   catalog  Catalog maintenance: keys, build, verify
   help     Print this message or the help of the given subcommand(s)
@@ -147,6 +148,35 @@ These are development helpers for debug builds, not deployment settings:
 | `PATCH_ENGINE_COUNTDOWN_SECONDS` | Shorten the countdown dialog timer |
 | `PATCH_ENGINE_DIALOG` | Use a specific swiftDialog binary instead of `/usr/local/bin/dialog` |
 
+## `patch-engine status`
+
+Prints the last run from `~/Library/Application Support/patch-engine/state.json`.
+`--json` is the machine-readable form; the default is a short human summary.
+The Jamf Extension Attribute scripts in `packaging/ea/` use `--json`.
+
+```console
+$ patch-engine status --json
+{
+  "engine_version": "0.1.0",
+  "last_run": 1700000000,
+  "pending_updates": [
+    {
+      "app": "Slack",
+      "app_id": "slack",
+      "installed_version": "4.53.292",
+      "latest_version": "4.53.304",
+      "deferrals_left": 2,
+      "defer_until": null
+    }
+  ],
+  "deferrals_left": 2,
+  "last_error": null
+}
+```
+
+`status` reads only the state file; it does not contact vendor URLs. A missing
+state file is reported as an empty run.
+
 ## `patch-engine install <app>`
 
 Installs one catalog app. The app is matched by `id` or display name.
@@ -272,5 +302,6 @@ patch-engine check --catalog catalog/catalog.json
 
 ## Not implemented yet
 
-`status --json`, Jamf profile keys, pkg/LaunchDaemon/LaunchAgent packaging and
-file logging are phase 6. The helper still runs by hand with `sudo`.
+File logging to `~/Library/Logs/patch-engine/` and per-app run history are later
+polish. The helper still runs by hand with `sudo` until the #16 end-to-end
+validation.

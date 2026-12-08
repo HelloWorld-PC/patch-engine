@@ -1,0 +1,8 @@
+#!/bin/sh
+# Load the helper daemon after install or upgrade.
+set -eu
+
+plist="/Library/LaunchDaemons/com.helloworldpc.patch-engine.helper.plist"
+launchctl bootout system "$plist" 2>/dev/null || true
+launchctl bootstrap system "$plist"
+exit 0

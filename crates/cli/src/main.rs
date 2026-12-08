@@ -2,7 +2,11 @@ mod catalog_cmd;
 mod catalog_load;
 mod check_cmd;
 mod install_cmd;
+#[cfg(target_os = "macos")]
+mod profile;
 mod run_cmd;
+#[cfg(target_os = "macos")]
+mod status_cmd;
 
 use clap::{Parser, Subcommand};
 use patch_engine_core::Result;
@@ -44,6 +48,12 @@ enum Command {
     Plan,
     /// Prompt for and install all pending updates
     Run,
+    /// Report the last run as JSON for Jamf Extension Attributes
+    Status {
+        /// Print the protocol JSON
+        #[arg(long)]
+        json: bool,
+    },
     /// Install one app from the catalog
     Install {
         /// App id or name
@@ -104,6 +114,17 @@ async fn run(cli: Cli) -> Result<()> {
             let catalog_key: Option<&std::path::Path> = None;
 
             run_cmd::run(&cli.catalog, cli.user_mode, cli.dry_run, catalog_key).await
+        }
+        Command::Status { json } => {
+            #[cfg(target_os = "macos")]
+            {
+                status_cmd::run(json)
+            }
+            #[cfg(not(target_os = "macos"))]
+            {
+                let _ = json;
+                Err("status is macOS-only".into())
+            }
         }
         Command::Catalog { command } => catalog_cmd::run(command),
     }

@@ -1,0 +1,177 @@
+//! Jamf configuration profile: policy values, allowed apps and catalog URL.
+
+use std::path::PathBuf;
+
+use patch_engine_core::{PolicyConfig, Result};
+
+/// Managed profile domain.
+pub const DOMAIN: &str = "com.helloworldpc.patch-engine";
+
+/// Values delivered by the profile.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Profile {
+    pub policy: PolicyConfig,
+    pub allowed_apps: Option<Vec<String>>,
+    pub catalog_url: Option<String>,
+}
+
+impl Profile {
+    /// Read the managed profile, or return defaults when it is absent.
+    pub fn load() -> Result<Self> {
+        let path = PathBuf::from("/Library/Managed Preferences").join(format!("{DOMAIN}.plist"));
+        if !path.exists() {
+            return Ok(Self::default());
+        }
+        let value =
+            plist::Value::from_file(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        Self::from_value(&value).map_err(|e| format!("{}: {e}", path.display()).into())
+    }
+
+    /// Parse a profile value. Keys not present keep their defaults.
+    pub fn from_value(value: &plist::Value) -> Result<Self> {
+        let dict = value
+            .as_dictionary()
+            .ok_or("configuration profile is not a dictionary")?;
+        let mut policy = PolicyConfig::default();
+
+        if let Some(value) = unsigned(dict, "deferrals")? {
+            policy.max_deferrals =
+                u32::try_from(value).map_err(|_| "profile deferrals is too large")?;
+        }
+        if let Some(value) = signed(dict, "deadline_days")? {
+            policy.deadline_days = value;
+        }
+        if let Some(value) = unsigned(dict, "countdown_minutes")? {
+            policy.countdown_seconds = value.saturating_mul(60).max(1);
+        }
+        if let Some(value) = unsigned(dict, "quiet_hours_start")? {
+            policy.quiet_start_hour = hour(value, "quiet_hours_start")?;
+        }
+        if let Some(value) = unsigned(dict, "quiet_hours_end")? {
+            policy.quiet_end_hour = hour(value, "quiet_hours_end")?;
+        }
+
+        let allowed_apps = match dict.get("allowed_apps") {
+            None => None,
+            Some(value) => {
+                let values = value
+                    .as_array()
+                    .ok_or("profile allowed_apps must be an array")?;
+                let mut apps = Vec::with_capacity(values.len());
+                for value in values {
+                    let app = value
+                        .as_string()
+                        .ok_or("profile allowed_apps must contain only strings")?;
+                    apps.push(app.to_string());
+                }
+                Some(apps)
+            }
+        };
+        let catalog_url = match dict.get("catalog_url") {
+            None => None,
+            Some(value) => Some(
+                value
+                    .as_string()
+                    .ok_or("profile catalog_url must be a string")?
+                    .to_string(),
+            ),
+        };
+
+        Ok(Self {
+            policy,
+            allowed_apps,
+            catalog_url,
+        })
+    }
+}
+
+fn unsigned(dict: &plist::Dictionary, key: &str) -> Result<Option<u64>> {
+    match dict.get(key) {
+        None => Ok(None),
+        Some(value) => value
+            .as_unsigned_integer()
+            .map(Some)
+            .ok_or_else(|| format!("profile {key} must be an unsigned integer").into()),
+    }
+}
+
+fn signed(dict: &plist::Dictionary, key: &str) -> Result<Option<i64>> {
+    match dict.get(key) {
+        None => Ok(None),
+        Some(value) => value
+            .as_signed_integer()
+            .map(Some)
+            .ok_or_else(|| format!("profile {key} must be an integer").into()),
+    }
+}
+
+fn hour(value: u64, key: &str) -> Result<u32> {
+    if value > 23 {
+        return Err(format!("profile {key} must be between 0 and 23").into());
+    }
+    Ok(value as u32)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn profile_value() -> plist::Value {
+        let mut dict = plist::Dictionary::new();
+        dict.insert("deferrals".into(), plist::Value::from(2u64));
+        dict.insert("deadline_days".into(), plist::Value::from(7i64));
+        dict.insert("countdown_minutes".into(), plist::Value::from(2u64));
+        dict.insert("quiet_hours_start".into(), plist::Value::from(20u64));
+        dict.insert("quiet_hours_end".into(), plist::Value::from(7u64));
+        dict.insert(
+            "allowed_apps".into(),
+            plist::Value::Array(vec![
+                plist::Value::from("slack"),
+                plist::Value::from("chrome"),
+            ]),
+        );
+        dict.insert(
+            "catalog_url".into(),
+            plist::Value::from("https://example.com/catalog.json"),
+        );
+        plist::Value::Dictionary(dict)
+    }
+
+    #[test]
+    fn parses_a_full_profile() {
+        let profile = Profile::from_value(&profile_value()).unwrap();
+        assert_eq!(profile.policy.max_deferrals, 2);
+        assert_eq!(profile.policy.deadline_days, 7);
+        assert_eq!(profile.policy.countdown_seconds, 120);
+        assert_eq!(profile.policy.quiet_start_hour, 20);
+        assert_eq!(profile.policy.quiet_end_hour, 7);
+        assert_eq!(
+            profile.allowed_apps,
+            Some(vec!["slack".into(), "chrome".into()])
+        );
+        assert_eq!(
+            profile.catalog_url.as_deref(),
+            Some("https://example.com/catalog.json")
+        );
+    }
+
+    #[test]
+    fn missing_keys_keep_defaults() {
+        let profile =
+            Profile::from_value(&plist::Value::Dictionary(plist::Dictionary::new())).unwrap();
+        assert_eq!(profile.policy, PolicyConfig::default());
+        assert!(profile.allowed_apps.is_none());
+        assert!(profile.catalog_url.is_none());
+    }
+
+    #[test]
+    fn rejects_bad_values() {
+        let mut dict = plist::Dictionary::new();
+        dict.insert("deferrals".into(), plist::Value::from("two"));
+        assert!(Profile::from_value(&plist::Value::Dictionary(dict)).is_err());
+
+        let mut dict = plist::Dictionary::new();
+        dict.insert("quiet_hours_start".into(), plist::Value::from(24u64));
+        assert!(Profile::from_value(&plist::Value::Dictionary(dict)).is_err());
+    }
+}

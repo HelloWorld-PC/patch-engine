@@ -63,6 +63,18 @@ JSON and command files and runs swiftDialog with `launchctl asuser`; `system`
 reads the console user and best-effort Focus/presentation state; `processes`
 finds and stops catalog `blocking_processes`.
 
+## Profile and status
+
+The CLI reads `com.helloworldpc.patch-engine` from
+`/Library/Managed Preferences`. Policy values override the defaults, and
+`allowed_apps` filters the catalog for `run` and `plan`. `catalog_url` is used
+when `--catalog` is left at its default.
+
+`status --json` reads the state file only, so Jamf Extension Attributes can run
+without network access. The protocol crate owns the `StatusReport` shape; the
+state stores the app name, installed and latest version seen at the last run,
+deferrals and deadline.
+
 ## Helper boundary
 
 The helper listens on `/var/run/patch-engine/helper.sock`. Before reading a

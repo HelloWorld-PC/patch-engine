@@ -25,6 +25,27 @@ pub struct Report {
     pub status: Status,
 }
 
+/// One pending update shown by `status --json`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PendingUpdate {
+    pub app: String,
+    pub app_id: String,
+    pub installed_version: Option<String>,
+    pub latest_version: Option<String>,
+    pub deferrals_left: u32,
+    pub defer_until: Option<i64>,
+}
+
+/// Snapshot read by the Jamf Extension Attributes.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StatusReport {
+    pub engine_version: String,
+    pub last_run: Option<i64>,
+    pub pending_updates: Vec<PendingUpdate>,
+    pub deferrals_left: u32,
+    pub last_error: Option<String>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -40,5 +61,25 @@ mod tests {
         };
         let json = serde_json::to_string(&report).unwrap();
         assert_eq!(serde_json::from_str::<Report>(&json).unwrap(), report);
+    }
+
+    #[test]
+    fn status_report_round_trips() {
+        let report = StatusReport {
+            engine_version: "0.1.0".into(),
+            last_run: Some(1_700_000_000),
+            pending_updates: vec![PendingUpdate {
+                app: "Slack".into(),
+                app_id: "slack".into(),
+                installed_version: Some("4.0.0".into()),
+                latest_version: Some("4.1.0".into()),
+                deferrals_left: 2,
+                defer_until: Some(1_700_003_600),
+            }],
+            deferrals_left: 2,
+            last_error: None,
+        };
+        let json = serde_json::to_string(&report).unwrap();
+        assert_eq!(serde_json::from_str::<StatusReport>(&json).unwrap(), report);
     }
 }

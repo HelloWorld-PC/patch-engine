@@ -47,9 +47,22 @@ async fn run_macos(
     dry_run: bool,
     catalog_key: Option<&Path>,
 ) -> Result<()> {
-    let (manifest, fetcher) = catalog_load::load(source, catalog_key).await?;
+    let profile = crate::profile::Profile::load()?;
+    let source = if source == "catalog" {
+        profile.catalog_url.as_deref().unwrap_or(source)
+    } else {
+        source
+    };
+    let (mut manifest, fetcher) = catalog_load::load(source, catalog_key).await?;
+    if let Some(allowed) = &profile.allowed_apps {
+        manifest.apps.retain(|app| {
+            allowed
+                .iter()
+                .any(|id| id.eq_ignore_ascii_case(&app.id) || id.eq_ignore_ascii_case(&app.name))
+        });
+    }
     let now = clock::now();
-    let config = PolicyConfig::from_env();
+    let config = profile.policy.with_env_overrides();
     let state_path = patch_engine_macos::state_path()?;
     let mut state = State::load(&state_path)?;
     let rows = check_apps(&manifest.apps, &fetcher, |app| {
@@ -89,6 +102,9 @@ async fn run_macos(
     let mut due_ids = Vec::new();
     for row in &pending {
         let app_state = state.app_mut(&row.app_id);
+        app_state.app_name = Some(row.app_name.clone());
+        app_state.installed_version = row.installed.clone();
+        app_state.latest_version = row.latest.clone();
         if policy::is_due(app_state, now.timestamp(), &config) {
             due_ids.push(row.app_id.clone());
         }
@@ -371,7 +387,9 @@ async fn install_apps(
                     app.name,
                     still_running.join(", ")
                 );
-                state.app_mut(&app.id).last_error = Some(message.clone());
+                let app_state = state.app_mut(&app.id);
+                app_state.app_name = Some(app.name.clone());
+                app_state.last_error = Some(message.clone());
                 state.save(state_path)?;
                 println!("{message}");
                 failed += 1;
@@ -386,13 +404,17 @@ async fn install_apps(
                 println!("{}", summary.message);
             }
             Ok(summary) => {
-                state.app_mut(&app.id).last_error = Some(summary.message.clone());
+                let app_state = state.app_mut(&app.id);
+                app_state.app_name = Some(app.name.clone());
+                app_state.last_error = Some(summary.message.clone());
                 failed += 1;
                 println!("{}", summary.message);
             }
             Err(error) => {
                 let message = format!("{}: {error}", app.name);
-                state.app_mut(&app.id).last_error = Some(message.clone());
+                let app_state = state.app_mut(&app.id);
+                app_state.app_name = Some(app.name.clone());
+                app_state.last_error = Some(message.clone());
                 failed += 1;
                 println!("error: {message}");
             }

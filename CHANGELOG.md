@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `status --json` and the protocol `StatusReport`: engine version, last run, pending updates, deferrals left and last error, read from the state file without network access.
+- Managed profile support for `com.helloworldpc.patch-engine`: deferrals, deadline, countdown, quiet hours, allowed apps and catalog URL.
+- Jamf packaging: engine/helper/LaunchDaemon/LaunchAgent pkg, postinstall daemon bootstrap, optional Developer ID signing and notarization, and Extension Attribute scripts.
 - `plan` and `run` commands: one prompt for pending apps, 1 hour / 4 hours / tomorrow deferrals, a five-day deadline, a five-minute countdown, and Cmd+Q as a one-hour deferral.
 - Silent installs for closed apps and for runs with no console user, with a swiftDialog banner after a silent install.
 - Quiet hours, best-effort Focus/presentation suppression, and blocking-process quit/force-quit before install.

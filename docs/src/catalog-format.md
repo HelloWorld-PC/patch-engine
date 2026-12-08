@@ -49,6 +49,10 @@ helper; the helper copies the verified artifact into its root-owned staging
 path and re-verifies it there. When `sha256` is set, a download that does not
 match is refused.
 
+Google Drive and Gemini use the Omaha update endpoint with an arm64/macOS 26
+request body. Drive is universal, so that version applies across the fleet.
+Gemini is Apple-silicon-only and intentionally has no `x86_64` URL.
+
 `download_url` is a table:
 
 ```toml

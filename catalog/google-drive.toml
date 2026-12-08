@@ -1,3 +1,5 @@
+# Google's update endpoint is queried with an arm64/macOS 26 request body.
+# Drive is universal, so the returned version is the same across the fleet.
 id = "google-drive"
 name = "Google Drive"
 bundle_id = "com.google.drivefs"

@@ -1,13 +1,17 @@
+# Gemini is Apple-silicon only; the missing x86_64 URL is intentional.
 id = "google-gemini"
 name = "Google Gemini"
 bundle_id = "com.google.GeminiMacOS"
 install_path = "/Applications/Gemini.app"
 installer_type = "dmg"
 expected_team_id = "EQHXZ8M8AV"
+blocking_processes = ["Gemini"]
 
 [download_url]
 arm64 = "https://dl.google.com/release2/j33ro/release/Gemini.dmg"
 
+# Google's update endpoint is queried with an arm64/macOS 26 request body,
+# matching this app's Apple-silicon-only support.
 [version_source]
 type = "vendor_json"
 url = "https://update.googleapis.com/service/update2/json"

@@ -1,3 +1,6 @@
+# The vendor currently names the downloaded file GrokBuild-darwin-universal.dmg.
+# The mounted app is Grok Build.app with CFBundleIdentifier
+# com.todesktop.230313mzl4w4u92, CFBundleName Cursor, Team ID VDXQ22DGB9.
 id = "cursor"
 name = "Cursor"
 bundle_id = "com.todesktop.230313mzl4w4u92"

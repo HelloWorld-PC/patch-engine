@@ -157,7 +157,9 @@
         },
         "installer_type": "dmg",
         "expected_team_id": "EQHXZ8M8AV",
-        "blocking_processes": []
+        "blocking_processes": [
+          "Gemini"
+        ]
       },
       {
         "id": "grok-bot",
@@ -274,5 +276,5 @@
       }
     ]
   },
-  "signature": "1556b26d6e15fdbacc7491cae3b3225a3acdd98ff3989f7ded558bd9343aef2f02c1a1c77bca714780f59c8f5144094cdc1fa339240c28ebd1315a3e8380a008"
+  "signature": "f320a50278b4c3a4b32bd3d33509bc015c1af0c3a9b2172c566161e776d1736d3110cda1fa08ea97fe641f58e1e8b708832e8c7469262bc6d5b2c051c70ecd0b"
 }

@@ -203,6 +203,10 @@ The signature covers the canonical JSON of `{ schema_version, apps }`, with
 apps sorted by `id`. Changing any field invalidates the signature, and a
 manifest with an unsupported `schema_version` is refused.
 
+`PATCH_ENGINE_CATALOG_PUBKEY` can contain one or more comma-separated public
+keys. A release accepts a catalog signed by any of them, which allows a key
+rotation overlap. See the security model for the release-key process.
+
 This encoding is a wire format. Renaming or reordering fields, changing serde
 attributes, or adding a field changes the signed bytes; re-sign and redistribute
 the catalog. A pinned vector in `crates/core/src/manifest.rs` catches accidental

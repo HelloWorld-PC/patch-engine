@@ -42,6 +42,7 @@ pub struct StatusReport {
     pub engine_version: String,
     pub last_run: Option<i64>,
     pub pending_updates: Vec<PendingUpdate>,
+    pub pending_count: u32,
     pub deferrals_left: u32,
     pub last_error: Option<String>,
 }
@@ -76,6 +77,7 @@ mod tests {
                 deferrals_left: 2,
                 defer_until: Some(1_700_003_600),
             }],
+            pending_count: 1,
             deferrals_left: 2,
             last_error: None,
         };

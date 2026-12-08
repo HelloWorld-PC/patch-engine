@@ -16,8 +16,8 @@ use tracing::Level;
 #[command(version, about)]
 struct Cli {
     /// Catalog directory, signed manifest file, or URL
-    #[arg(long, global = true, default_value = "catalog")]
-    catalog: String,
+    #[arg(long, global = true, value_name = "PATH|URL")]
+    catalog: Option<String>,
 
     /// Look for apps under ~/Applications instead of /Applications
     #[arg(long, global = true)]
@@ -89,7 +89,12 @@ async fn run(cli: Cli) -> Result<()> {
             #[cfg(not(debug_assertions))]
             let catalog_key: Option<&std::path::Path> = None;
 
-            check_cmd::run(&cli.catalog, cli.user_mode, catalog_key).await
+            check_cmd::run(
+                cli.catalog.as_deref().unwrap_or("catalog"),
+                cli.user_mode,
+                catalog_key,
+            )
+            .await
         }
         Command::Install { app } => {
             #[cfg(debug_assertions)]
@@ -97,7 +102,14 @@ async fn run(cli: Cli) -> Result<()> {
             #[cfg(not(debug_assertions))]
             let catalog_key: Option<&std::path::Path> = None;
 
-            install_cmd::run(&cli.catalog, &app, cli.user_mode, cli.dry_run, catalog_key).await
+            install_cmd::run(
+                cli.catalog.as_deref().unwrap_or("catalog"),
+                &app,
+                cli.user_mode,
+                cli.dry_run,
+                catalog_key,
+            )
+            .await
         }
         Command::Plan => {
             #[cfg(debug_assertions)]
@@ -105,7 +117,7 @@ async fn run(cli: Cli) -> Result<()> {
             #[cfg(not(debug_assertions))]
             let catalog_key: Option<&std::path::Path> = None;
 
-            run_cmd::plan(&cli.catalog, cli.user_mode, catalog_key).await
+            run_cmd::plan(cli.catalog.as_deref(), cli.user_mode, catalog_key).await
         }
         Command::Run => {
             #[cfg(debug_assertions)]
@@ -113,7 +125,13 @@ async fn run(cli: Cli) -> Result<()> {
             #[cfg(not(debug_assertions))]
             let catalog_key: Option<&std::path::Path> = None;
 
-            run_cmd::run(&cli.catalog, cli.user_mode, cli.dry_run, catalog_key).await
+            run_cmd::run(
+                cli.catalog.as_deref(),
+                cli.user_mode,
+                cli.dry_run,
+                catalog_key,
+            )
+            .await
         }
         Command::Status { json } => {
             #[cfg(target_os = "macos")]

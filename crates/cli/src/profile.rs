@@ -39,6 +39,9 @@ impl Profile {
                 u32::try_from(value).map_err(|_| "profile deferrals is too large")?;
         }
         if let Some(value) = signed(dict, "deadline_days")? {
+            if value < 0 {
+                return Err("profile deadline_days must be zero or greater".into());
+            }
             policy.deadline_days = value;
         }
         if let Some(value) = unsigned(dict, "countdown_minutes")? {
@@ -172,6 +175,10 @@ mod tests {
 
         let mut dict = plist::Dictionary::new();
         dict.insert("quiet_hours_start".into(), plist::Value::from(24u64));
+        assert!(Profile::from_value(&plist::Value::Dictionary(dict)).is_err());
+
+        let mut dict = plist::Dictionary::new();
+        dict.insert("deadline_days".into(), plist::Value::from(-1i64));
         assert!(Profile::from_value(&plist::Value::Dictionary(dict)).is_err());
     }
 }

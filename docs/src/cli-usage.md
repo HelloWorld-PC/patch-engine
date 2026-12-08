@@ -17,7 +17,7 @@ Commands:
   help     Print this message or the help of the given subcommand(s)
 
 Options:
-      --catalog <CATALOG>  Catalog directory, signed manifest file, or URL [default: catalog]
+      --catalog <CATALOG>  Catalog directory, signed manifest file, or URL
       --user-mode          Look for apps under ~/Applications instead of /Applications
       --dry-run            Show what would happen without changing anything
       --verbose            Verbose logging
@@ -30,7 +30,7 @@ Options:
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
-| `--catalog <PATH\|URL>` | `catalog` | Directory of TOMLs (debug builds), signed manifest file, or signed manifest URL |
+| `--catalog <PATH\|URL>` | unset | Directory of TOMLs (debug builds), signed manifest file, or signed manifest URL; `run`/`plan` fall back to the profile `catalog_url`, then to `catalog` |
 | `--user-mode` | off | Use `~/Applications` for installs and installed-version lookups |
 | `--dry-run` | off | Print the `install` or `run` plan without changing anything |
 | `--verbose` | off | Debug logging to stderr |
@@ -169,6 +169,7 @@ $ patch-engine status --json
       "defer_until": null
     }
   ],
+  "pending_count": 1,
   "deferrals_left": 2,
   "last_error": null
 }

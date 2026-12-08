@@ -21,7 +21,14 @@ pub fn run(json: bool) -> Result<()> {
 
 #[cfg(target_os = "macos")]
 fn run_macos(json: bool) -> Result<()> {
-    let state_path = patch_engine_macos::state_path()?;
+    let state_path = match patch_engine_macos::console_user()? {
+        Some(user) => {
+            let home = patch_engine_macos::home_dir(&user.name)?
+                .ok_or_else(|| format!("cannot resolve home for {}", user.name))?;
+            patch_engine_macos::state_path_for_home(&home)
+        }
+        None => patch_engine_macos::state_path()?,
+    };
     let state = State::load(&state_path)?;
     let profile = profile::Profile::load()?;
     let report = build_report(&state, &profile.policy, env!("CARGO_PKG_VERSION"));
@@ -82,6 +89,7 @@ pub fn build_report(state: &State, config: &PolicyConfig, version: &str) -> Stat
     StatusReport {
         engine_version: version.to_string(),
         last_run: state.last_run,
+        pending_count: pending.len() as u32,
         pending_updates: pending,
         deferrals_left,
         last_error: state.last_error.clone(),
@@ -121,6 +129,7 @@ mod tests {
         let report = build_report(&state, &PolicyConfig::default(), "0.1.0");
         assert_eq!(report.engine_version, "0.1.0");
         assert_eq!(report.pending_updates.len(), 2);
+        assert_eq!(report.pending_count, 2);
         assert_eq!(report.deferrals_left, 1);
         assert_eq!(report.pending_updates[0].app, "Google Chrome");
         assert_eq!(report.pending_updates[1].app, "Slack");
@@ -130,6 +139,7 @@ mod tests {
     fn an_empty_state_reports_nothing() {
         let report = build_report(&State::default(), &PolicyConfig::default(), "0.1.0");
         assert!(report.pending_updates.is_empty());
+        assert_eq!(report.pending_count, 0);
         assert_eq!(report.deferrals_left, 0);
         assert!(report.last_run.is_none());
     }

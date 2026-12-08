@@ -19,7 +19,7 @@ use patch_engine_macos::{DialogSession, PromptApp, PromptChoice};
 use crate::{catalog_load, install_cmd};
 
 pub async fn run(
-    source: &str,
+    source: Option<&str>,
     user_mode: bool,
     dry_run: bool,
     catalog_key: Option<&Path>,
@@ -36,22 +36,21 @@ pub async fn run(
     }
 }
 
-pub async fn plan(source: &str, user_mode: bool, catalog_key: Option<&Path>) -> Result<()> {
+pub async fn plan(source: Option<&str>, user_mode: bool, catalog_key: Option<&Path>) -> Result<()> {
     run(source, user_mode, true, catalog_key).await
 }
 
 #[cfg(target_os = "macos")]
 async fn run_macos(
-    source: &str,
+    source: Option<&str>,
     user_mode: bool,
     dry_run: bool,
     catalog_key: Option<&Path>,
 ) -> Result<()> {
     let profile = crate::profile::Profile::load()?;
-    let source = if source == "catalog" {
-        profile.catalog_url.as_deref().unwrap_or(source)
-    } else {
-        source
+    let source = match source {
+        Some(source) => source,
+        None => profile.catalog_url.as_deref().unwrap_or("catalog"),
     };
     let (mut manifest, fetcher) = catalog_load::load(source, catalog_key).await?;
     if let Some(allowed) = &profile.allowed_apps {
@@ -695,6 +694,37 @@ mod tests {
         );
         assert_eq!(countdown, vec!["cap".to_string()]);
         assert_eq!(prompt, vec!["new".to_string()]);
+    }
+
+    #[test]
+    fn pruning_drops_current_and_unknown_apps() {
+        let mut state = State::default();
+        state.apps.insert("current".into(), AppState::default());
+        state.apps.insert("pending".into(), AppState::default());
+        state.apps.insert("removed".into(), AppState::default());
+
+        let rows = vec![
+            CheckRow {
+                app_id: "current".into(),
+                app_name: "Current".into(),
+                installed: Some("1.0".into()),
+                latest: Some("1.0".into()),
+                status: CheckStatus::UpToDate,
+                error: None,
+            },
+            CheckRow {
+                app_id: "pending".into(),
+                app_name: "Pending".into(),
+                installed: Some("1.0".into()),
+                latest: Some("2.0".into()),
+                status: CheckStatus::Update,
+                error: None,
+            },
+        ];
+        prune_state(&mut state, &rows);
+        assert!(!state.apps.contains_key("current"));
+        assert!(state.apps.contains_key("pending"));
+        assert!(!state.apps.contains_key("removed"));
     }
 
     #[test]

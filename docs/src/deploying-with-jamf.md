@@ -63,8 +63,8 @@ Example payload keys:
 ```
 
 `run` and `plan` use the profile policy and filter the catalog to
-`allowed_apps`. `catalog_url` is used when `--catalog` is left at its default
-`catalog` value. An explicitly passed `--catalog` wins.
+`allowed_apps`. `catalog_url` is used when `--catalog` is omitted. An explicitly
+passed `--catalog` wins.
 
 ## `status --json`
 
@@ -85,6 +85,7 @@ The agent writes `~/Library/Application Support/patch-engine/state.json`; the
       "defer_until": null
     }
   ],
+  "pending_count": 1,
   "deferrals_left": 2,
   "last_error": null
 }

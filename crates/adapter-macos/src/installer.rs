@@ -272,7 +272,8 @@ fn install_pkg_in_dmg_root(spec: &InstallSpec, dmg: &Path) -> Result<InstallOutc
 
 fn finish_install(spec: &InstallSpec, dest: &Path) -> Result<InstallOutcome> {
     verify_app(dest, &spec.expected_team_id)?;
-    let version = crate::imp::installed_version_at(dest)?;
+    let version =
+        crate::imp::installed_version_at(dest, patch_engine_core::InstalledVersionKey::Short)?;
     Ok(InstallOutcome::Installed {
         path: dest.to_path_buf(),
         version,

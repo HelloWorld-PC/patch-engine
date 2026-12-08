@@ -13,6 +13,8 @@ All notable changes to this project are documented here. The format follows
 - Quiet hours, best-effort Focus/presentation suppression, and blocking-process quit/force-quit before install.
 - Atomic state in `~/Library/Application Support/patch-engine/state.json` for deferrals, deadlines, last run and last error, plus `PATCH_ENGINE_NOW_UNIX` and shortened-countdown test overrides.
 - swiftDialog JSON/command-file driver, console-user detection, and process helpers in the macOS adapter.
+- Brave compares `CFBundleVersion` and the Sparkle build number, avoiding the mismatched short-version schemes.
+- `installed_version_key` and `sparkle_feed.prefer_build_version` catalog options, plus `scripts/resign-catalog.sh` for the pinned-feed re-sign step.
 - Full catalog schema and loader: per-arch download URLs, installer types, expected Team ID, optional SHA-256, blocking processes, minimum macOS, and four version sources.
 - Ed25519-signed catalog manifests with `catalog keygen`, `catalog build` and `catalog verify`. Release builds embed the public key and refuse unsigned or tampered manifests.
 - `check` command: installed vs latest version, per-app status, and a working Slack entry.

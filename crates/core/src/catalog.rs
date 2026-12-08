@@ -18,6 +18,9 @@ pub struct App {
     pub download_url: DownloadUrls,
     pub installer_type: InstallerType,
     pub expected_team_id: String,
+    /// Which Info.plist version to compare. Defaults to the short version.
+    #[serde(default, skip_serializing_if = "is_short_installed_version")]
+    pub installed_version_key: InstalledVersionKey,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sha256: Option<String>,
     #[serde(default)]
@@ -92,6 +95,17 @@ impl App {
     }
 }
 
+/// Which Info.plist version scheme the catalog compares against.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum InstalledVersionKey {
+    /// `CFBundleShortVersionString`, falling back to `CFBundleVersion`.
+    #[default]
+    Short,
+    /// `CFBundleVersion`, for feeds that publish a build number.
+    Bundle,
+}
+
 /// The supported installer shapes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -157,6 +171,14 @@ fn non_empty(value: Option<&str>) -> Option<&str> {
     value.filter(|url| !url.trim().is_empty())
 }
 
+fn is_short_installed_version(value: &InstalledVersionKey) -> bool {
+    *value == InstalledVersionKey::Short
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
 /// Where the latest version comes from.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -172,7 +194,12 @@ pub enum VersionSource {
         body: Option<String>,
     },
     /// Read the first item of a Sparkle appcast.
-    SparkleFeed { url: String },
+    SparkleFeed {
+        url: String,
+        /// Prefer `sparkle:version` (a build number) over the short version.
+        #[serde(default, skip_serializing_if = "is_false")]
+        prefer_build_version: bool,
+    },
     /// Follow no redirects and read the version from a header, `Location` by default.
     RedirectHeader {
         url: String,
@@ -226,7 +253,7 @@ impl VersionSource {
                 }
                 url
             }
-            Self::SparkleFeed { url } | Self::FixedUrl { url } => url,
+            Self::SparkleFeed { url, .. } | Self::FixedUrl { url } => url,
             Self::RedirectHeader { url, header } => {
                 if header.trim().is_empty() {
                     return Err(format!("{app_id}: redirect_header header is empty").into());
@@ -338,6 +365,39 @@ mod tests {
                 json_pointer: "/current/version".into(),
                 method: None,
                 body: None,
+            }
+        );
+    }
+
+    #[test]
+    fn parses_a_build_version_entry() {
+        let app: App = toml::from_str(
+            r#"
+            id = "brave"
+            name = "Brave Browser"
+            bundle_id = "com.brave.Browser"
+            install_path = "/Applications/Brave Browser.app"
+            installer_type = "dmg"
+            expected_team_id = "KL8N8XSYF4"
+            installed_version_key = "bundle"
+
+            [download_url]
+            universal = "https://example.com/Brave-Browser.dmg"
+
+            [version_source]
+            type = "sparkle_feed"
+            url = "https://example.com/appcast.xml"
+            prefer_build_version = true
+            "#,
+        )
+        .unwrap();
+
+        assert_eq!(app.installed_version_key, InstalledVersionKey::Bundle);
+        assert_eq!(
+            app.version_source,
+            VersionSource::SparkleFeed {
+                url: "https://example.com/appcast.xml".into(),
+                prefer_build_version: true,
             }
         );
     }

@@ -16,20 +16,22 @@ pub mod system;
 mod imp {
     use std::path::Path;
 
-    use patch_engine_core::{App, Result};
+    use patch_engine_core::{App, InstalledVersionKey, Result};
 
     /// Read the installed version from the app's `Info.plist`.
     ///
-    /// Prefers `CFBundleShortVersionString` and falls back to
-    /// `CFBundleVersion` only when the short version is missing. A catalog's
-    /// `version_source` must resolve the same numbering scheme, normally the
-    /// short version; mixing a short version with a build number can make an
-    /// app look permanently up to date.
+    /// `short` prefers `CFBundleShortVersionString` and falls back to
+    /// `CFBundleVersion` only when the short version is missing. `bundle`
+    /// compares against `CFBundleVersion`, for feeds that publish a build
+    /// number. The catalog's `version_source` must resolve the same scheme.
     pub fn installed_version(app: &App, user_mode: bool) -> Result<Option<String>> {
-        installed_version_at(&app.install_path(user_mode)?)
+        installed_version_at(&app.install_path(user_mode)?, app.installed_version_key)
     }
 
-    pub(crate) fn installed_version_at(app_path: &Path) -> Result<Option<String>> {
+    pub(crate) fn installed_version_at(
+        app_path: &Path,
+        key: InstalledVersionKey,
+    ) -> Result<Option<String>> {
         let info = app_path.join("Contents/Info.plist");
         if !info.exists() {
             return Ok(None);
@@ -41,7 +43,11 @@ mod imp {
             .as_dictionary()
             .ok_or_else(|| format!("{}: not a dictionary", info.display()))?;
 
-        for key in ["CFBundleShortVersionString", "CFBundleVersion"] {
+        let keys: &[&str] = match key {
+            InstalledVersionKey::Short => &["CFBundleShortVersionString", "CFBundleVersion"],
+            InstalledVersionKey::Bundle => &["CFBundleVersion"],
+        };
+        for key in keys {
             if let Some(version) = dict.get(key).and_then(plist::Value::as_string) {
                 let version = version.trim();
                 if !version.is_empty() {
@@ -83,6 +89,7 @@ mod tests {
     use std::time::{SystemTime, UNIX_EPOCH};
 
     use super::imp::installed_version_at;
+    use patch_engine_core::InstalledVersionKey;
 
     fn temp_bundle(name: &str, plist: &str) -> std::path::PathBuf {
         let stamp = SystemTime::now()
@@ -115,8 +122,30 @@ mod tests {
 </plist>"#,
         );
         assert_eq!(
-            installed_version_at(&root.join("Test.app")).unwrap(),
+            installed_version_at(&root.join("Test.app"), InstalledVersionKey::Short).unwrap(),
             Some("1.2.3".into())
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn reads_the_bundle_version_when_requested() {
+        let root = temp_bundle(
+            "bundle-key",
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleShortVersionString</key>
+  <string>1.2.3</string>
+  <key>CFBundleVersion</key>
+  <string>123</string>
+</dict>
+</plist>"#,
+        );
+        assert_eq!(
+            installed_version_at(&root.join("Test.app"), InstalledVersionKey::Bundle).unwrap(),
+            Some("123".into())
         );
         fs::remove_dir_all(root).unwrap();
     }
@@ -135,7 +164,7 @@ mod tests {
 </plist>"#,
         );
         assert_eq!(
-            installed_version_at(&root.join("Test.app")).unwrap(),
+            installed_version_at(&root.join("Test.app"), InstalledVersionKey::Short).unwrap(),
             Some("456".into())
         );
         fs::remove_dir_all(root).unwrap();
@@ -144,7 +173,11 @@ mod tests {
     #[test]
     fn reports_a_missing_app_as_not_installed() {
         assert_eq!(
-            installed_version_at(std::path::Path::new("/does/not/exist.app")).unwrap(),
+            installed_version_at(
+                std::path::Path::new("/does/not/exist.app"),
+                InstalledVersionKey::Short
+            )
+            .unwrap(),
             None
         );
     }

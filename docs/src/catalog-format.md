@@ -36,6 +36,7 @@ json_pointer = "/version"
 | `install_path` | yes | Absolute path to the `.app`, normally under `/Applications`; must not contain `..` |
 | `installer_type` | yes | One of `dmg`, `pkg`, `zip`, `pkg_in_dmg` |
 | `expected_team_id` | yes | Apple Team ID the app must be signed with |
+| `installed_version_key` | no | `short` (default) compares `CFBundleShortVersionString`, falling back to `CFBundleVersion`; `bundle` compares `CFBundleVersion` |
 | `sha256` | no | Expected SHA-256 of the downloaded file, 64 hex characters |
 | `blocking_processes` | no | Process names that must be quit before installing |
 | `min_os` | no | Minimum macOS version, for example `15.0` (parsed now; enforced in a later phase) |
@@ -67,11 +68,26 @@ exact architecture match and falls back to `universal`.
 
 ## Installed version
 
-The engine reads `CFBundleShortVersionString` from `Contents/Info.plist` and
-falls back to `CFBundleVersion` only when the short version is missing. The
-`version_source` must resolve the same numbering scheme, normally the short
-version; mixing a short version with a build number can make an app look
-permanently up to date.
+By default the engine reads `CFBundleShortVersionString` from
+`Contents/Info.plist` and falls back to `CFBundleVersion` only when the short
+version is missing. The `version_source` must resolve the same numbering scheme,
+normally the short version; mixing a short version with a build number can make
+an app look permanently up to date.
+
+Some vendors do not follow that convention. Brave's installed
+`CFBundleShortVersionString` is the Chromium-style `158.1.100.62`, while the
+appcast's `shortVersionString` is the Brave-style `1.100.62.0`. Its bundle
+`CFBundleVersion` (`200.62`) does match the appcast `sparkle:version`, so the
+entry sets:
+
+```toml
+installed_version_key = "bundle"
+
+[version_source]
+type = "sparkle_feed"
+url = "https://updates.bravesoftware.com/sparkle/Brave-Browser/stable-arm64/appcast.xml"
+prefer_build_version = true
+```
 
 ## Version sources
 
@@ -105,12 +121,15 @@ json_pointer = "/response/apps/0/updatecheck/nextversion"
 
 Read the first `<item>` in a Sparkle appcast. It uses
 `sparkle:shortVersionString` first, then `sparkle:version`, as either an element
-or an attribute.
+or an attribute. Set `prefer_build_version = true` to use only
+`sparkle:version`, for feeds whose short version does not match the installed
+bundle.
 
 ```toml
 [version_source]
 type = "sparkle_feed"
 url = "https://example.com/appcast.xml"
+prefer_build_version = false # optional, this is the default
 ```
 
 ### `redirect_header`
@@ -164,6 +183,16 @@ The dev private key is kept outside the repo at
 and re-sign the manifest; CI verifies the committed manifest matches the TOMLs.
 A release binary embeds the public key with
 `PATCH_ENGINE_CATALOG_PUBKEY=$(cat catalog/catalog.pub)`.
+
+For the committed development catalog, the repeatable step is:
+
+```sh
+scripts/resign-catalog.sh
+```
+
+It uses `PATCH_ENGINE_CATALOG_KEY` when set, otherwise the default dev key path,
+then rebuilds and verifies `catalog/catalog.json`. Run it after changing a
+pinned vendor URL or any catalog entry.
 
 Some vendors only publish a versioned artifact URL or a JSON feed that contains
 the URL. Phase 4 pins the current artifact URL in the signed catalog; a new

@@ -144,6 +144,7 @@ mod tests {
             },
             installer_type: InstallerType::Pkg,
             expected_team_id: "BQR82RBBHL".into(),
+            installed_version_key: Default::default(),
             sha256: None,
             blocking_processes: Vec::new(),
             min_os: None,

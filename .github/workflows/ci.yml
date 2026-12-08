@@ -69,6 +69,19 @@ jobs:
           ./target/release/patch-engine catalog keygen --out /tmp/patch-keys-b
           ./target/release/patch-engine catalog keygen --out /tmp/patch-keys-c
           PATCH_ENGINE_CATALOG_PUBKEY="$(cat /tmp/patch-keys-a/catalog.pub),$(cat /tmp/patch-keys-b/catalog.pub)" cargo build --release --locked -p patch-engine
+      - name: Refuse a dev key hidden by whitespace
+        run: |
+          a="$(cat /tmp/patch-keys-a/catalog.pub)"
+          dev="$(cat catalog/catalog.pub)"
+          if PATCH_ENGINE_CATALOG_PUBKEY="$a
+$dev" ./scripts/release-build.sh; then
+            echo "release-build accepted a newline-separated dev key"
+            exit 1
+          fi
+          if PATCH_ENGINE_CATALOG_PUBKEY="$a, $dev" ./scripts/release-build.sh; then
+            echo "release-build accepted a space-separated dev key"
+            exit 1
+          fi
       - name: Verify the committed dev catalog (drift check)
         run: |
           ./target/release/patch-engine catalog verify catalog/catalog.json --key catalog/catalog.pub

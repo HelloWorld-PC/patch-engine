@@ -12,7 +12,7 @@ if [[ -z "$pubkeys" ]]; then
 fi
 
 dev_key="$(cat catalog/catalog.pub)"
-if [[ ",${pubkeys}," == *",${dev_key},"* ]]; then
+if printf '%s' "$pubkeys" | tr -s ',[:space:]' '\n' | grep -Fxq "$dev_key"; then
   echo "refusing to build a release that trusts the committed dev catalog key" >&2
   exit 1
 fi

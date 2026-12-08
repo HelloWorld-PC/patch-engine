@@ -1,0 +1,190 @@
+//! Compare installed versions with the latest catalog versions.
+
+use std::fmt;
+use std::time::Duration;
+
+use tokio::time::{timeout_at, Instant};
+
+use crate::catalog::App;
+use crate::version::compare;
+use crate::version_source::Fetcher;
+use crate::Result;
+
+/// Overall budget for one `check` run, so one slow vendor cannot stall it.
+pub const CHECK_DEADLINE: Duration = Duration::from_secs(60);
+
+/// Outcome of checking one app.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CheckStatus {
+    UpToDate,
+    Update,
+    NotInstalled,
+    Error,
+}
+
+impl fmt::Display for CheckStatus {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::UpToDate => "up-to-date",
+            Self::Update => "update",
+            Self::NotInstalled => "not installed",
+            Self::Error => "error",
+        })
+    }
+}
+
+/// One row of `patch-engine check`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CheckRow {
+    pub app_id: String,
+    pub app_name: String,
+    pub installed: Option<String>,
+    pub latest: Option<String>,
+    pub status: CheckStatus,
+    pub error: Option<String>,
+}
+
+impl CheckRow {
+    /// Whether `run` should try to install this app.
+    pub fn needs_update(&self) -> bool {
+        matches!(self.status, CheckStatus::Update | CheckStatus::NotInstalled)
+    }
+}
+
+/// Build a row from an installed version and a latest-version result.
+pub fn evaluate(app: &App, installed: Option<String>, latest: Result<String>) -> CheckRow {
+    match latest {
+        Ok(latest) => {
+            let status = match installed.as_deref() {
+                None => CheckStatus::NotInstalled,
+                Some(current) if compare(current, &latest).is_lt() => CheckStatus::Update,
+                Some(_) => CheckStatus::UpToDate,
+            };
+            CheckRow {
+                app_id: app.id.clone(),
+                app_name: app.name.clone(),
+                installed,
+                latest: Some(latest),
+                status,
+                error: None,
+            }
+        }
+        Err(error) => CheckRow {
+            app_id: app.id.clone(),
+            app_name: app.name.clone(),
+            installed,
+            latest: None,
+            status: CheckStatus::Error,
+            error: Some(error.to_string()),
+        },
+    }
+}
+
+/// Check every app, one at a time, within [`CHECK_DEADLINE`]. An app-level
+/// error becomes an `Error` row.
+pub async fn check_apps(
+    apps: &[App],
+    fetcher: &Fetcher,
+    installed_version: impl Fn(&App) -> Result<Option<String>>,
+) -> Vec<CheckRow> {
+    let mut rows = Vec::with_capacity(apps.len());
+    let deadline = Instant::now() + CHECK_DEADLINE;
+
+    for app in apps {
+        let installed = match installed_version(app) {
+            Ok(version) => version,
+            Err(error) => {
+                rows.push(CheckRow {
+                    app_id: app.id.clone(),
+                    app_name: app.name.clone(),
+                    installed: None,
+                    latest: None,
+                    status: CheckStatus::Error,
+                    error: Some(format!("installed version: {error}")),
+                });
+                continue;
+            }
+        };
+
+        let latest = if Instant::now() >= deadline {
+            Err(deadline_error())
+        } else {
+            match timeout_at(deadline, fetcher.latest(&app.version_source)).await {
+                Ok(result) => result,
+                Err(_) => Err(deadline_error()),
+            }
+        };
+        rows.push(evaluate(app, installed, latest));
+    }
+
+    rows
+}
+
+fn deadline_error() -> Box<dyn std::error::Error + Send + Sync> {
+    format!("check deadline of {}s exceeded", CHECK_DEADLINE.as_secs()).into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::catalog::{DownloadUrls, InstallerType, VersionSource};
+
+    fn app() -> App {
+        App {
+            id: "slack".into(),
+            name: "Slack".into(),
+            bundle_id: "com.tinyspeck.slackmacgap".into(),
+            install_path: "/Applications/Slack.app".into(),
+            version_source: VersionSource::FixedUrl {
+                url: "https://example.com/Slack-1.2.4.pkg".into(),
+            },
+            download_url: DownloadUrls {
+                universal: Some("https://example.com/Slack-1.2.4.pkg".into()),
+                ..DownloadUrls::default()
+            },
+            installer_type: InstallerType::Pkg,
+            expected_team_id: "BQR82RBBHL".into(),
+            sha256: None,
+            blocking_processes: Vec::new(),
+            min_os: None,
+        }
+    }
+
+    #[test]
+    fn marks_an_older_installed_version_as_update() {
+        let row = evaluate(&app(), Some("1.2.3".into()), Ok("1.2.4".into()));
+        assert_eq!(row.status, CheckStatus::Update);
+        assert!(row.needs_update());
+    }
+
+    #[test]
+    fn marks_the_same_version_as_up_to_date() {
+        let row = evaluate(&app(), Some("1.2.4".into()), Ok("1.2.4".into()));
+        assert_eq!(row.status, CheckStatus::UpToDate);
+        assert!(!row.needs_update());
+    }
+
+    #[test]
+    fn does_not_downgrade() {
+        let row = evaluate(&app(), Some("2.0.0".into()), Ok("1.2.4".into()));
+        assert_eq!(row.status, CheckStatus::UpToDate);
+    }
+
+    #[test]
+    fn marks_a_missing_app_as_not_installed() {
+        let row = evaluate(&app(), None, Ok("1.2.4".into()));
+        assert_eq!(row.status, CheckStatus::NotInstalled);
+        assert!(row.needs_update());
+    }
+
+    #[test]
+    fn keeps_the_latest_error_on_the_row() {
+        let row = evaluate(
+            &app(),
+            Some("1.2.3".into()),
+            Err("https://example.com: HTTP 503".into()),
+        );
+        assert_eq!(row.status, CheckStatus::Error);
+        assert_eq!(row.error.as_deref(), Some("https://example.com: HTTP 503"));
+    }
+}

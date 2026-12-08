@@ -28,8 +28,8 @@ Things to know:
   [Security model](security-model.md#signing-and-notarization).
 - The pkg has no postinstall script, so the LaunchDaemon loads at next boot.
   The helper is a stub that exits with code 1.
-- The pkg does not install a catalog. Pass `--catalog <DIR>` to point
-  `patch-engine list` at one.
+- The pkg does not install a catalog. Point `--catalog` at a signed manifest
+  file or URL; release builds refuse an unsigned TOML directory.
 
 ## Trying it from Jamf Pro
 
@@ -37,7 +37,7 @@ Things to know:
 2. Create a policy that installs it, scoped to a test group.
 3. To check the install, add a second policy with **Files and Processes >
    Execute Command**, for example
-   `/usr/local/bin/patch-engine list --catalog /path/to/catalog`. The output
+   `/usr/local/bin/patch-engine check --catalog /path/to/catalog`. The output
    shows in the policy logs and in `/var/log/jamf.log` on the Mac.
 
 ## Planned

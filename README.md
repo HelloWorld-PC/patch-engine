@@ -12,13 +12,13 @@ prompt users with [swiftDialog](https://github.com/swiftDialog/swiftDialog) and
 install updates with as little root as possible. It is written in Rust with an OS agnostic core,
 so Windows and Linux can follow the Mac version through their own adapters.
 
-> **Status: early (0.0.1).** The workspace, catalog loading, version compare,
-> deferral counting and the report format exist. The CLI can list the catalog.
-> Checking, prompting and installing are **not yet implemented**.
+> **Status: early (0.0.1).** The catalog schema and loader, Ed25519-signed
+> manifests, version sources and `patch-engine check` work. Prompting,
+> installing, the root helper and `status --json` are **not yet implemented**.
 
 ## Quick start
 
-From crates.io (needs Rust 1.85 or newer):
+From crates.io (needs Rust 1.88 or newer):
 
 ```sh
 cargo install patch-engine
@@ -35,8 +35,17 @@ From source:
 ```sh
 git clone https://github.com/HelloWorld-PC/patch-engine
 cd patch-engine
-cargo run -p patch-engine -- list
-# Slack	com.tinyspeck.slackmacgap	BQR82RBBHL
+cargo run -p patch-engine -- check --catalog catalog
+# APP    INSTALLED  LATEST    STATUS
+# Slack  4.53.292   4.53.304  update
+```
+
+Catalog signing:
+
+```sh
+cargo run -p patch-engine -- catalog keygen --out keys
+cargo run -p patch-engine -- catalog build catalog --out catalog.json --key keys/catalog.key
+cargo run -p patch-engine -- catalog verify catalog.json --key keys/catalog.pub
 ```
 
 ## How it works
@@ -50,17 +59,18 @@ flowchart LR
     Helper -->|verify Team ID, install| App["/Applications"]
 ```
 
-The engine reads the catalog and decides what needs updating. Only the small
-helper runs as root, and it is meant to re-verify the app signature before
-installing. Today only the catalog side works; the prompt, the helper and the
-install path are stubs. See [Security model](https://helloworld-pc.github.io/patch-engine/security-model.html)
+The engine reads a signed catalog manifest and decides what needs updating.
+Only the small helper runs as root, and it is meant to re-verify the app
+signature before installing. Today the catalog and `check` side works; the
+prompt, the helper and the install path are stubs. See
+[Security model](https://helloworld-pc.github.io/patch-engine/security-model.html)
 for what runs as root.
 
 | Path | What |
 | --- | --- |
-| `crates/core` | `patch-engine-core`: catalog, version compare, deferral logic, extension traits |
+| `crates/core` | `patch-engine-core`: catalog, signed manifest, version sources, check, version compare, deferral logic, extension traits |
 | `crates/protocol` | `patch-engine-protocol`: report format |
-| `crates/adapter-macos` | `patch-engine-macos`: signature checks, installs, swiftDialog (stubs) |
+| `crates/adapter-macos` | `patch-engine-macos`: installed version lookup; signature checks, installs and swiftDialog (stubs) |
 | `crates/helper` | `patch-engine-helper`: small root helper (stub) |
 | `crates/cli` | `patch-engine`: the binary admins run |
 | `catalog/` | one TOML file per app |

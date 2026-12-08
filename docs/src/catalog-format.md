@@ -1,20 +1,162 @@
 # Catalog format
 
 The catalog is a directory with one TOML file per app, for example
-`catalog/slack.toml`:
+`catalog/slack.toml`. The engine compiles the directory into one JSON manifest
+and signs it with Ed25519. A release build refuses an unsigned or tampered
+manifest.
+
+## Example
 
 ```toml
+id = "slack"
 name = "Slack"
 bundle_id = "com.tinyspeck.slackmacgap"
-team_id = "BQR82RBBHL"
-download_url = "https://example.com/slack.dmg"
+install_path = "/Applications/Slack.app"
+installer_type = "pkg"
+expected_team_id = "BQR82RBBHL"
+blocking_processes = ["Slack"]
+min_os = "15.0"
+
+[download_url]
+universal = "https://slack.com/api/desktop.latestRelease?redirect=1&variant=pkg&arch=universal"
+
+[version_source]
+type = "vendor_json"
+url = "https://slack.com/api/desktop.latestRelease?arch=universal&variant=pkg"
+json_pointer = "/version"
 ```
 
-| Field | Meaning |
-| --- | --- |
-| `name` | Display name |
-| `bundle_id` | The app's bundle identifier |
-| `team_id` | Apple Team ID the app must be signed with |
-| `download_url` | Where to download the update |
+## Fields
 
-List the catalog with `patch-engine list`.
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `id` | yes | Stable identifier, unique in the catalog |
+| `name` | yes | Display name |
+| `bundle_id` | yes | The app's bundle identifier |
+| `install_path` | yes | Absolute path to the `.app`, normally under `/Applications` |
+| `installer_type` | yes | One of `dmg`, `pkg`, `zip`, `pkg_in_dmg` |
+| `expected_team_id` | yes | Apple Team ID the app must be signed with |
+| `sha256` | no | Expected SHA-256 of the downloaded file, 64 hex characters |
+| `blocking_processes` | no | Process names that must be quit before installing |
+| `min_os` | no | Minimum macOS version, for example `15.0` (parsed now; enforced in a later phase) |
+| `download_url` | yes | At least one of `arm64`, `x86_64`, `universal` |
+| `version_source` | yes | Where the latest version comes from |
+
+`download_url` is a table:
+
+```toml
+[download_url]
+arm64 = "https://example.com/App-arm64.dmg"
+x86_64 = "https://example.com/App-x64.dmg"
+universal = "https://example.com/App-universal.dmg"
+```
+
+Use `universal` when one file covers both architectures. The engine prefers an
+exact architecture match and falls back to `universal`.
+
+## Installed version
+
+The engine reads `CFBundleShortVersionString` from `Contents/Info.plist` and
+falls back to `CFBundleVersion` only when the short version is missing. The
+`version_source` must resolve the same numbering scheme, normally the short
+version; mixing a short version with a build number can make an app look
+permanently up to date.
+
+## Version sources
+
+`version_source` is a tagged table. The `type` key picks the source.
+
+### `vendor_json`
+
+Fetch JSON and read a string or number at an RFC 6901 JSON Pointer. An empty
+pointer means the document root.
+
+```toml
+[version_source]
+type = "vendor_json"
+url = "https://example.com/releases.json"
+json_pointer = "/current/version"
+```
+
+### `sparkle_feed`
+
+Read the first `<item>` in a Sparkle appcast. It uses
+`sparkle:shortVersionString` first, then `sparkle:version`, as either an element
+or an attribute.
+
+```toml
+[version_source]
+type = "sparkle_feed"
+url = "https://example.com/appcast.xml"
+```
+
+### `redirect_header`
+
+Request the URL without following redirects and read the version from a header,
+`Location` by default. The first dotted numeric version in the header value is
+used.
+
+```toml
+[version_source]
+type = "redirect_header"
+url = "https://example.com/download/latest"
+header = "location" # optional, this is the default
+```
+
+### `fixed_url`
+
+Parse the first dotted numeric version from a fixed URL, for example
+`App-1.2.3.dmg`.
+
+```toml
+[version_source]
+type = "fixed_url"
+url = "https://example.com/App-1.2.3.dmg"
+```
+
+## Signing
+
+Generate a key pair once. The private key is written with mode `0600`; never
+commit it.
+
+```sh
+patch-engine catalog keygen --out keys
+```
+
+Compile and sign the catalog:
+
+```sh
+patch-engine catalog build catalog --out catalog.json --key keys/catalog.key
+```
+
+Verify it independently:
+
+```sh
+patch-engine catalog verify catalog.json --key keys/catalog.pub
+```
+
+The signature covers the canonical JSON of `{ schema_version, apps }`, with
+apps sorted by `id`. Changing any field invalidates the signature, and a
+manifest with an unsupported `schema_version` is refused.
+
+This encoding is a wire format. Renaming or reordering fields, changing serde
+attributes, or adding a field changes the signed bytes; re-sign and redistribute
+the catalog. A pinned vector in `crates/core/src/manifest.rs` catches accidental
+changes.
+
+The private key stays offline; the public key is embedded in a release build:
+
+```sh
+PATCH_ENGINE_CATALOG_PUBKEY=$(cat keys/catalog.pub) cargo build --release
+```
+
+Debug builds can pass a key at runtime instead of rebuilding:
+
+```sh
+patch-engine check --catalog catalog.json --catalog-key keys/catalog.pub
+```
+
+`--catalog-key` does not exist in release builds.
+
+A directory of TOML files is accepted for development. It is unsigned, and the
+engine logs a warning; release builds only accept a signed manifest.

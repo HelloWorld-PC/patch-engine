@@ -5,7 +5,7 @@ members = ["crates/*"]
 [workspace.package]
 version = "0.0.1"
 edition = "2021"
-rust-version = "1.85"
+rust-version = "1.88"
 license = "MIT OR Apache-2.0"
 authors = ["HelloWorld PC"]
 repository = "https://github.com/HelloWorld-PC/patch-engine"
@@ -13,8 +13,16 @@ homepage = "https://helloworld-pc.github.io/patch-engine/"
 
 [workspace.dependencies]
 patch-engine-core = { path = "crates/core", version = "0.0.1" }
+patch-engine-macos = { path = "crates/adapter-macos", version = "0.0.1" }
 patch-engine-protocol = { path = "crates/protocol", version = "0.0.1" }
 clap = { version = "4", features = ["derive"] }
+ed25519-dalek = { version = "2", features = ["rand_core"] }
+plist = "1"
+rand_core = { version = "0.6", features = ["getrandom"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots", "json", "gzip"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
 toml = "1.2"
+tracing = "0.1"
+tracing-subscriber = "0.3"

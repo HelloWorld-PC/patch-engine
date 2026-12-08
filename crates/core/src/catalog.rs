@@ -1,48 +1,359 @@
 //! Catalog of apps the engine can keep up to date. One TOML file per app.
 
-use std::path::Path;
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::Result;
 
 /// One catalog entry.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct App {
+    pub id: String,
     pub name: String,
     pub bundle_id: String,
-    pub team_id: String,
-    pub download_url: String,
+    pub install_path: String,
+    pub version_source: VersionSource,
+    pub download_url: DownloadUrls,
+    pub installer_type: InstallerType,
+    pub expected_team_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sha256: Option<String>,
+    #[serde(default)]
+    pub blocking_processes: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_os: Option<String>,
 }
 
-/// Load every `*.toml` file in `dir`, sorted by app name.
-pub fn load_dir(dir: &Path) -> Result<Vec<App>> {
-    let mut apps = Vec::new();
-    for entry in std::fs::read_dir(dir)? {
-        let path = entry?.path();
-        if path.extension().is_some_and(|ext| ext == "toml") {
-            apps.push(toml::from_str(&std::fs::read_to_string(path)?)?);
+impl App {
+    /// Basic sanity checks for an entry loaded from TOML.
+    pub fn validate(&self) -> Result<()> {
+        if self.id.trim().is_empty() {
+            return Err("catalog entry has an empty id".into());
+        }
+        if self.name.trim().is_empty() {
+            return Err(format!("{}: name is empty", self.id).into());
+        }
+        if self.bundle_id.trim().is_empty() {
+            return Err(format!("{}: bundle_id is empty", self.id).into());
+        }
+        if !self.install_path.starts_with('/') {
+            return Err(format!("{}: install_path must be absolute", self.id).into());
+        }
+        if self.expected_team_id.trim().is_empty() {
+            return Err(format!("{}: expected_team_id is empty", self.id).into());
+        }
+        if self.download_url.is_empty() {
+            return Err(format!("{}: at least one download_url is required", self.id).into());
+        }
+        if let Some(sha256) = &self.sha256 {
+            if sha256.len() != 64 || !sha256.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return Err(format!("{}: sha256 must be 64 hex characters", self.id).into());
+            }
+        }
+        self.version_source.validate(&self.id)?;
+        Ok(())
+    }
+
+    /// Where the app lives, optionally under the user's home in no-root mode.
+    pub fn install_path(&self, user_mode: bool) -> PathBuf {
+        if user_mode {
+            if let Some(rest) = self.install_path.strip_prefix("/Applications/") {
+                if let Some(home) = std::env::var_os("HOME") {
+                    return PathBuf::from(home).join("Applications").join(rest);
+                }
+            }
+        }
+        PathBuf::from(&self.install_path)
+    }
+}
+
+/// The supported installer shapes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum InstallerType {
+    Dmg,
+    Pkg,
+    Zip,
+    PkgInDmg,
+}
+
+/// Download URLs, one per architecture. `universal` is the fallback.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DownloadUrls {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arm64: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub x86_64: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub universal: Option<String>,
+}
+
+impl DownloadUrls {
+    /// Pick the best URL for an architecture such as `arm64` or `x86_64`.
+    pub fn for_arch(&self, arch: &str) -> Option<&str> {
+        match arch {
+            "arm64" | "aarch64" => {
+                non_empty(self.arm64.as_deref()).or_else(|| non_empty(self.universal.as_deref()))
+            }
+            "x86_64" | "x64" => {
+                non_empty(self.x86_64.as_deref()).or_else(|| non_empty(self.universal.as_deref()))
+            }
+            _ => non_empty(self.universal.as_deref()),
         }
     }
-    apps.sort_by(|a: &App, b: &App| a.name.cmp(&b.name));
+
+    pub fn is_empty(&self) -> bool {
+        self.arm64
+            .as_deref()
+            .is_none_or(|url| url.trim().is_empty())
+            && self
+                .x86_64
+                .as_deref()
+                .is_none_or(|url| url.trim().is_empty())
+            && self
+                .universal
+                .as_deref()
+                .is_none_or(|url| url.trim().is_empty())
+    }
+}
+
+fn non_empty(value: Option<&str>) -> Option<&str> {
+    value.filter(|url| !url.trim().is_empty())
+}
+
+/// Where the latest version comes from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum VersionSource {
+    /// Fetch JSON and read a string at a JSON Pointer such as `/current/version`.
+    VendorJson {
+        url: String,
+        #[serde(default)]
+        json_pointer: String,
+    },
+    /// Read the first item of a Sparkle appcast.
+    SparkleFeed { url: String },
+    /// Follow no redirects and read the version from a header, `Location` by default.
+    RedirectHeader {
+        url: String,
+        #[serde(default = "default_location_header")]
+        header: String,
+    },
+    /// The version is part of a fixed URL.
+    FixedUrl { url: String },
+}
+
+impl VersionSource {
+    fn validate(&self, app_id: &str) -> Result<()> {
+        let url = match self {
+            Self::VendorJson { url, json_pointer } => {
+                if !json_pointer.is_empty() && !json_pointer.starts_with('/') {
+                    return Err(
+                        format!("{app_id}: vendor_json json_pointer must start with '/'").into(),
+                    );
+                }
+                url
+            }
+            Self::SparkleFeed { url } | Self::FixedUrl { url } => url,
+            Self::RedirectHeader { url, header } => {
+                if header.trim().is_empty() {
+                    return Err(format!("{app_id}: redirect_header header is empty").into());
+                }
+                url
+            }
+        };
+        if url.trim().is_empty() {
+            return Err(format!("{app_id}: version_source url is empty").into());
+        }
+        Ok(())
+    }
+}
+
+fn default_location_header() -> String {
+    "location".into()
+}
+
+/// Load every `*.toml` file in `dir`, validate it, and sort by app id.
+pub fn load_dir(dir: &Path) -> Result<Vec<App>> {
+    let mut apps = Vec::new();
+    let mut ids = HashSet::new();
+
+    for entry in std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))? {
+        let path = entry?.path();
+        if path.extension().is_none_or(|ext| ext != "toml") {
+            continue;
+        }
+        let text =
+            std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let app: App = toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+        app.validate()
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        if !ids.insert(app.id.clone()) {
+            return Err(format!("{}: duplicate app id {:?}", path.display(), app.id).into());
+        }
+        apps.push(app);
+    }
+
+    apps.sort_by(|a, b| a.id.cmp(&b.id));
     Ok(apps)
+}
+
+/// A [`CatalogSource`](crate::traits::CatalogSource) backed by a directory.
+#[derive(Debug, Clone)]
+pub struct DirCatalog {
+    pub dir: PathBuf,
+}
+
+impl crate::traits::CatalogSource for DirCatalog {
+    fn apps(&self) -> Result<Vec<App>> {
+        load_dir(&self.dir)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    const FULL_ENTRY: &str = r#"
+        id = "slack"
+        name = "Slack"
+        bundle_id = "com.tinyspeck.slackmacgap"
+        install_path = "/Applications/Slack.app"
+        installer_type = "pkg"
+        expected_team_id = "BQR82RBBHL"
+        blocking_processes = ["Slack"]
+        min_os = "15.0"
+
+        [download_url]
+        universal = "https://example.com/slack.pkg"
+
+        [version_source]
+        type = "vendor_json"
+        url = "https://example.com/releases.json"
+        json_pointer = "/current/version"
+    "#;
+
+    fn temp_dir(name: &str) -> PathBuf {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        std::env::temp_dir().join(format!(
+            "patch-engine-catalog-{name}-{}-{stamp}",
+            std::process::id()
+        ))
+    }
 
     #[test]
-    fn parses_an_entry() {
+    fn parses_a_full_entry() {
+        let app: App = toml::from_str(FULL_ENTRY).unwrap();
+        assert_eq!(app.id, "slack");
+        assert_eq!(app.bundle_id, "com.tinyspeck.slackmacgap");
+        assert_eq!(app.installer_type, InstallerType::Pkg);
+        assert_eq!(app.expected_team_id, "BQR82RBBHL");
+        assert_eq!(app.blocking_processes, ["Slack"]);
+        assert_eq!(app.min_os.as_deref(), Some("15.0"));
+        assert_eq!(
+            app.download_url.for_arch("arm64"),
+            Some("https://example.com/slack.pkg")
+        );
+        assert_eq!(
+            app.version_source,
+            VersionSource::VendorJson {
+                url: "https://example.com/releases.json".into(),
+                json_pointer: "/current/version".into(),
+            }
+        );
+    }
+
+    #[test]
+    fn applies_defaults_and_renames_installer_types() {
         let app: App = toml::from_str(
             r#"
-            name = "Slack"
-            bundle_id = "com.tinyspeck.slackmacgap"
-            team_id = "BQR82RBBHL"
-            download_url = "https://example.com/slack.dmg"
+            id = "arc"
+            name = "Arc"
+            bundle_id = "company.thebrowser.Browser"
+            install_path = "/Applications/Arc.app"
+            installer_type = "pkg_in_dmg"
+            expected_team_id = "S6N382Y83G"
+
+            [download_url]
+            arm64 = "https://example.com/arc-arm64.dmg"
+
+            [version_source]
+            type = "redirect_header"
+            url = "https://example.com/arc/latest"
             "#,
         )
         .unwrap();
-        assert_eq!(app.bundle_id, "com.tinyspeck.slackmacgap");
+
+        assert_eq!(app.installer_type, InstallerType::PkgInDmg);
+        assert!(app.sha256.is_none());
+        assert!(app.blocking_processes.is_empty());
+        assert!(app.min_os.is_none());
+        assert_eq!(app.download_url.for_arch("x86_64"), None);
+        assert_eq!(
+            app.version_source,
+            VersionSource::RedirectHeader {
+                url: "https://example.com/arc/latest".into(),
+                header: "location".into(),
+            }
+        );
+    }
+
+    #[test]
+    fn rejects_a_relative_install_path() {
+        let mut app: App = toml::from_str(FULL_ENTRY).unwrap();
+        app.install_path = "Applications/Slack.app".into();
+        assert!(app.validate().is_err());
+    }
+
+    #[test]
+    fn rejects_a_bad_sha256() {
+        let mut app: App = toml::from_str(FULL_ENTRY).unwrap();
+        app.sha256 = Some("not-a-hash".into());
+        assert!(app.validate().is_err());
+    }
+
+    #[test]
+    fn loads_and_sorts_a_directory() {
+        let dir = temp_dir("sort");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(
+            dir.join("b.toml"),
+            FULL_ENTRY.replace("id = \"slack\"", "id = \"b\""),
+        )
+        .unwrap();
+        fs::write(
+            dir.join("a.toml"),
+            FULL_ENTRY.replace("id = \"slack\"", "id = \"a\""),
+        )
+        .unwrap();
+        fs::write(dir.join("README.md"), "ignored").unwrap();
+
+        let apps = load_dir(&dir).unwrap();
+        assert_eq!(
+            apps.iter().map(|app| app.id.as_str()).collect::<Vec<_>>(),
+            ["a", "b"]
+        );
+
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn rejects_duplicate_ids() {
+        let dir = temp_dir("duplicate");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("one.toml"), FULL_ENTRY).unwrap();
+        fs::write(dir.join("two.toml"), FULL_ENTRY).unwrap();
+
+        let error = load_dir(&dir).unwrap_err().to_string();
+        assert!(error.contains("duplicate app id"));
+
+        fs::remove_dir_all(&dir).unwrap();
     }
 }

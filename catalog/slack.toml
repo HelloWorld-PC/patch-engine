@@ -1,4 +1,15 @@
+id = "slack"
 name = "Slack"
 bundle_id = "com.tinyspeck.slackmacgap"
-team_id = "BQR82RBBHL"
-download_url = "https://example.com/slack.dmg" # placeholder
+install_path = "/Applications/Slack.app"
+installer_type = "pkg"
+expected_team_id = "BQR82RBBHL"
+blocking_processes = ["Slack"]
+
+[download_url]
+universal = "https://slack.com/api/desktop.latestRelease?redirect=1&variant=pkg&arch=universal"
+
+[version_source]
+type = "vendor_json"
+url = "https://slack.com/api/desktop.latestRelease?arch=universal&variant=pkg"
+json_pointer = "/version"

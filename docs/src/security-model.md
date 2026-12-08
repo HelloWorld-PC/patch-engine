@@ -18,20 +18,29 @@ easy to review.
 
 ## What runs as root today
 
-- `patch-engine` never needs root. `list` only reads TOML files from the
-  catalog directory and makes no network calls.
+- `patch-engine` never needs root. `check` reads the catalog, local app
+  `Info.plist` files and the version-source URLs in the catalog. It writes
+  nothing. A signed manifest is verified before any entry is used.
 - `patch-engine-helper` runs as root only if you install the pkg, which
   registers it as a LaunchDaemon. Right now it prints
   `patch-engine-helper: not implemented` and exits with code 1. It accepts no
   requests and installs nothing.
 
+## Catalog signing
+
+The catalog is compiled to JSON and signed with Ed25519. A release build embeds
+the public key with `PATCH_ENGINE_CATALOG_PUBKEY`; an unsigned or tampered
+manifest is refused. The private key never goes in the repo. A directory of
+TOML files is accepted only in debug builds; release builds require a signed
+manifest and an embedded public key.
+
 ## Not yet implemented
 
 - **Engine to helper requests.** The channel between them and the request
   format are not defined.
-- **Signature checks.** `verify_signature` in `patch-engine-macos` is a stub.
-  The helper will re-check the Team ID itself before every install rather
-  than trust the engine.
+- **App signature checks.** `verify_signature` in `patch-engine-macos` is a
+  stub. The helper will re-check the Team ID itself before every install rather
+  than trust the engine. Catalog signatures are already checked.
 - **No-root mode.** Planned: install apps into the user's home folder without
   the helper, for Macs where you do not want a root daemon.
 

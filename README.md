@@ -12,12 +12,12 @@ prompt users with [swiftDialog](https://github.com/swiftDialog/swiftDialog) and
 install updates with as little root as possible. It is written in Rust with an OS agnostic core,
 so Windows and Linux can follow the Mac version through their own adapters.
 
-> **Status: early (0.0.1).** The full PoC catalog is signed and checked:
-> Slack, Chrome, Brave, Claude, Cursor, Grok Bot, Google Drive, Gemini, Firefox,
-> Edge, Arc, Python 3.14/3.15 and Node LTS. `check`, user-mode installs, the
-> root helper and root installs work. Prompting, `run`, `status --json`, Python/
-> Node special handling and the pkg/LaunchDaemon packaging are **not yet
-> implemented**.
+> **Status: early (0.0.1), targeting v0.1.** The full PoC catalog is signed and
+> checked: Slack, Chrome, Brave, Claude, Cursor, Grok Bot, Google Drive, Gemini,
+> Firefox, Edge, Arc, Python 3.14/3.15 and Node LTS. `check`, `plan`, `run` with
+> swiftDialog deferrals, `status --json`, user-mode and helper installs, the
+> managed profile and the Jamf pkg/launchd packaging work. Python/Node special
+> handling, the signed/notarized release and the two-Mac pilot remain.
 
 ## Quick start
 
@@ -68,21 +68,21 @@ flowchart LR
 The engine reads a signed catalog manifest and decides what needs updating.
 The small root helper listens on a Unix socket, accepts only the signed engine,
 copies the artifact into a root-owned staging path and re-verifies it before
-installing. The catalog, `check`, user-mode installs and root installs through
-the helper work; the prompt, `run`, `status --json` and pkg/LaunchDaemon
-packaging are next. See
+installing. `plan` and `run` add swiftDialog prompts, deferrals, deadlines,
+quiet hours and blocking-process handling; `status --json` feeds the Jamf EAs.
+See
 [Security model](https://helloworld-pc.github.io/patch-engine/security-model.html)
 for what runs as root.
 
 | Path | What |
 | --- | --- |
-| `crates/core` | `patch-engine-core`: catalog, signed manifest, version sources, check, download and SHA-256, version compare, deferral logic, extension traits |
-| `crates/protocol` | `patch-engine-protocol`: report format |
-| `crates/adapter-macos` | `patch-engine-macos`: installed version lookup, signature checks, user-mode `dmg`/`zip` installers; swiftDialog (stub) |
+| `crates/core` | `patch-engine-core`: catalog, signed manifest, version sources, check, download and SHA-256, version compare, policy/state, extension traits |
+| `crates/protocol` | `patch-engine-protocol`: report and helper formats |
+| `crates/adapter-macos` | `patch-engine-macos`: installed version lookup, signature checks, installers, swiftDialog, console/process helpers |
 | `crates/helper` | `patch-engine-helper`: root helper with peer/signature auth, staging and root installs |
-| `crates/cli` | `patch-engine`: the binary admins run |
+| `crates/cli` | `patch-engine`: the binary admins run, `status`, profile and run orchestration |
 | `catalog/` | one TOML file per app |
-| `packaging/` | pkg build script and LaunchDaemon plist |
+| `packaging/` | pkg/launchd plists, postinstall and Jamf EA scripts |
 | `docs/` | mdBook sources |
 
 Commercial extensions build on the core traits; the open build works on its own.
@@ -91,12 +91,16 @@ Commercial extensions build on the core traits; the open build works on its own.
 
 Full docs: <https://helloworld-pc.github.io/patch-engine/>
 
+- [Quickstart](https://helloworld-pc.github.io/patch-engine/quickstart.html)
 - [Install](https://helloworld-pc.github.io/patch-engine/install.html)
 - [CLI usage](https://helloworld-pc.github.io/patch-engine/cli-usage.html)
 - [Catalog format](https://helloworld-pc.github.io/patch-engine/catalog-format.html)
+- [No-root mode](https://helloworld-pc.github.io/patch-engine/no-root.html)
 - [Deploying with Jamf](https://helloworld-pc.github.io/patch-engine/deploying-with-jamf.html)
+- [Troubleshooting](https://helloworld-pc.github.io/patch-engine/troubleshooting.html)
 - [Security model](https://helloworld-pc.github.io/patch-engine/security-model.html)
 - [Architecture](https://helloworld-pc.github.io/patch-engine/architecture.html)
+- [v0.1 release checklist](https://helloworld-pc.github.io/patch-engine/release-checklist.html)
 
 Build them locally with `mdbook build docs` (output in `docs/book`).
 

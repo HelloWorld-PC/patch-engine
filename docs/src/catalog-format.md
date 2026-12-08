@@ -281,3 +281,22 @@ patch-engine check --catalog catalog.json --catalog-key keys/catalog.pub
 
 A directory of TOML files is accepted for development. It is unsigned, and the
 engine logs a warning; release builds only accept a signed manifest.
+
+## Automated refresh
+
+`.github/workflows/catalog-refresh.yml` runs daily and can be started manually.
+It updates Python, Node and Cursor from their vendor endpoints, leaves Claude
+and Grok pinned for manual review, signs `catalog/catalog.json` with
+`CATALOG_SIGNING_KEY`, and opens or updates the `catalog-refresh` PR. It never
+merges. A live `check` against the signed catalog fails the workflow on source
+errors.
+
+Add `CATALOG_SIGNING_KEY` as a repository secret containing the catalog signing
+key. For the development catalog that is the same key used by
+`scripts/resign-catalog.sh`; production uses the protected release key. The
+workflow uses `GITHUB_TOKEN` unless `CATALOG_REFRESH_TOKEN` is set, and triggers
+CI explicitly because token pushes do not create pull-request events.
+
+Review every automated PR: a changed download URL or Team ID is a security
+change, even when the signature verifies. Safari and Mac App Store apps remain
+out of scope because they update with macOS or the App Store.

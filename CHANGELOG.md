@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `cargo-fuzz` targets for the catalog and manifest parsers, plus a weekly fuzz workflow.
+
 ### Security
 
 - Replaced the unmaintained `chrono` crate with `jiff` (RUSTSEC-2026-0543).

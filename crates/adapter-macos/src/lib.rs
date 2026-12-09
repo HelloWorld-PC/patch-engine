@@ -64,6 +64,8 @@ mod imp {
         let keys: &[&str] = match key {
             InstalledVersionKey::Short => &["CFBundleShortVersionString", "CFBundleVersion"],
             InstalledVersionKey::Bundle => &["CFBundleVersion"],
+            // Defensive: these keys are probed from their own files and the
+            // Python/Java fallbacks ask for `Short`, so this arm is not reached.
             InstalledVersionKey::Node | InstalledVersionKey::Python | InstalledVersionKey::Java => {
                 return Ok(None)
             }

@@ -6,11 +6,7 @@ on:
     - cron: "17 6 * * *"
   workflow_dispatch:
 
-permissions:
-  actions: write
-  contents: write
-  pull-requests: write
-  issues: write
+permissions: {}
 
 concurrency:
   group: catalog-refresh
@@ -19,12 +15,25 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
+      issues: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           token: ${{ secrets.CATALOG_REFRESH_TOKEN || secrets.GITHUB_TOKEN }}
           fetch-depth: 0
-      - uses: dtolnay/rust-toolchain@stable
+      - name: Configure push credentials
+        env:
+          GH_TOKEN: ${{ secrets.CATALOG_REFRESH_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
       - name: Refresh Python, Node and Cursor
         run: python3 scripts/refresh-catalog.py
       - name: Detect catalog changes

@@ -90,7 +90,7 @@
           "json_pointer": "/version"
         },
         "download_url": {
-          "universal": "https://downloads.cursor.com/production/da7d658efea8dca5259143d66fbb2bbf4d289fc2/darwin/universal/GrokBuild-darwin-universal.dmg"
+          "universal": "https://downloads.cursor.com/production/a8bfc87b85413db79ee7568771c0de26b85f5150/darwin/universal/GrokBuild-darwin-universal.dmg"
         },
         "installer_type": "dmg",
         "expected_team_id": "VDXQ22DGB9",
@@ -230,10 +230,10 @@
         "install_path": "/usr/local",
         "version_source": {
           "type": "fixed_url",
-          "url": "https://nodejs.org/dist/v26.14.0/node-v26.14.0.pkg"
+          "url": "https://nodejs.org/dist/v26.15.0/node-v26.15.0.pkg"
         },
         "download_url": {
-          "universal": "https://nodejs.org/dist/v26.14.0/node-v26.14.0.pkg"
+          "universal": "https://nodejs.org/dist/v26.15.0/node-v26.15.0.pkg"
         },
         "installer_type": "pkg",
         "expected_team_id": "HX7739G8FX",
@@ -303,5 +303,5 @@
       }
     ]
   },
-  "signature": "19434bead1558044ba4af05eeb6709b1369b7cc4764c45997f83e80daa938032b65d96e14495a697f2486668c3e87e957c5ab5cfb3cd538512214c639dc8d907"
+  "signature": "b8d6b6aaee020b4f1fc1ea48de51b43876bd1377a55318912f14ca81bce9192d52972f5670fb4a0a183892c173f2859dfd64ce14226f1d4eb2b343ab7366a204"
 }

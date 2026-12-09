@@ -7,8 +7,8 @@ expected_team_id = "HX7739G8FX"
 installed_version_key = "node"
 
 [download_url]
-universal = "https://nodejs.org/dist/v26.14.0/node-v26.14.0.pkg"
+universal = "https://nodejs.org/dist/v26.15.0/node-v26.15.0.pkg"
 
 [version_source]
 type = "fixed_url"
-url = "https://nodejs.org/dist/v26.14.0/node-v26.14.0.pkg"
+url = "https://nodejs.org/dist/v26.15.0/node-v26.15.0.pkg"

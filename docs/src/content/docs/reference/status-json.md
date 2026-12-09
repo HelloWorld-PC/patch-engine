@@ -1,0 +1,77 @@
+---
+title: Status JSON
+description: "The StatusReport shape printed by patch-engine status --json and read by the Jamf Extension Attributes."
+---
+
+`patch-engine status --json` prints a `StatusReport`. It reads only `~/Library/Application Support/patch-engine/state.json`; it never contacts a vendor.
+
+## Shape
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `engine_version` | string | Version of the binary that wrote the state |
+| `last_run` | integer or `null` | Unix seconds of the last completed run |
+| `pending_updates` | array | One object per pending app |
+| `pending_count` | integer | Length of `pending_updates` |
+| `deferrals_left` | integer | Fewest deferrals left across pending apps |
+| `last_error` | string or `null` | Last run error, if any |
+
+Each `pending_updates` object:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `app` | string | Display name |
+| `app_id` | string | Catalog id |
+| `installed_version` | string or `null` | Installed version seen at the last run |
+| `latest_version` | string or `null` | Latest version seen at the last run |
+| `deferrals_left` | integer | Deferrals remaining for this app |
+| `defer_until` | integer or `null` | Unix seconds the next attempt is deferred until |
+
+## Example
+
+```json
+{
+  "engine_version": "0.1.6",
+  "last_run": 1700000000,
+  "pending_updates": [
+    {
+      "app": "Slack",
+      "app_id": "slack",
+      "installed_version": "4.53.292",
+      "latest_version": "4.53.304",
+      "deferrals_left": 2,
+      "defer_until": null
+    }
+  ],
+  "pending_count": 1,
+  "deferrals_left": 2,
+  "last_error": null
+}
+```
+
+## Extension Attributes
+
+`packaging/ea/` maps the report to Jamf values:
+
+| Script | JSON field | Fallback |
+| --- | --- | --- |
+| `version.sh` | `.engine_version` | `unknown` |
+| `last-run.sh` | `.last_run` | `never` |
+| `pending.sh` | `.pending_count` | `0` |
+| `deferrals.sh` | `.deferrals_left` | `0` |
+| `last-error.sh` | `.last_error` | `none` |
+
+Before the first `run`, the state file is absent and every EA returns its fallback.
+
+## Reading it safely
+
+```sh
+patch-engine status --json | jq -r '.pending_count'
+patch-engine status --json | jq -r '.pending_updates[] | "\(.app) \(.installed_version) -> \(.latest_version)"'
+```
+
+## Next
+
+- [Jamf deployment](/patch-engine/guides/jamf/) for the EA scripts.
+- [Deferrals and policy](/patch-engine/concepts/policy/) for what the fields mean.
+- [CLI](/patch-engine/reference/cli/#status) for the command.

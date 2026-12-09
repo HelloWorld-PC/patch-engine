@@ -1,0 +1,170 @@
+/* patch-engine docs: a small layer on top of Starlight. */
+
+:root {
+  --sl-color-accent-low: #ccfbf1;
+  --sl-color-accent: #0f766e;
+  --sl-color-accent-high: #134e4a;
+  --sl-color-text-accent: #0f766e;
+}
+
+:root[data-theme='dark'] {
+  --sl-color-accent-low: #134e4a;
+  --sl-color-accent: #5eead4;
+  --sl-color-accent-high: #ccfbf1;
+  --sl-color-text-accent: #5eead4;
+}
+
+:root {
+  --pe-ink: #0f172a;
+  --pe-muted: #475569;
+  --pe-surface: #f8fafc;
+  --pe-surface-2: #ffffff;
+  --pe-border: #e2e8f0;
+  --pe-code: #0b1220;
+}
+
+:root[data-theme='dark'] {
+  --pe-ink: #e2e8f0;
+  --pe-muted: #94a3b8;
+  --pe-surface: #111827;
+  --pe-surface-2: #0b1220;
+  --pe-border: #1f2937;
+  --pe-code: #0b1220;
+}
+
+/* Hero ------------------------------------------------------------------ */
+
+.hero {
+  padding-block: 2.5rem;
+}
+
+.hero h1 {
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+.hero .tagline {
+  max-width: 42rem;
+  font-size: 1.1rem;
+  line-height: 1.75;
+  color: var(--pe-muted);
+}
+
+.hero img {
+  filter: drop-shadow(0 18px 40px rgba(2, 132, 199, 0.25));
+}
+
+/* Terminal -------------------------------------------------------------- */
+
+.pe-terminal {
+  overflow: hidden;
+  margin: 1.6rem 0 2.4rem;
+  border: 1px solid rgba(94, 234, 212, 0.18);
+  border-radius: 14px;
+  background: var(--pe-code);
+  box-shadow: 0 20px 40px rgba(2, 6, 23, 0.35);
+}
+
+.pe-terminal-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+  background: rgba(148, 163, 184, 0.06);
+}
+
+.pe-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #334155;
+}
+
+.pe-terminal-title {
+  margin-left: auto;
+  color: #64748b;
+  font-size: 0.72rem;
+  font-family: var(--sl-font-mono);
+}
+
+.pe-terminal pre {
+  margin: 0;
+  padding: 1rem 1.1rem;
+  background: transparent;
+  border: 0;
+  color: #cbd5e1;
+  font-size: 0.78rem;
+  line-height: 1.7;
+  overflow-x: auto;
+}
+
+.pe-terminal .pe-dim { color: #64748b; }
+.pe-terminal .pe-good { color: #5eead4; }
+.pe-terminal .pe-warn { color: #fbbf24; }
+.pe-terminal .pe-bad { color: #fb7185; }
+
+/* Flow ------------------------------------------------------------------ */
+
+.pe-flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  margin: 1.4rem 0 0.4rem;
+  padding: 0;
+}
+
+.pe-flow-step {
+  min-width: 8.2rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--pe-border);
+  border-radius: 12px;
+  background: var(--pe-surface);
+  color: var(--pe-ink);
+  font-weight: 700;
+  font-size: 0.82rem;
+  text-align: center;
+  line-height: 1.35;
+}
+
+.pe-flow-step span {
+  display: block;
+  margin-top: 0.18rem;
+  color: var(--pe-muted);
+  font-weight: 500;
+  font-size: 0.72rem;
+}
+
+.pe-flow-arrow {
+  color: var(--sl-color-accent);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+/* Small helpers --------------------------------------------------------- */
+
+.pe-lede {
+  max-width: 42rem;
+  color: var(--pe-muted);
+  line-height: 1.7;
+}
+
+.pe-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 1.2rem;
+}
+
+.pe-badges img {
+  height: 20px;
+}
+
+@media (max-width: 50rem) {
+  .hero {
+    padding-block: 1.5rem;
+  }
+}

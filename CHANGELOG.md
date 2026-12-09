@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- The documentation site moved from mdBook to Astro Starlight, with a new landing page, grouped navigation, full-text search and dark mode.
+
 ## [0.1.6] - 2026-12-10
 
 ### Added

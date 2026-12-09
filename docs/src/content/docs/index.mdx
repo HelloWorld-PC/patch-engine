@@ -1,0 +1,150 @@
+---
+title: patch-engine
+description: "Keep every Mac app current. Give root almost nothing. A signed catalog, a tiny root helper, swiftDialog deferrals and a Jamf-native status feed."
+template: splash
+hero:
+  tagline: Keep every Mac app current. Give root almost nothing. A signed catalog, a tiny root helper, swiftDialog deferrals and a Jamf-native status feed.
+  image:
+    file: ../../assets/mark.svg
+    alt: patch-engine
+  actions:
+    - text: Quickstart
+      link: /patch-engine/getting-started/quickstart/
+      icon: right-arrow
+      variant: primary
+    - text: GitHub
+      link: https://github.com/HelloWorld-PC/patch-engine
+      icon: external
+    - text: Security model
+      link: /patch-engine/concepts/security-model/
+      icon: document
+      variant: minimal
+---
+
+import { Aside, Card, CardGrid, TabItem, Tabs } from '@astrojs/starlight/components';
+
+<div class="pe-badges">
+  <a href="https://github.com/HelloWorld-PC/patch-engine/actions/workflows/ci.yml"><img src="https://github.com/HelloWorld-PC/patch-engine/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/HelloWorld-PC/patch-engine/actions/workflows/docs.yml"><img src="https://github.com/HelloWorld-PC/patch-engine/actions/workflows/docs.yml/badge.svg" alt="Docs" /></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/HelloWorld-PC/patch-engine"><img src="https://api.scorecard.dev/projects/github.com/HelloWorld-PC/patch-engine/badge" alt="OpenSSF Scorecard" /></a>
+  <a href="https://crates.io/crates/patch-engine"><img src="https://img.shields.io/crates/v/patch-engine.svg" alt="crates.io" /></a>
+</div>
+
+```console title="patch-engine plan"
+$ patch-engine plan --catalog catalog/catalog.json
+state: ~/Library/Application Support/patch-engine/state.json
+policy: 3 deferrals · 5 day deadline · 300s countdown
+console: marios
+
+Slack          4.53.292   -> 4.53.304    install silently (not running)
+Claude         18.35363.2 -> 18.57950.0  prompt (3 deferrals left)
+Chrome         158.0.8127 -> 159.0.8154  install silently (not running)
+Brave Browser  200.62     -> 200.62      up to date
+
+$ patch-engine run
+[swiftDialog] Update now · Defer 1 hour · 4 hours · Tomorrow
+```
+
+<CardGrid>
+  <Card title="Signed catalog" icon="lock">
+    Ed25519 manifests, per-arch URLs, Apple Team IDs and optional SHA-256. Release builds refuse an unsigned or tampered catalog.
+  </Card>
+  <Card title="Tiny root helper" icon="setting">
+    The engine runs as the user. The helper installs only from its root-owned staging path, after re-checking the signature and Team ID itself.
+  </Card>
+  <Card title="Deferrals that stick" icon="clock">
+    Three deferrals, a five-day deadline and a five-minute countdown. State is atomic, so a failed run never loses a deferral.
+  </Card>
+  <Card title="Jamf-native" icon="puzzle">
+    `status --json` feeds Extension Attributes without network calls. A managed profile carries policy, allowed apps and the catalog URL.
+  </Card>
+  <Card title="No-root mode" icon="laptop">
+    `--user-mode` installs dmg and zip apps into `~/Applications` with no helper. Pkg-only apps are reported, never faked.
+  </Card>
+  <Card title="swiftDialog UX" icon="comment">
+    One prompt for all pending apps, a real defer menu, Cmd+Q as a deferral, and silent installs with a banner when nothing is running.
+  </Card>
+</CardGrid>
+
+## How it works
+
+One signed catalog describes every app. The engine decides, the helper installs, and the state file tells Jamf what happened.
+
+<div class="pe-flow">
+  <div class="pe-flow-step">Jamf or login<span>pkg + profile</span></div>
+  <div class="pe-flow-arrow">&rarr;</div>
+  <div class="pe-flow-step">patch-engine<span>runs as the user</span></div>
+  <div class="pe-flow-arrow">&rarr;</div>
+  <div class="pe-flow-step">Plan / prompt<span>defer or update</span></div>
+  <div class="pe-flow-arrow">&rarr;</div>
+  <div class="pe-flow-step">Helper<span>verifies as root</span></div>
+  <div class="pe-flow-arrow">&rarr;</div>
+  <div class="pe-flow-step">App updated<span>state + EA</span></div>
+</div>
+
+`check` reads installed versions and the vendor's latest. `plan` shows the decision without side effects. `run` prompts when a blocking app is open, defers when asked, and installs silently when it is safe. `status --json` reads only the state file, so Jamf inventory never waits on a vendor.
+
+The catalog is the trust root: every entry names the app, its bundle ID, its download URL and the Apple Team ID it must be signed with. The engine verifies the manifest before it uses a single entry. [Catalog trust](/patch-engine/concepts/catalog-trust/) explains the development key, the release key and rotation.
+
+## Get started
+
+<Tabs>
+  <TabItem label="crates.io">
+    ```sh
+    cargo install patch-engine
+    cargo install patch-engine-helper
+    patch-engine --help
+    ```
+
+    Needs Rust 1.88 or newer. The helper is installed separately because it is the only part that can run as root.
+  </TabItem>
+  <TabItem label="Release binaries">
+    ```sh
+    # macOS universal: Apple Silicon and Intel
+    curl -LO https://github.com/HelloWorld-PC/patch-engine/releases/latest/download/patch-engine-v0.1.6-macos-universal.tar.gz
+    tar xzf patch-engine-v0.1.6-macos-universal.tar.gz
+    ./patch-engine --help
+    ```
+
+    Each release is signed with cosign, carries build provenance and ships a CycloneDX SBOM. [Verify a release](/patch-engine/getting-started/verify/) has the exact commands.
+  </TabItem>
+  <TabItem label="From source">
+    ```sh
+    git clone https://github.com/HelloWorld-PC/patch-engine
+    cd patch-engine
+    cargo build -p patch-engine -p patch-engine-helper
+    ./target/debug/patch-engine plan \
+      --catalog catalog/catalog.json \
+      --catalog-key catalog/catalog.pub
+    ```
+
+    A debug build accepts the committed development key with `--catalog-key`. A release build embeds the release public key at build time.
+  </TabItem>
+</Tabs>
+
+## What it manages
+
+Fifteen apps ship in the reference catalog: **Arc, Brave, Chrome, Claude, Cursor, Firefox, Google Drive, Gemini, Grok Bot, Java 25 (Temurin), Microsoft Edge, Node LTS, Python 3.14, Python 3.15 and Slack**. The catalog covers dmg, zip, pkg and pkg-in-dmg installers, per-architecture URLs and four version sources.
+
+Safari is intentionally excluded: it updates with macOS. Mac App Store apps are out of scope.
+
+<Aside type="tip" title="The root path is small on purpose">
+  `patch-engine` never needs root. Only `patch-engine-helper` runs as root, and it re-verifies every signature and Team ID in its own staging directory before installing. [Security model](/patch-engine/concepts/security-model/) lists exactly what runs privileged, what the helper refuses, and what is still on the roadmap.
+</Aside>
+
+## Where next
+
+<CardGrid>
+  <Card title="First run" icon="rocket">
+    [Quickstart](/patch-engine/getting-started/quickstart/) takes a clone to a verified `plan` in about five minutes.
+  </Card>
+  <Card title="Roll it out" icon="puzzle">
+    [Jamf deployment](/patch-engine/guides/jamf/) covers the pkg, launchd jobs, the managed profile and Extension Attributes.
+  </Card>
+  <Card title="Own the trust root" icon="lock">
+    [Catalog signing](/patch-engine/guides/signing/) covers keygen, signing, verification and rotation.
+  </Card>
+  <Card title="Fix a bad run" icon="information">
+    [Troubleshooting](/patch-engine/troubleshooting/) starts with the signature, swiftDialog, console user and helper checks that cause most first-day failures.
+  </Card>
+</CardGrid>

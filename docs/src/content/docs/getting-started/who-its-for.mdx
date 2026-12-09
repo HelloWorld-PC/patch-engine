@@ -1,0 +1,55 @@
+---
+title: Who it's for
+description: "Who patch-engine is for, what it manages, what it deliberately does not, and what you need before the first run."
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+patch-engine is for teams that already use Jamf (or another MDM) to manage Macs and want the *apps* to stay current without giving a vendor installer root on every machine.
+
+## You might want it if…
+
+<CardGrid>
+  <Card title="You run a Jamf fleet" icon="setting">
+    You want one policy, one catalog and a status feed you can turn into Extension Attributes. You dislike per-app scripts that each solve prompting, deferrals and signature checks differently.
+  </Card>
+  <Card title="You own the security review" icon="lock">
+    You need to show what runs as root, what the trust root is, and why an unsigned or tampered catalog is refused. Every privileged path is documented.
+  </Card>
+  <Card title="You manage a handful of Macs" icon="laptop">
+    You want a single binary and a signed manifest, without a server. `--user-mode` installs into `~/Applications` with no helper at all.
+  </Card>
+  <Card title="You maintain the catalog" icon="puzzle">
+    You want TOML per app, a reproducible manifest, a signing step and a CI check that the committed catalog has not drifted.
+  </Card>
+</CardGrid>
+
+## What it is good at
+
+- **Keeping vendor apps current.** Slack, Chrome, Brave, Claude, Cursor, Firefox, Edge, Arc, Google Drive, Gemini and Grok Bot.
+- **Non-app installs with real probes.** Python 3.14/3.15, Node LTS and Java 25 (Temurin) are pkg installs with version probes, not fake `.app` lookups.
+- **Prompting without a support queue.** One dialog for all pending apps, 1 hour / 4 hours / tomorrow deferrals, a deadline, quiet hours and Focus suppression.
+- **Least privilege.** The engine runs as the user; the helper is small and re-verifies everything.
+- **Jamf status without network calls.** `status --json` reads the state file only.
+
+## What it is not
+
+- **Not a Jamf replacement.** It does not enrol Macs, scope policies or replace inventory. It is a payload and an Extension Attribute source.
+- **Not a Mac App Store updater.** Apple system apps and MAS apps are out of scope. Safari updates with macOS.
+- **Not a universal package manager.** It manages the apps in its catalog, through the vendor's own installer. Homebrew and nvm installs are separate installs and are reported as not installed, never overwritten.
+- **Not signed and notarized yet.** Release binaries are checksummed, signed with cosign and carry provenance, but they do not have a Developer ID signature or a notarized pkg. [Security model](/patch-engine/concepts/security-model/) is explicit about this.
+
+## Prerequisites
+
+| You need | Why |
+| --- | --- |
+| macOS 15 or newer | The adapters use current `codesign`, `pkgutil`, `spctl` and `launchctl` behaviour |
+| [swiftDialog](https://github.com/swiftDialog/swiftDialog) at `/usr/local/bin/dialog` | Only `run` needs it when a prompt is due; `check`, `plan`, `status` and `install` do not |
+| Jamf Pro (recommended) | To deliver the pkg and the managed profile, and to collect Extension Attributes |
+| Rust 1.88+ | Only when building from source or from crates.io |
+
+## Next
+
+- [Install](/patch-engine/getting-started/install/) the binary and the helper.
+- [Quickstart](/patch-engine/getting-started/quickstart/) for the five-minute path.
+- [Jamf deployment](/patch-engine/guides/jamf/) when you are ready to roll it out.

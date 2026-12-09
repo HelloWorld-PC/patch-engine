@@ -19,5 +19,6 @@
 ## Skip
 
 - `target/`
-- `docs/book/`
+- `docs/dist/`
+- `docs/node_modules/`
 - generated lockfiles unless the change requires them

@@ -57,11 +57,6 @@ jobs:
         with:
           toolchain: stable
           components: clippy, rustfmt
-      - name: Install mdBook
-        run: |
-          curl -sSfL https://github.com/rust-lang/mdBook/releases/download/v0.5.4/mdbook-v0.5.4-x86_64-unknown-linux-gnu.tar.gz -o /tmp/mdbook.tar.gz
-          echo "3f28de05dafca9d0f2eab99c662116b0e37b89b1d96a08f8f430b9eeae958cd7  /tmp/mdbook.tar.gz" | sha256sum -c -
-          tar xzf /tmp/mdbook.tar.gz -C /usr/local/bin
       - uses: fakiolinho/opencode-workflows/fix@7350b9d8c23acec7d6069f16fbc40d87c1b24a19 # v0.2.0
         with:
           openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}

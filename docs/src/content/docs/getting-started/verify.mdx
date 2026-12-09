@@ -1,0 +1,79 @@
+---
+title: Verify a release
+description: "Check the checksum, the cosign signature, the build provenance and the SBOM of a patch-engine release."
+---
+
+import { TabItem, Tabs } from '@astrojs/starlight/components';
+
+Every patch-engine release attaches four kinds of evidence:
+
+| Asset | What it proves |
+| --- | --- |
+| `patch-engine-v0.1.6-macos-universal.tar.gz.sha256` | The archive is the bytes that were published |
+| `patch-engine-v0.1.6-macos-universal.tar.gz.sigstore` | A cosign keyless signature over the archive, bound to the release workflow |
+| `patch-engine-v0.1.6-macos-universal.intoto.jsonl` | SLSA build provenance for the archive |
+| `sbom.cdx.json` | A CycloneDX software bill of materials |
+
+Set the tag once:
+
+```sh
+TAG=v0.1.6
+BASE="https://github.com/HelloWorld-PC/patch-engine/releases/download/${TAG}"
+ARCHIVE="patch-engine-${TAG}-macos-universal.tar.gz"
+for f in "$ARCHIVE" "$ARCHIVE.sha256" "$ARCHIVE.sigstore" \
+         "patch-engine-${TAG}-macos-universal.intoto.jsonl" "sbom.cdx.json"; do
+  curl -LO "${BASE}/${f}"
+done
+```
+
+<Tabs>
+  <TabItem label="Checksum">
+    ```sh
+    shasum -a 256 -c "${ARCHIVE}.sha256"
+    ```
+  </TabItem>
+  <TabItem label="cosign signature">
+    ```sh
+    cosign verify-blob "$ARCHIVE" \
+      --bundle "${ARCHIVE}.sigstore" \
+      --certificate-identity-regexp '^https://github.com/HelloWorld-PC/patch-engine/.github/workflows/release.yml@refs/tags/v' \
+      --certificate-oidc-issuer https://token.actions.githubusercontent.com
+    ```
+
+    This checks that the archive was signed by the `release.yml` workflow running on a `v*` tag, through GitHub's OIDC issuer. A signature from any other workflow or branch is rejected.
+  </TabItem>
+  <TabItem label="Provenance">
+    ```sh
+    gh attestation verify "$ARCHIVE" \
+      --bundle "patch-engine-${TAG}-macos-universal.intoto.jsonl" \
+      --repo HelloWorld-PC/patch-engine
+    ```
+
+    This verifies the in-toto statement and the archive digest. You can also inspect the statement directly:
+
+    ```sh
+    jq '.dsseEnvelope.payload | @base64d | fromjson' \
+      "patch-engine-${TAG}-macos-universal.intoto.jsonl"
+    ```
+  </TabItem>
+  <TabItem label="SBOM">
+    ```sh
+    jq '{format: .bomFormat, spec: .specVersion, components: (.components | length)}' sbom.cdx.json
+    ```
+  </TabItem>
+</Tabs>
+
+## What the signature does and does not mean
+
+- It proves **which workflow and ref built the bytes**. It does not prove the code is free of bugs.
+- It does not replace a Developer ID signature or notarization. Those are still on the roadmap; see [Security model](/patch-engine/concepts/security-model/).
+- The `.sha256` file alone is not a signature. Use the cosign bundle or the provenance for authenticity.
+
+## Older releases
+
+`v0.1.4` and `v0.0.1` were published before the signed release pipeline. Their archives were later re-signed and attested with the same workflow identity, so the assets now carry `.sigstore` and `.intoto.jsonl` files. Their signatures attest the existing bytes; they do not claim the original build ran the new pipeline.
+
+## Next
+
+- [Install](/patch-engine/getting-started/install/) the archive and the helper.
+- [Catalog trust](/patch-engine/concepts/catalog-trust/) for the separate catalog signing key.

@@ -1,0 +1,89 @@
+name: catalog refresh
+
+# Daily check for moving vendor targets. Opens or updates a PR; never merges.
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: catalog-refresh
+  cancel-in-progress: true
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.CATALOG_REFRESH_TOKEN || secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Refresh Python, Node and Cursor
+        run: python3 scripts/refresh-catalog.py
+      - name: Detect catalog changes
+        id: diff
+        run: |
+          if git diff --quiet -- catalog; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Sign the refreshed catalog
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          CATALOG_SIGNING_KEY: ${{ secrets.CATALOG_SIGNING_KEY }}
+        run: |
+          if [ -z "$CATALOG_SIGNING_KEY" ]; then
+            echo "CATALOG_SIGNING_KEY is not set; add the catalog signing key secret" >&2
+            exit 1
+          fi
+          key="$RUNNER_TEMP/catalog.key"
+          out="$RUNNER_TEMP/catalog.json"
+          printf '%s' "$CATALOG_SIGNING_KEY" > "$key"
+          chmod 600 "$key"
+          cargo run -q -p patch-engine -- catalog build catalog --out "$out" --key "$key"
+          cargo run -q -p patch-engine -- catalog verify "$out" --key catalog/catalog.pub
+          mv "$out" catalog/catalog.json
+          rm -f "$key"
+      - name: Live catalog check
+        run: |
+          output=$(cargo run -q -p patch-engine -- check --catalog catalog/catalog.json --catalog-key catalog/catalog.pub 2>&1)
+          printf '%s\n' "$output"
+          if grep -Eq '(^|[^0-9])[1-9][0-9]* error' <<< "$output"; then
+            echo "live catalog check found errors" >&2
+            exit 1
+          fi
+      - name: Open or update the refresh PR
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.CATALOG_REFRESH_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          branch="catalog-refresh"
+          git checkout -B "$branch"
+          git add catalog
+          if git diff --cached --quiet; then
+            echo "no catalog changes to commit"
+            exit 0
+          fi
+          git commit -m "chore: refresh catalog entries"
+          git push --force origin "$branch"
+          number=$(gh pr list --head "$branch" --json number --jq '.[0].number')
+          if [ -n "$number" ]; then
+            gh pr comment "$number" --edit-last --body "Catalog refreshed by the scheduled workflow. Review the download URLs and Team IDs before merging." 2>/dev/null \
+              || gh pr comment "$number" --body "Catalog refreshed by the scheduled workflow. Review the download URLs and Team IDs before merging."
+          else
+            gh pr create --base main --head "$branch" \
+              --title "chore: refresh catalog entries" \
+              --body "Automated catalog refresh. Python, Node and Cursor are updated from their vendor endpoints. Claude and Grok remain pinned and need manual review when their feeds change. The catalog is signed with CATALOG_SIGNING_KEY; review the URL/Team ID changes before merging."
+          fi
+          # GITHUB_TOKEN pushes do not trigger pull_request workflows; run CI explicitly.
+          gh workflow run ci.yml --ref "$branch" || true

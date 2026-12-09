@@ -150,6 +150,10 @@ jobs:
           cat > .git/hooks/pre-commit <<'SH'
           #!/usr/bin/env bash
           set -euo pipefail
+          if git diff --cached --name-only | grep -q '^\.github/workflows/'; then
+            echo "refusing to commit .github/workflows changes; leave them for the maintainer" >&2
+            exit 1
+          fi
           cargo fmt --all -- --check
           cargo clippy --workspace --all-targets --locked -- -D warnings
           cargo test --workspace --locked
@@ -168,6 +172,12 @@ jobs:
             Read every comment on pull request #${{ github.event.issue.number || github.event.pull_request.number }}: the conversation comments, the review comments, and the comments on code lines.
             Fix every open point they raise, with the smallest change that addresses each one.
             Work only inside this repository.
+
+            Do not edit files under `.github/workflows/**`. If a review comment
+            needs a workflow change, leave the file unchanged, reply with the
+            proposed change, and leave that thread open for the maintainer. The
+            default GitHub token cannot push workflow files without the App
+            `workflows` permission, and the pre-commit hook blocks them.
 
             Do not run `curl`, `wget`, `nc`, or fetch vendor URLs. Do not re-run live
             catalog checks; the tests and CI cover those. Use `gh` flags instead of

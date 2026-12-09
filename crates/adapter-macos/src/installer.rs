@@ -5,6 +5,7 @@ use std::process::{Command, Output};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use patch_engine_core::{App, InstalledVersionKey, InstallerType, Result};
+use patch_engine_protocol::helper::is_managed_install_path;
 
 use crate::installed_version;
 
@@ -40,10 +41,12 @@ impl InstallSpec {
         {
             return Err("install spec has an empty id, bundle id or Team ID".into());
         }
-        if !self.install_path.starts_with("/Applications/") {
-            return Err(
-                format!("{}: install_path must be under /Applications/", self.app_id).into(),
-            );
+        if !is_managed_install_path(&self.install_path) {
+            return Err(format!(
+                "{}: install_path must be under /Applications, /Library/Java/JavaVirtualMachines, /Library/Frameworks/Python.framework/Versions or /usr/local",
+                self.app_id
+            )
+            .into());
         }
         if Path::new(&self.install_path)
             .components()
@@ -272,8 +275,29 @@ fn install_pkg_in_dmg_root(spec: &InstallSpec, dmg: &Path) -> Result<InstallOutc
 }
 
 fn finish_install(spec: &InstallSpec, dest: &Path) -> Result<InstallOutcome> {
-    verify_app(dest, &spec.expected_team_id)?;
-    let version = crate::imp::installed_version_at(dest, spec.installed_version_key)?;
+    let pkg_install = matches!(
+        spec.installer_type,
+        InstallerType::Pkg | InstallerType::PkgInDmg
+    );
+    // A verified pkg may install outside /Applications (Java, Python, Node).
+    // dmg/zip installs always verify the extracted app, wherever it lives.
+    let verify_installed = spec.install_path.starts_with("/Applications/") || !pkg_install;
+    if verify_installed {
+        verify_app(dest, &spec.expected_team_id)?;
+    } else if !dest.exists() {
+        return Err(format!("{}: installed path missing", dest.display()).into());
+    }
+
+    // The helper runs as root. Never execute a catalog-managed Node/Python
+    // binary from a possibly admin-writable path just to read its version.
+    let version = if verify_installed {
+        match spec.installed_version_key {
+            InstalledVersionKey::Node | InstalledVersionKey::Python => None,
+            key => crate::imp::installed_version_at(dest, key)?,
+        }
+    } else {
+        None
+    };
     Ok(InstallOutcome::Installed {
         path: dest.to_path_buf(),
         version,

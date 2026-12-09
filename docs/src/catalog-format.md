@@ -36,7 +36,7 @@ json_pointer = "/version"
 | `install_path` | yes | Absolute path to the `.app`, normally under `/Applications`; must not contain `..` |
 | `installer_type` | yes | One of `dmg`, `pkg`, `zip`, `pkg_in_dmg` |
 | `expected_team_id` | yes | Apple Team ID the app must be signed with |
-| `installed_version_key` | no | `short` (default) compares `CFBundleShortVersionString`, falling back to `CFBundleVersion`; `bundle` compares `CFBundleVersion` |
+| `installed_version_key` | no | `short` (default), `bundle`, `node`, `python` or `java`; see [Installed version](#installed-version) |
 | `sha256` | no | Expected SHA-256 of the downloaded file, 64 hex characters |
 | `blocking_processes` | no | Process names that must be quit before installing |
 | `min_os` | no | Minimum macOS version, for example `15.0` (parsed now; enforced in a later phase) |
@@ -88,6 +88,59 @@ type = "sparkle_feed"
 url = "https://updates.bravesoftware.com/sparkle/Brave-Browser/stable-arm64/appcast.xml"
 prefer_build_version = true
 ```
+
+### Python and Node
+
+The python.org and nodejs.org pkg layouts are not app bundles, so their catalog
+entries use command probes:
+
+```toml
+# Python 3.14, installed side by side under the framework
+install_path = "/Library/Frameworks/Python.framework/Versions/3.14/Resources/Python.app"
+installed_version_key = "python"
+```
+
+`python` runs the framework's `Versions/3.x/bin/python3 --version` and falls
+back to the `Python.app` plist. `node` runs `/usr/local/bin/node --version` and
+accepts the `v` prefix:
+
+```toml
+install_path = "/usr/local"
+installed_version_key = "node"
+```
+
+These entries are pkg-only. In `--user-mode` they are reported as needing the
+helper; their installed versions are not mapped into the home directory.
+The probes only inspect the catalog-managed paths: a Homebrew Python or an nvm
+Node is a different install and is reported as not installed, not overwritten.
+The root helper never executes these binaries while reporting an install; the
+command probes run only in the engine-user context.
+
+### Java
+
+Java 25 LTS uses Eclipse Temurin. The Adoptium installer endpoint always points
+at the current 25.0.x pkg, so no version is pinned in the catalog:
+
+```toml
+install_path = "/Library/Java/JavaVirtualMachines/temurin-25.jdk"
+installed_version_key = "java"
+expected_team_id = "JCDTMS22B4"
+
+[download_url]
+arm64 = "https://api.adoptium.net/v3/installer/latest/25/ga/mac/aarch64/jdk/hotspot/normal/eclipse"
+x86_64 = "https://api.adoptium.net/v3/installer/latest/25/ga/mac/x64/jdk/hotspot/normal/eclipse"
+
+[version_source]
+type = "redirect_header"
+url = "https://api.adoptium.net/v3/installer/latest/25/ga/mac/aarch64/jdk/hotspot/normal/eclipse"
+header = "location"
+```
+
+The `java` probe reads `Contents/Home/release` (`JAVA_VERSION`), falling back to
+the `.jdk` plist. The pkg must be signed by the Eclipse Foundation.
+
+Safari is intentionally not in the catalog; it updates with macOS. Mac App
+Store apps and Apple system apps are also out of scope for this engine.
 
 ## Version sources
 

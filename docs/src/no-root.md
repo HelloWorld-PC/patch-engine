@@ -27,7 +27,7 @@ to `/Applications` or a shared temporary directory.
 
 - `pkg` and `pkg_in_dmg` apps are downloaded and verified, then reported as
   not installed because they need the helper. They are not installed in user
-  mode. This includes Slack, Firefox, Edge, Google Drive and the upstream
+  mode. This includes Slack, Firefox, Edge, Google Drive, Java and the upstream
   Python and Node pkg entries. A `run` records that as a failed update and
   retries it on the next run; a single `install` reports the same reason
   without a retry.

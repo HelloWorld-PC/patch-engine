@@ -121,6 +121,12 @@ pub enum InstalledVersionKey {
     Short,
     /// `CFBundleVersion`, for feeds that publish a build number.
     Bundle,
+    /// `/usr/local/bin/node --version`, for the Node pkg layout.
+    Node,
+    /// `.../Versions/3.x/bin/python3 --version`, for python.org frameworks.
+    Python,
+    /// `Contents/Home/release`, for Temurin JDK pkg installs.
+    Java,
 }
 
 impl InstalledVersionKey {
@@ -128,15 +134,24 @@ impl InstalledVersionKey {
         match self {
             Self::Short => "short",
             Self::Bundle => "bundle",
+            Self::Node => "node",
+            Self::Python => "python",
+            Self::Java => "java",
         }
     }
 
     pub fn parse(value: &str) -> Option<Self> {
-        match value {
-            "short" => Some(Self::Short),
-            "bundle" => Some(Self::Bundle),
-            _ => None,
-        }
+        let key = match value {
+            "short" => Self::Short,
+            "bundle" => Self::Bundle,
+            "node" => Self::Node,
+            "python" => Self::Python,
+            "java" => Self::Java,
+            _ => return None,
+        };
+        patch_engine_protocol::helper::SUPPORTED_INSTALLED_VERSION_KEYS
+            .contains(&key.as_str())
+            .then_some(key)
     }
 }
 
@@ -401,6 +416,31 @@ mod tests {
                 body: None,
             }
         );
+    }
+
+    #[test]
+    fn parses_python_and_node_version_keys() {
+        assert_eq!(
+            InstalledVersionKey::parse("node"),
+            Some(InstalledVersionKey::Node)
+        );
+        assert_eq!(
+            InstalledVersionKey::parse("python"),
+            Some(InstalledVersionKey::Python)
+        );
+        assert_eq!(InstalledVersionKey::Node.as_str(), "node");
+        assert_eq!(
+            InstalledVersionKey::parse("java"),
+            Some(InstalledVersionKey::Java)
+        );
+    }
+
+    #[test]
+    fn every_protocol_version_key_round_trips() {
+        for key in patch_engine_protocol::helper::SUPPORTED_INSTALLED_VERSION_KEYS {
+            let parsed = InstalledVersionKey::parse(key).unwrap();
+            assert_eq!(parsed.as_str(), *key);
+        }
     }
 
     #[test]

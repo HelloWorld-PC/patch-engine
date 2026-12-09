@@ -4,6 +4,7 @@ bundle_id = "org.python.python"
 install_path = "/Library/Frameworks/Python.framework/Versions/3.14/Resources/Python.app"
 installer_type = "pkg"
 expected_team_id = "BMM5U3QVKW"
+installed_version_key = "python"
 blocking_processes = ["Python", "IDLE", "Python Launcher"]
 
 [download_url]

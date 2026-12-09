@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Security
+
+- Replaced the unmaintained `chrono` crate with `jiff` (RUSTSEC-2026-0543).
+- Upgraded `ed25519-dalek` to 3.0 and `curve25519-dalek` to 5.1, which fixes the AVX-512 scalar-multiplication bug (RUSTSEC-2026-0620).
+
 ## [0.1.5] - 2026-12-09
 
 ### Added

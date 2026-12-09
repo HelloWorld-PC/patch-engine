@@ -17,7 +17,7 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
-chrono.workspace = true
+jiff.workspace = true
 patch-engine-macos.workspace = true
 patch-engine-protocol.workspace = true
 plist.workspace = true

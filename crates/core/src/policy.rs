@@ -4,7 +4,7 @@
 //! adapter; this module only decides whether a prompt is due and what a
 //! deferral means.
 
-use chrono::{DateTime, Days, Local, TimeZone, Timelike};
+use jiff::{tz::TimeZone, ZonedDateTime};
 
 use crate::state::AppState;
 
@@ -96,7 +96,7 @@ pub fn record_first_prompt(app: &mut AppState, now_unix: i64) {
 /// Apply a deferral. Returns false when no deferrals are left.
 pub fn record_deferral(
     app: &mut AppState,
-    now: DateTime<Local>,
+    now: &ZonedDateTime,
     choice: DeferChoice,
     config: &PolicyConfig,
 ) -> bool {
@@ -109,29 +109,23 @@ pub fn record_deferral(
 }
 
 /// Unix time a deferral lasts until.
-pub fn defer_until(now: DateTime<Local>, choice: DeferChoice, config: &PolicyConfig) -> i64 {
+pub fn defer_until(now: &ZonedDateTime, choice: DeferChoice, config: &PolicyConfig) -> i64 {
     match choice {
-        DeferChoice::Hour => now.timestamp().saturating_add(3_600),
-        DeferChoice::FourHours => now.timestamp().saturating_add(4 * 3_600),
+        DeferChoice::Hour => now.timestamp().as_second().saturating_add(3_600),
+        DeferChoice::FourHours => now.timestamp().as_second().saturating_add(4 * 3_600),
         DeferChoice::Tomorrow => tomorrow_morning(now, config),
     }
 }
 
-fn tomorrow_morning(now: DateTime<Local>, config: &PolicyConfig) -> i64 {
-    let hour = config.quiet_end_hour.min(23);
-    let date = now.date_naive().checked_add_days(Days::new(1));
-    let fallback = now.timestamp().saturating_add(86_400);
-    let Some(date) = date else {
+fn tomorrow_morning(now: &ZonedDateTime, config: &PolicyConfig) -> i64 {
+    let hour = config.quiet_end_hour.min(23) as i8;
+    let fallback = now.timestamp().as_second().saturating_add(86_400);
+    let Ok(date) = now.date().tomorrow() else {
         return fallback;
     };
-    let Some(naive) = date.and_hms_opt(hour, 0, 0) else {
-        return fallback;
-    };
-    Local
-        .from_local_datetime(&naive)
-        .earliest()
-        .or_else(|| Local.from_local_datetime(&naive).latest())
-        .map(|time| time.timestamp())
+    TimeZone::system()
+        .to_zoned_datetime(date.at(hour, 0, 0, 0))
+        .map(|time| time.timestamp().as_second())
         .unwrap_or(fallback)
 }
 
@@ -139,8 +133,8 @@ fn tomorrow_morning(now: DateTime<Local>, config: &PolicyConfig) -> i64 {
 ///
 /// The window wraps midnight when the start hour is later than the end hour.
 /// Quiet hours are disabled when both values are equal.
-pub fn is_quiet_hours(now: DateTime<Local>, config: &PolicyConfig) -> bool {
-    let hour = now.hour();
+pub fn is_quiet_hours(now: &ZonedDateTime, config: &PolicyConfig) -> bool {
+    let hour = now.hour() as u32;
     let start = config.quiet_start_hour.min(23);
     let end = config.quiet_end_hour.min(23);
     match start.cmp(&end) {
@@ -152,10 +146,11 @@ pub fn is_quiet_hours(now: DateTime<Local>, config: &PolicyConfig) -> bool {
 
 /// Format a Unix timestamp for a human-readable log line.
 pub fn display_time(timestamp: i64) -> String {
-    DateTime::from_timestamp(timestamp, 0)
+    jiff::Timestamp::from_second(timestamp)
+        .ok()
         .map(|time| {
-            time.with_timezone(&Local)
-                .format("%Y-%m-%d %H:%M")
+            time.to_zoned_datetime(TimeZone::system())
+                .strftime("%Y-%m-%d %H:%M")
                 .to_string()
         })
         .unwrap_or_else(|| timestamp.to_string())
@@ -164,11 +159,11 @@ pub fn display_time(timestamp: i64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use jiff::civil::Date;
 
-    fn at(hour: u32, minute: u32) -> DateTime<Local> {
-        Local
-            .with_ymd_and_hms(2026, 12, 9, hour, minute, 0)
-            .single()
+    fn at(hour: u32, minute: u32) -> ZonedDateTime {
+        TimeZone::system()
+            .to_zoned_datetime(Date::constant(2026, 12, 9).at(hour as i8, minute as i8, 0, 0))
             .unwrap()
     }
 
@@ -178,10 +173,10 @@ mod tests {
 
     #[test]
     fn quiet_hours_wrap_midnight() {
-        assert!(!is_quiet_hours(at(18, 59), &config()));
-        assert!(is_quiet_hours(at(19, 0), &config()));
-        assert!(is_quiet_hours(at(7, 59), &config()));
-        assert!(!is_quiet_hours(at(8, 0), &config()));
+        assert!(!is_quiet_hours(&at(18, 59), &config()));
+        assert!(is_quiet_hours(&at(19, 0), &config()));
+        assert!(is_quiet_hours(&at(7, 59), &config()));
+        assert!(!is_quiet_hours(&at(8, 0), &config()));
     }
 
     #[test]
@@ -191,7 +186,7 @@ mod tests {
             quiet_end_hour: 8,
             ..PolicyConfig::default()
         };
-        assert!(!is_quiet_hours(at(8, 0), &config));
+        assert!(!is_quiet_hours(&at(8, 0), &config));
     }
 
     #[test]
@@ -227,44 +222,54 @@ mod tests {
     fn a_deferral_moves_the_next_attempt_and_uses_one_slot() {
         let now = at(12, 0);
         let mut app = AppState {
-            first_prompt_at: Some(now.timestamp()),
+            first_prompt_at: Some(now.timestamp().as_second()),
             ..AppState::default()
         };
         assert_eq!(remaining_deferrals(&app, &config()), 3);
-        assert!(record_deferral(&mut app, now, DeferChoice::Hour, &config()));
+        assert!(record_deferral(
+            &mut app,
+            &now,
+            DeferChoice::Hour,
+            &config()
+        ));
         assert_eq!(app.deferrals, 1);
-        assert_eq!(app.defer_until, Some(now.timestamp() + 3_600));
-        assert!(!is_due(&app, now.timestamp() + 3_599, &config()));
-        assert!(is_due(&app, now.timestamp() + 3_600, &config()));
+        assert_eq!(app.defer_until, Some(now.timestamp().as_second() + 3_600));
+        assert!(!is_due(
+            &app,
+            now.timestamp().as_second() + 3_599,
+            &config()
+        ));
+        assert!(is_due(&app, now.timestamp().as_second() + 3_600, &config()));
     }
 
     #[test]
     fn the_deadline_overrides_a_pending_deferral() {
         let now = at(12, 0);
         let mut app = AppState {
-            first_prompt_at: Some(now.timestamp()),
+            first_prompt_at: Some(now.timestamp().as_second()),
             deferrals: 1,
-            defer_until: Some(now.timestamp() + 86_400),
+            defer_until: Some(now.timestamp().as_second() + 86_400),
             ..AppState::default()
         };
-        assert!(!is_due(&app, now.timestamp(), &config()));
-        assert!(is_due(&app, now.timestamp() + 5 * 86_400, &config()));
+        assert!(!is_due(&app, now.timestamp().as_second(), &config()));
+        assert!(is_due(
+            &app,
+            now.timestamp().as_second() + 5 * 86_400,
+            &config()
+        ));
         app.first_prompt_at = None;
-        assert!(!is_due(&app, now.timestamp(), &config()));
+        assert!(!is_due(&app, now.timestamp().as_second(), &config()));
     }
 
     #[test]
     fn tomorrow_deferral_lands_at_eight_local() {
         let now = at(20, 0);
-        let until = defer_until(now, DeferChoice::Tomorrow, &config());
-        let time = DateTime::from_timestamp(until, 0)
+        let until = defer_until(&now, DeferChoice::Tomorrow, &config());
+        let time = jiff::Timestamp::from_second(until)
             .unwrap()
-            .with_timezone(&Local);
+            .to_zoned_datetime(TimeZone::system());
         assert_eq!(time.hour(), 8);
-        assert_eq!(
-            time.date_naive(),
-            now.date_naive().checked_add_days(Days::new(1)).unwrap()
-        );
+        assert_eq!(time.date(), now.date().tomorrow().unwrap());
     }
 
     #[test]
@@ -274,14 +279,14 @@ mod tests {
         for _ in 0..3 {
             assert!(record_deferral(
                 &mut app,
-                now,
+                &now,
                 DeferChoice::FourHours,
                 &config()
             ));
         }
         assert!(!record_deferral(
             &mut app,
-            now,
+            &now,
             DeferChoice::FourHours,
             &config()
         ));

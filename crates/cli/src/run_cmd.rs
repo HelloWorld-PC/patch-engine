@@ -5,7 +5,7 @@ use std::path::Path;
 use patch_engine_core::Result;
 
 #[cfg(target_os = "macos")]
-use chrono::{DateTime, Local};
+use jiff::ZonedDateTime;
 #[cfg(target_os = "macos")]
 use patch_engine_core::check::{check_apps, CheckRow, CheckStatus};
 #[cfg(target_os = "macos")]
@@ -70,10 +70,10 @@ async fn run_macos(
     .await;
 
     if dry_run {
-        return print_plan(&manifest.apps, &rows, &state, now, &config, &state_path);
+        return print_plan(&manifest.apps, &rows, &state, &now, &config, &state_path);
     }
 
-    state.last_run = Some(now.timestamp());
+    state.last_run = Some(now.timestamp().as_second());
     state.last_error = None;
     prune_state(&mut state, &rows);
 
@@ -104,7 +104,7 @@ async fn run_macos(
         app_state.app_name = Some(row.app_name.clone());
         app_state.installed_version = row.installed.clone();
         app_state.latest_version = row.latest.clone();
-        if policy::is_due(app_state, now.timestamp(), &config) {
+        if policy::is_due(app_state, now.timestamp().as_second(), &config) {
             due_ids.push(row.app_id.clone());
         }
     }
@@ -138,7 +138,7 @@ async fn run_macos(
         return Ok(());
     }
 
-    if policy::is_quiet_hours(now, &config) {
+    if policy::is_quiet_hours(&now, &config) {
         println!(
             "quiet hours active ({}:00-{}:00); skipping this run",
             config.quiet_start_hour, config.quiet_end_hour
@@ -153,7 +153,8 @@ async fn run_macos(
         return Ok(());
     }
 
-    let (countdown_ids, prompt_ids) = split_countdown(&due_ids, &state, now.timestamp(), &config);
+    let (countdown_ids, prompt_ids) =
+        split_countdown(&due_ids, &state, now.timestamp().as_second(), &config);
 
     if !countdown_ids.is_empty() {
         prompt_and_install(
@@ -163,7 +164,7 @@ async fn run_macos(
             &rows,
             &countdown_ids,
             true,
-            now,
+            &now,
             &config,
             user_mode,
             &state_path,
@@ -178,7 +179,7 @@ async fn run_macos(
             &rows,
             &prompt_ids,
             false,
-            now,
+            &now,
             &config,
             user_mode,
             &state_path,
@@ -264,7 +265,7 @@ fn prompt_apps(rows: &[CheckRow], ids: &[String]) -> Vec<PromptApp> {
 fn defer_due(
     state: &mut State,
     ids: &[String],
-    now: DateTime<Local>,
+    now: &ZonedDateTime,
     choice: DeferChoice,
     config: &PolicyConfig,
 ) -> Result<()> {
@@ -288,7 +289,7 @@ async fn prompt_and_install(
     rows: &[CheckRow],
     ids: &[String],
     countdown: bool,
-    now: DateTime<Local>,
+    now: &ZonedDateTime,
     config: &PolicyConfig,
     user_mode: bool,
     state_path: &Path,
@@ -305,7 +306,7 @@ async fn prompt_and_install(
         }
     } else {
         for id in ids {
-            policy::record_first_prompt(state.app_mut(id), now.timestamp());
+            policy::record_first_prompt(state.app_mut(id), now.timestamp().as_second());
         }
         state.save(state_path)?;
 
@@ -437,7 +438,7 @@ fn print_plan(
     apps: &[App],
     rows: &[CheckRow],
     state: &State,
-    now: DateTime<Local>,
+    now: &ZonedDateTime,
     config: &PolicyConfig,
     state_path: &Path,
 ) -> Result<()> {
@@ -507,7 +508,7 @@ fn print_plan(
 #[cfg(target_os = "macos")]
 fn plan_action(
     app: Option<&AppState>,
-    now: DateTime<Local>,
+    now: &ZonedDateTime,
     config: &PolicyConfig,
     has_console: bool,
     suppressed: bool,
@@ -517,7 +518,7 @@ fn plan_action(
         return "install silently (no console user)".into();
     }
     if let Some(app) = app {
-        if !policy::is_due(app, now.timestamp(), config) {
+        if !policy::is_due(app, now.timestamp().as_second(), config) {
             let until = app.defer_until.unwrap_or(0);
             return format!("deferred until {}", policy::display_time(until));
         }
@@ -534,7 +535,7 @@ fn plan_action(
     let Some(app) = app else {
         return format!("prompt ({} deferrals left)", config.max_deferrals);
     };
-    if policy::countdown_due(app, now.timestamp(), config) {
+    if policy::countdown_due(app, now.timestamp().as_second(), config) {
         return "countdown".into();
     }
     let remaining = policy::remaining_deferrals(app, config);
@@ -548,12 +549,15 @@ fn plan_action(
 #[cfg(all(test, target_os = "macos"))]
 mod tests {
     use super::*;
-    use chrono::{Local, TimeZone};
 
-    fn at(hour: u32, minute: u32) -> DateTime<Local> {
-        Local
-            .with_ymd_and_hms(2026, 12, 9, hour, minute, 0)
-            .single()
+    fn at(hour: u32, minute: u32) -> ZonedDateTime {
+        jiff::tz::TimeZone::system()
+            .to_zoned_datetime(jiff::civil::Date::constant(2026, 12, 9).at(
+                hour as i8,
+                minute as i8,
+                0,
+                0,
+            ))
             .unwrap()
     }
 
@@ -561,7 +565,7 @@ mod tests {
     fn no_console_user_means_a_silent_install() {
         let action = plan_action(
             None,
-            at(12, 0),
+            &at(12, 0),
             &PolicyConfig::default(),
             false,
             false,
@@ -574,7 +578,7 @@ mod tests {
     fn a_closed_app_is_updated_silently() {
         let action = plan_action(
             None,
-            at(12, 0),
+            &at(12, 0),
             &PolicyConfig::default(),
             true,
             false,
@@ -585,9 +589,16 @@ mod tests {
 
     #[test]
     fn quiet_hours_and_focus_skip_the_prompt() {
-        let quiet = plan_action(None, at(20, 0), &PolicyConfig::default(), true, false, true);
+        let quiet = plan_action(
+            None,
+            &at(20, 0),
+            &PolicyConfig::default(),
+            true,
+            false,
+            true,
+        );
         assert_eq!(quiet, "skip: quiet hours");
-        let focused = plan_action(None, at(12, 0), &PolicyConfig::default(), true, true, true);
+        let focused = plan_action(None, &at(12, 0), &PolicyConfig::default(), true, true, true);
         assert_eq!(focused, "skip: Focus or presentation");
     }
 
@@ -595,12 +606,19 @@ mod tests {
     fn three_deferrals_trigger_the_countdown() {
         let now = at(12, 0);
         let app = AppState {
-            first_prompt_at: Some(now.timestamp()),
+            first_prompt_at: Some(now.timestamp().as_second()),
             deferrals: 3,
             ..AppState::default()
         };
         assert_eq!(
-            plan_action(Some(&app), now, &PolicyConfig::default(), true, false, true),
+            plan_action(
+                Some(&app),
+                &now,
+                &PolicyConfig::default(),
+                true,
+                false,
+                true
+            ),
             "countdown"
         );
     }
@@ -610,11 +628,11 @@ mod tests {
         let now = at(12, 0);
         let config = PolicyConfig::default();
         let app = AppState {
-            first_prompt_at: Some(now.timestamp() - 5 * 86_400),
+            first_prompt_at: Some(now.timestamp().as_second() - 5 * 86_400),
             ..AppState::default()
         };
         assert_eq!(
-            plan_action(Some(&app), now, &config, true, false, true),
+            plan_action(Some(&app), &now, &config, true, false, true),
             "countdown"
         );
     }
@@ -623,12 +641,19 @@ mod tests {
     fn a_deferred_update_reports_the_next_attempt() {
         let now = at(12, 0);
         let app = AppState {
-            first_prompt_at: Some(now.timestamp()),
+            first_prompt_at: Some(now.timestamp().as_second()),
             deferrals: 1,
-            defer_until: Some(now.timestamp() + 3_600),
+            defer_until: Some(now.timestamp().as_second() + 3_600),
             ..AppState::default()
         };
-        let action = plan_action(Some(&app), now, &PolicyConfig::default(), true, false, true);
+        let action = plan_action(
+            Some(&app),
+            &now,
+            &PolicyConfig::default(),
+            true,
+            false,
+            true,
+        );
         assert!(action.starts_with("deferred until"));
     }
 
@@ -636,14 +661,14 @@ mod tests {
     fn a_closed_but_deferred_app_is_not_reported_as_silent() {
         let now = at(12, 0);
         let app = AppState {
-            first_prompt_at: Some(now.timestamp()),
+            first_prompt_at: Some(now.timestamp().as_second()),
             deferrals: 1,
-            defer_until: Some(now.timestamp() + 3_600),
+            defer_until: Some(now.timestamp().as_second() + 3_600),
             ..AppState::default()
         };
         let action = plan_action(
             Some(&app),
-            now,
+            &now,
             &PolicyConfig::default(),
             true,
             false,
@@ -656,13 +681,20 @@ mod tests {
     fn the_deadline_overrides_a_pending_deferral() {
         let now = at(12, 0);
         let app = AppState {
-            first_prompt_at: Some(now.timestamp() - 5 * 86_400),
+            first_prompt_at: Some(now.timestamp().as_second() - 5 * 86_400),
             deferrals: 1,
-            defer_until: Some(now.timestamp() + 86_400),
+            defer_until: Some(now.timestamp().as_second() + 86_400),
             ..AppState::default()
         };
         assert_eq!(
-            plan_action(Some(&app), now, &PolicyConfig::default(), true, false, true),
+            plan_action(
+                Some(&app),
+                &now,
+                &PolicyConfig::default(),
+                true,
+                false,
+                true
+            ),
             "countdown"
         );
     }
@@ -674,7 +706,7 @@ mod tests {
         state.apps.insert(
             "cap".into(),
             AppState {
-                first_prompt_at: Some(now.timestamp()),
+                first_prompt_at: Some(now.timestamp().as_second()),
                 deferrals: 3,
                 ..AppState::default()
             },
@@ -682,14 +714,14 @@ mod tests {
         state.apps.insert(
             "new".into(),
             AppState {
-                first_prompt_at: Some(now.timestamp()),
+                first_prompt_at: Some(now.timestamp().as_second()),
                 ..AppState::default()
             },
         );
         let (countdown, prompt) = split_countdown(
             &["cap".to_string(), "new".to_string()],
             &state,
-            now.timestamp(),
+            now.timestamp().as_second(),
             &PolicyConfig::default(),
         );
         assert_eq!(countdown, vec!["cap".to_string()]);
@@ -731,10 +763,17 @@ mod tests {
     fn a_prompt_reports_the_remaining_deferrals_and_deadline() {
         let now = at(12, 0);
         let app = AppState {
-            first_prompt_at: Some(now.timestamp()),
+            first_prompt_at: Some(now.timestamp().as_second()),
             ..AppState::default()
         };
-        let action = plan_action(Some(&app), now, &PolicyConfig::default(), true, false, true);
+        let action = plan_action(
+            Some(&app),
+            &now,
+            &PolicyConfig::default(),
+            true,
+            false,
+            true,
+        );
         assert!(action.contains("3 deferrals left"));
         assert!(action.contains("deadline"));
     }

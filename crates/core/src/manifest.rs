@@ -5,7 +5,6 @@ use std::collections::HashSet;
 use std::path::Path;
 
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
-use rand_core::OsRng;
 use serde::{Deserialize, Serialize};
 
 use crate::catalog::{self, App};
@@ -130,7 +129,9 @@ pub fn sign(manifest: &Manifest, key: &SigningKey) -> Result<SignedManifest> {
 
 /// Generate a fresh Ed25519 key pair.
 pub fn generate_keypair() -> (SigningKey, VerifyingKey) {
-    let signing = SigningKey::generate(&mut OsRng);
+    let mut seed = [0u8; 32];
+    getrandom::fill(&mut seed).expect("operating system randomness");
+    let signing = SigningKey::from_bytes(&seed);
     let verifying = signing.verifying_key();
     (signing, verifying)
 }

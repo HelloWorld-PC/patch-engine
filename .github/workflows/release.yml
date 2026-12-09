@@ -4,6 +4,9 @@ on:
   push:
     tags: ["v*.*.*"]
 
+permissions:
+  contents: read
+
 jobs:
   publish:
     name: Publish to crates.io
@@ -12,9 +15,13 @@ jobs:
       contents: read
       id-token: write # trusted publishing
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: rust-lang/crates-io-auth-action@v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1
         id: auth
       - name: Publish in dependency order
         env:
@@ -30,10 +37,15 @@ jobs:
     runs-on: macos-latest
     permissions:
       contents: write # create the release
+      id-token: write # attest and sign
+      attestations: write
     steps:
-      - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
           targets: aarch64-apple-darwin,x86_64-apple-darwin
       - name: Build
         run: |
@@ -47,7 +59,57 @@ jobs:
               "target/x86_64-apple-darwin/release/$bin"
           done
           tar -czf "patch-engine-${GITHUB_REF_NAME}-macos-universal.tar.gz" -C dist .
+      - name: Generate SBOM
+        run: |
+          cargo install cargo-cyclonedx --version 0.5.10 --locked
+          cargo cyclonedx --format json --spec-version 1.6 --all \
+            --manifest-path crates/cli/Cargo.toml \
+            --override-filename patch-engine-sbom
+          mv crates/cli/patch-engine-sbom.json sbom.cdx.json
+          rm -f crates/*/patch-engine-sbom.json
+      - name: Checksums
+        run: |
+          shasum -a 256 "patch-engine-${GITHUB_REF_NAME}-macos-universal.tar.gz" \
+            > "patch-engine-${GITHUB_REF_NAME}-macos-universal.tar.gz.sha256"
+      - name: Attest build provenance
+        id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            patch-engine-${{ github.ref_name }}-macos-universal.tar.gz
+            patch-engine-${{ github.ref_name }}-macos-universal.tar.gz.sha256
+            sbom.cdx.json
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.6
+      - name: Sign the archive
+        run: |
+          cosign sign-blob --yes \
+            --bundle "patch-engine-${GITHUB_REF_NAME}-macos-universal.tar.gz.sigstore" \
+            "patch-engine-${GITHUB_REF_NAME}-macos-universal.tar.gz"
+      - name: Extract the in-toto statement
+        env:
+          ATTESTATION: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          python3 - "$ATTESTATION" "patch-engine-${GITHUB_REF_NAME}-macos-universal.intoto.jsonl" <<'PY'
+          import json
+          import sys
+
+          with open(sys.argv[1], encoding="utf-8") as source:
+              bundle = json.load(source)
+          with open(sys.argv[2], "w", encoding="utf-8") as target:
+              json.dump(bundle["dsseEnvelope"], target, separators=(",", ":"))
+          PY
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --generate-notes "patch-engine-${GITHUB_REF_NAME}-macos-universal.tar.gz"
+        run: |
+          assets=(
+            "patch-engine-${GITHUB_REF_NAME}-macos-universal.tar.gz"
+            "patch-engine-${GITHUB_REF_NAME}-macos-universal.tar.gz.sha256"
+            "patch-engine-${GITHUB_REF_NAME}-macos-universal.tar.gz.sigstore"
+            "patch-engine-${GITHUB_REF_NAME}-macos-universal.intoto.jsonl"
+            "sbom.cdx.json"
+          )
+          gh release create "$GITHUB_REF_NAME" --generate-notes "${assets[@]}"

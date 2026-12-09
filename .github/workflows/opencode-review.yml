@@ -9,6 +9,8 @@ on:
   pull_request_review_comment:
     types: [created]
 
+permissions: {}
+
 concurrency:
   group: opencode-${{ github.event.issue.number || github.event.pull_request.number }}
   cancel-in-progress: true
@@ -25,7 +27,7 @@ jobs:
       issues: write
     steps:
       - uses: actions/checkout@v7
-      - uses: fakiolinho/opencode-workflows/review@375833671aeb241b074ce97408c1ba8e49e5240c # v0.1.3
+      - uses: fakiolinho/opencode-workflows/review@86312b775cf9205858ab6baed37d112fed09cc0b # v0.1.4
         with:
           openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
           policy-file: .github/opencode-policy.md
@@ -51,7 +53,7 @@ jobs:
           curl -sSfL https://github.com/rust-lang/mdBook/releases/download/v0.5.4/mdbook-v0.5.4-x86_64-unknown-linux-gnu.tar.gz -o /tmp/mdbook.tar.gz
           echo "3f28de05dafca9d0f2eab99c662116b0e37b89b1d96a08f8f430b9eeae958cd7  /tmp/mdbook.tar.gz" | sha256sum -c -
           tar xzf /tmp/mdbook.tar.gz -C /usr/local/bin
-      - uses: fakiolinho/opencode-workflows/fix@375833671aeb241b074ce97408c1ba8e49e5240c # v0.1.3
+      - uses: fakiolinho/opencode-workflows/fix@86312b775cf9205858ab6baed37d112fed09cc0b # v0.1.4
         with:
           openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
           gate-script: scripts/opencode-gate.sh

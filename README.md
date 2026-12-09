@@ -73,7 +73,7 @@ copies the artifact into a root-owned staging path and re-verifies it before
 installing. `plan` and `run` add swiftDialog prompts, deferrals, deadlines,
 quiet hours and blocking-process handling; `status --json` feeds the Jamf EAs.
 See
-[Security model](https://helloworld-pc.github.io/patch-engine/security-model.html)
+[Security model](https://helloworld-pc.github.io/patch-engine/concepts/security-model/)
 for what runs as root.
 
 | Path | What |
@@ -85,7 +85,7 @@ for what runs as root.
 | `crates/cli` | `patch-engine`: the binary admins run, `status`, profile and run orchestration |
 | `catalog/` | one TOML file per app |
 | `packaging/` | pkg/launchd plists, postinstall and Jamf EA scripts |
-| `docs/` | mdBook sources |
+| `docs/` | Astro Starlight documentation site |
 
 Commercial extensions build on the core traits; the open build works on its own.
 
@@ -93,18 +93,17 @@ Commercial extensions build on the core traits; the open build works on its own.
 
 Full docs: <https://helloworld-pc.github.io/patch-engine/>
 
-- [Quickstart](https://helloworld-pc.github.io/patch-engine/quickstart.html)
-- [Install](https://helloworld-pc.github.io/patch-engine/install.html)
-- [CLI usage](https://helloworld-pc.github.io/patch-engine/cli-usage.html)
-- [Catalog format](https://helloworld-pc.github.io/patch-engine/catalog-format.html)
-- [No-root mode](https://helloworld-pc.github.io/patch-engine/no-root.html)
-- [Deploying with Jamf](https://helloworld-pc.github.io/patch-engine/deploying-with-jamf.html)
-- [Troubleshooting](https://helloworld-pc.github.io/patch-engine/troubleshooting.html)
-- [Security model](https://helloworld-pc.github.io/patch-engine/security-model.html)
-- [Architecture](https://helloworld-pc.github.io/patch-engine/architecture.html)
-- [v0.1 release checklist](https://helloworld-pc.github.io/patch-engine/release-checklist.html)
+- [Quickstart](https://helloworld-pc.github.io/patch-engine/getting-started/quickstart/)
+- [Install](https://helloworld-pc.github.io/patch-engine/getting-started/install/)
+- [CLI](https://helloworld-pc.github.io/patch-engine/reference/cli/)
+- [Catalog format](https://helloworld-pc.github.io/patch-engine/reference/catalog-format/)
+- [No-root mode](https://helloworld-pc.github.io/patch-engine/guides/no-root/)
+- [Jamf deployment](https://helloworld-pc.github.io/patch-engine/guides/jamf/)
+- [Troubleshooting](https://helloworld-pc.github.io/patch-engine/troubleshooting/)
+- [Security model](https://helloworld-pc.github.io/patch-engine/concepts/security-model/)
+- [Architecture](https://helloworld-pc.github.io/patch-engine/reference/architecture/)
 
-Build them locally with `mdbook build docs` (output in `docs/book`).
+Build them locally with `cd docs && npm ci && npm run build` (Node 22, output in `docs/dist`).
 
 ## Contributing
 

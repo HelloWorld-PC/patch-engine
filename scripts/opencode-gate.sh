@@ -5,4 +5,4 @@ set -euo pipefail
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
-mdbook build docs
+# The docs site is built by the CI docs job; it needs Node 22 and npm.

@@ -9,11 +9,11 @@ Thanks for helping out. Keep changes small and focused.
    cargo fmt --all -- --check
    cargo clippy --workspace --all-targets -- -D warnings
    cargo test --workspace
-   mdbook build docs
+   (cd docs && npm ci && npm run build)
    ```
 
 3. Add or update an entry in `CHANGELOG.md` under `[Unreleased]`.
-4. To add an app to the catalog, add one TOML file to `catalog/` (see [catalog format](docs/src/catalog-format.md)). The Team ID must come from the vendor's signed app.
+4. To add an app to the catalog, add one TOML file to `catalog/` (see [catalog format](docs/src/content/docs/reference/catalog-format.md)). The Team ID must come from the vendor's signed app.
 
 ## Reviewing
 

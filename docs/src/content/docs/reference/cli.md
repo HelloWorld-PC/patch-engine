@@ -1,0 +1,243 @@
+---
+title: CLI
+description: "Every patch-engine command, flag, exit code and path."
+---
+
+The binary is `patch-engine`.
+
+```text
+Usage: patch-engine [OPTIONS] <COMMAND>
+
+Commands:
+  check    Check installed apps against the latest catalog versions
+  plan     Show what run would do without prompting or installing
+  run      Prompt for and install all pending updates
+  status   Report the last run as JSON for Jamf Extension Attributes
+  install  Install one app from the catalog
+  catalog  Catalog maintenance: keys, build, verify
+  help     Print this message or the help of the given subcommand(s)
+
+Options:
+      --catalog <PATH|URL>  Catalog directory, signed manifest file, or URL
+      --user-mode           Look for apps under ~/Applications instead of /Applications
+      --dry-run             Show what would happen without changing anything
+      --verbose             Verbose logging
+      --catalog-key <PATH>  Public key for signed catalogs (debug builds only)
+  -h, --help                Print help
+  -V, --version             Print version
+```
+
+## Global flags
+
+| Flag | Default | Meaning |
+| --- | --- | --- |
+| `--catalog <PATH\|URL>` | unset | Directory of TOMLs (debug builds), signed manifest file, or signed manifest URL; `run`/`plan` fall back to the profile `catalog_url`, then to `catalog` |
+| `--user-mode` | off | Use `~/Applications` for installs and installed-version lookups |
+| `--dry-run` | off | Print the `install` or `run` plan without changing anything |
+| `--verbose` | off | Debug logging to stderr |
+| `--catalog-key <PATH>` | embedded key | Debug builds only: public key used to verify a signed manifest |
+
+`--catalog-key` is compiled out of release builds. Release binaries use the public key embedded with `PATCH_ENGINE_CATALOG_PUBKEY` at build time, refuse an unsigned TOML directory, and fail if no public key was embedded.
+
+## `check`
+
+Loads the catalog, reads each installed app's version, fetches the latest version from its `version_source`, and prints one row per app.
+
+```console
+$ patch-engine check --catalog catalog
+APP    INSTALLED  LATEST    STATUS
+Slack  4.53.292   4.53.304  update
+
+1 update, 0 not installed, 0 up to date, 0 error(s)
+```
+
+| Status | Meaning |
+| --- | --- |
+| `up-to-date` | Installed version is the same as, or newer than, the latest |
+| `update` | Installed version is older than the latest |
+| `not installed` | The app was not found at `install_path` |
+| `error` | The installed version or the latest version could not be read |
+
+A single app's error becomes an `error` row and is printed to stderr; the rest of the check continues. The whole run has a 60 second deadline, so one slow vendor cannot stall it; apps not reached are reported as errors. `check` writes nothing.
+
+`--user-mode` looks at `~/Applications/Slack.app` instead of `/Applications/Slack.app`.
+
+## `plan`
+
+Shows what `run` would do for every pending app without prompting, downloading or writing state. It uses the same catalog check, deferral state and policy as `run`.
+
+```console
+$ patch-engine plan --catalog catalog/catalog.json --catalog-key catalog/catalog.pub
+state: /Users/you/Library/Application Support/patch-engine/state.json
+policy: 3 deferrals, 5 day deadline, 300s countdown, quiet 19:00-8:00
+console: you
+
+Slack   4.53.292 -> 4.53.304  install silently (not running)
+Claude  18.35363.2 -> 18.57950.0  prompt (3 deferrals left, deadline 2026-12-14 12:00)
+```
+
+| Action | Meaning |
+| --- | --- |
+| `install silently (no console user)` | Nobody is logged in; install without UI |
+| `install silently (not running)` | No blocking process is running; install without a prompt |
+| `skip: quiet hours` | A UI prompt would be shown, but quiet hours are active |
+| `skip: Focus or presentation` | A UI prompt would be shown, but Focus or a presentation is active |
+| `deferred until ...` | The user deferred this update until the shown time |
+| `countdown` | All deferrals are used or the deadline passed |
+| `prompt (...)` | The normal Update now / Defer dialog |
+
+`plan` is read-only; it is the same as `run --dry-run`.
+
+## `run`
+
+Runs one full update cycle. That is what the LaunchAgent calls.
+
+1. Check every catalog app against its latest version.
+2. If nobody is logged in, install the pending updates silently.
+3. If a pending app has no blocking process running, install it silently and show a short swiftDialog banner.
+4. If an app is running, show one dialog for all pending apps: **Update now** or **Defer**. Defer opens a second dialog with **1 hour**, **4 hours** and **Tomorrow** (08:00 local). Cmd+Q counts as a one-hour deferral.
+5. After three deferrals or five days after the first prompt, the update becomes mandatory: a five-minute countdown runs and then the apps are updated.
+6. Quiet hours (19:00–08:00) and Focus/presenting suppress prompts, not silent installs.
+
+Blocking processes are asked to quit first (`osascript` and `killall -TERM`), then forced after a short wait. A blocked or failed install is retried on the next run with the reason in the state file.
+
+State is stored atomically in `~/Library/Application Support/patch-engine/state.json`. A malformed state file is an error rather than being overwritten, so a failed write cannot lose deferrals.
+
+### Policy defaults
+
+| Setting | Default |
+| --- | --- |
+| Deferrals per update | 3 |
+| Deadline after first prompt | 5 days |
+| Countdown | 5 minutes |
+| Quiet hours | 19:00–08:00 local |
+| Defer choices | 1 hour, 4 hours, tomorrow 08:00 |
+
+The managed profile overrides these values. See [Deferrals and policy](/patch-engine/concepts/policy/).
+
+### Testing overrides
+
+Development helpers for debug builds, not deployment settings:
+
+| Variable | Effect |
+| --- | --- |
+| `PATCH_ENGINE_NOW_UNIX` | Treat this Unix timestamp as the local clock; use it to test the five-day deadline in minutes |
+| `PATCH_ENGINE_COUNTDOWN_SECONDS` | Shorten the countdown dialog timer |
+| `PATCH_ENGINE_DIALOG` | Use a specific swiftDialog binary instead of `/usr/local/bin/dialog` |
+
+## `status`
+
+Prints the last run from `~/Library/Application Support/patch-engine/state.json`. `--json` is the machine-readable form; the default is a short human summary. The Jamf Extension Attribute scripts in `packaging/ea/` use `--json`.
+
+```console
+$ patch-engine status --json
+{
+  "engine_version": "0.1.6",
+  "last_run": 1700000000,
+  "pending_updates": [
+    {
+      "app": "Slack",
+      "app_id": "slack",
+      "installed_version": "4.53.292",
+      "latest_version": "4.53.304",
+      "deferrals_left": 2,
+      "defer_until": null
+    }
+  ],
+  "pending_count": 1,
+  "deferrals_left": 2,
+  "last_error": null
+}
+```
+
+`status` reads only the state file; it does not contact vendor URLs. A missing state file is reported as an empty run. The shape is documented in [Status JSON](/patch-engine/reference/status-json/).
+
+## `install <app>`
+
+Installs one catalog app. The app is matched by `id` or display name.
+
+```console
+$ patch-engine install chrome --user-mode --dry-run
+app: Google Chrome (chrome)
+download: https://dl.google.com/chrome/mac/universal/stable/GGRO/googlechrome.dmg
+installer: Dmg
+team id: EQHXZ8M8AV
+sha256: not pinned
+staging: /Users/you/Library/Caches/patch-engine/downloads/chrome/chrome.dmg
+destination: /Users/you/Applications/Google Chrome.app
+```
+
+Without `--dry-run` the engine downloads to `~/Library/Caches/patch-engine/downloads/<app-id>/`, verifies the catalog SHA-256 when present, checks the app or installer signature and Team ID with `codesign`, `pkgutil` and `spctl`, then installs into `~/Applications`.
+
+User mode handles `dmg` and `zip` installers. `pkg` and `pkg in dmg` artifacts are downloaded and verified, then reported as needing the root helper; they are not installed in user mode.
+
+Without `--user-mode`, the engine downloads and verifies the artifact as the user, then sends the install request to the root helper. The helper must be running and listens on `/var/run/patch-engine/helper.sock`. It copies the artifact into a root-owned staging path, re-verifies it, installs it, and logs the request.
+
+A wrong Team ID or a SHA-256 mismatch is a hard error and leaves the existing app untouched.
+
+For local development, sign the debug engine after building so the helper can recognise it:
+
+```sh
+codesign --force --sign - --identifier com.helloworldpc.patch-engine \
+  target/debug/patch-engine
+```
+
+## `catalog keygen`
+
+```console
+$ patch-engine catalog keygen --out keys
+wrote keys/catalog.key
+wrote keys/catalog.pub
+```
+
+`catalog.key` is written with mode `0600` on Unix. The command refuses to overwrite an existing key pair.
+
+## `catalog build`
+
+Compiles every `*.toml` in a directory into one manifest. With `--key`, the output is signed.
+
+```console
+$ patch-engine catalog build catalog --out catalog.json --key keys/catalog.key
+wrote catalog.json (15 apps, signed)
+```
+
+Without `--key` it writes an unsigned manifest for inspection. Release builds refuse unsigned manifests.
+
+## `catalog verify`
+
+```console
+$ patch-engine catalog verify catalog.json --key keys/catalog.pub
+ok: 15 apps, schema version 1
+```
+
+Exits non-zero if the signature is missing or does not match.
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | The command completed. `check` can still contain `update`, `not installed` or `error` rows; `install` can report a pkg as needing the helper; `run` records failed installs and retries them |
+| `1` | Catalog, signature, network, Team ID, SHA-256, dialog or other runtime error |
+| `2` | Usage error from the argument parser |
+
+## Paths
+
+| Path | What |
+| --- | --- |
+| `~/Library/Caches/patch-engine/downloads/` | Downloads |
+| `~/Library/Caches/patch-engine/downloads/dialog/` | Dialog scratch files |
+| `~/Library/Application Support/patch-engine/state.json` | State |
+| `/var/run/patch-engine/helper.sock` | Helper socket |
+| `/var/run/patch-engine/staging/` | Helper staging |
+| `/var/log/patch-engine-helper.log` | Helper log |
+| `/Library/Managed Preferences/com.helloworldpc.patch-engine.plist` | Managed profile |
+
+## Not implemented yet
+
+File logging to `~/Library/Logs/patch-engine/` and per-app run history are later polish. The helper still needs the `#16` end-to-end validation.
+
+## Next
+
+- [Catalog format](/patch-engine/reference/catalog-format/) for the entries.
+- [Environment variables](/patch-engine/reference/environment/) for every knob.
+- [Status JSON](/patch-engine/reference/status-json/) for the EA shape.

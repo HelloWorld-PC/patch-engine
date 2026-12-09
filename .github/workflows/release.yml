@@ -48,7 +48,16 @@ jobs:
           toolchain: stable
           targets: aarch64-apple-darwin,x86_64-apple-darwin
       - name: Build
+        env:
+          # Use the protected release key when the repository variable is set;
+          # otherwise fall back to the committed catalog key so the release can
+          # load the signed catalog.
+          PATCH_ENGINE_CATALOG_PUBKEY: ${{ vars.PATCH_ENGINE_CATALOG_PUBKEY }}
         run: |
+          if [ -z "${PATCH_ENGINE_CATALOG_PUBKEY:-}" ]; then
+            PATCH_ENGINE_CATALOG_PUBKEY=$(cat catalog/catalog.pub)
+          fi
+          export PATCH_ENGINE_CATALOG_PUBKEY
           for target in aarch64-apple-darwin x86_64-apple-darwin; do
             cargo build --release --locked --target "$target" -p patch-engine -p patch-engine-helper
           done

@@ -2,7 +2,7 @@ name: Release
 
 on:
   push:
-    tags: ["v*"]
+    tags: ["v*.*.*"]
 
 jobs:
   publish:
@@ -26,6 +26,7 @@ jobs:
 
   macos:
     name: macOS universal binaries
+    needs: publish
     runs-on: macos-latest
     permissions:
       contents: write # create the release

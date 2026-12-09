@@ -884,7 +884,7 @@ checksum = "7e036b411754132fd6b74e94b74e9a13c5cf606fa93d1885c35860d3060820b1"
 
 [[package]]
 name = "patch-engine"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "chrono",
  "clap",
@@ -900,7 +900,7 @@ dependencies = [
 
 [[package]]
 name = "patch-engine-core"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "chrono",
  "ed25519-dalek",
@@ -916,7 +916,7 @@ dependencies = [
 
 [[package]]
 name = "patch-engine-helper"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "libc",
  "patch-engine-core",
@@ -928,7 +928,7 @@ dependencies = [
 
 [[package]]
 name = "patch-engine-macos"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "patch-engine-core",
  "patch-engine-protocol",
@@ -938,7 +938,7 @@ dependencies = [
 
 [[package]]
 name = "patch-engine-protocol"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "serde",
  "serde_json",

@@ -4,9 +4,13 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.1.5] - 2026-12-09
 
 ### Added
+
+- Signed release assets and a CycloneDX SBOM: checksums, cosign `.sigstore`, build provenance and `.intoto.jsonl` are attached to each release.
+- Repo posture: OpenSSF Scorecard, zizmor, CodeQL for Rust, SHA-pinned actions and a Dependabot cooldown.
+- `oc` v0.2.0 with base sync, stale-thread resolution and `oc help`.
 
 - Python and Node installed-version probes: `installed_version_key = "python"` runs the python.org framework binary, and `"node"` runs `/usr/local/bin/node --version`.
 - Java 25 LTS (Temurin) catalog entry with a live Adoptium installer redirect and a `release`-file version probe; pkg installs now allow the managed `/Library` and `/usr/local` paths.
@@ -47,6 +51,10 @@ All notable changes to this project are documented here. The format follows
 - Added the full PoC catalog: Brave, Claude, Cursor, Grok Bot, Google Drive, Gemini, Firefox, Edge, Arc, Python 3.14/3.15 and Node LTS.
 - Added a signed catalog manifest and public key, a per-entry catalog/signature test, and CI verification that the committed manifest matches the TOMLs.
 - Added optional POST support to `vendor_json`, including Google's `)]}'` response prefix, for the Drive and Gemini update APIs.
+
+### Security
+
+- The security policy links to GitHub private vulnerability reporting.
 
 ### Changed
 

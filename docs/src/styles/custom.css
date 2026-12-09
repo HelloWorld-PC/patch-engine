@@ -163,6 +163,29 @@
   height: 20px;
 }
 
+.pe-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.2rem 0 2rem;
+}
+
+.pe-nav a {
+  padding: 0.42rem 0.8rem;
+  border: 1px solid var(--pe-border);
+  border-radius: 999px;
+  background: var(--pe-surface);
+  color: var(--pe-ink);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.pe-nav a:hover {
+  border-color: var(--sl-color-accent);
+  color: var(--sl-color-accent);
+}
+
 @media (max-width: 50rem) {
   .hero {
     padding-block: 1.5rem;

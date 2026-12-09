@@ -1,9 +1,7 @@
 name: opencode
 
-# On demand only, and only for fakiolinho:
-#   "oc run" on a PR -> review comment, never changes code
-#   "oc fix" on a PR -> addresses every open review comment, runs the full gate
-#   (fmt, clippy, tests, mdbook) in a pre-commit hook, and pushes the fixes
+# Copy of the shared caller. The engine, checks and thread handling live in
+# fakiolinho/opencode-workflows; this file keeps only the repo toolchain.
 on:
   issue_comment:
     types: [created]
@@ -16,7 +14,7 @@ concurrency:
 
 jobs:
   review:
-    if: github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.user.login == 'fakiolinho' && contains(github.event.comment.body, 'oc run')
+    if: github.event.comment.body && (contains(github.event.comment.body, 'oc review') || contains(github.event.comment.body, 'oc run')) && (github.event_name == 'pull_request_review_comment' || github.event.issue.pull_request)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -26,91 +24,15 @@ jobs:
       issues: write
     steps:
       - uses: actions/checkout@v7
-      - name: Acknowledge comment
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh api --method POST "repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions" -f content=eyes >/dev/null
-      - name: Start review check
-        id: check
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          SHA=$(gh api "repos/${{ github.repository }}/pulls/${{ github.event.issue.number }}" --jq .head.sha)
-          ID=$(jq -n --arg sha "$SHA" '{
-            name: "oc review",
-            head_sha: $sha,
-            status: "in_progress",
-            output: {
-              title: "OpenCode review",
-              summary: "Reviewing this pull request..."
-            }
-          }' | gh api --method POST "repos/${{ github.repository }}/check-runs" --input - --jq .id)
-          echo "id=$ID" >> "$GITHUB_OUTPUT"
-      - uses: anomalyco/opencode/github@latest
-        env:
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: fakiolinho/opencode-workflows/review@375833671aeb241b074ce97408c1ba8e49e5240c # v0.1.3
         with:
-          model: openrouter/deepseek/deepseek-v4.1-flash-1017
-          use_github_token: true
-          mentions: oc run
-          prompt: |
-            Review pull request #${{ github.event.issue.number }} in ${{ github.repository }}.
-            Review only the diff. Do not inspect the whole repository.
-            Do not change code.
-
-            Do not run `curl`, `wget`, `nc`, or fetch vendor URLs. Do not re-run live
-            catalog checks; the catalog tests and CI cover those. Use only `gh pr view`,
-            `gh pr diff`, and the inline-comment `gh api` call below.
-
-            Never create or write files, and never use /tmp or any directory outside the
-            repo. Post comments with the `-f`/`-F` fields shown; do not use `--input` or
-            temp files.
-
-            Post each finding as an inline review comment on the changed line as soon as
-            you find it, at most 8 comments. Use:
-              gh api --method POST repos/${{ github.repository }}/pulls/${{ github.event.issue.number }}/comments \
-                -f commit_id="$(gh pr view ${{ github.event.issue.number }} --json headRefOid -q .headRefOid)" \
-                -f path="<path>" -F line=<new-file-line> -f side=RIGHT \
-                -f body="blocking: ..."
-            Use `gh pr diff ${{ github.event.issue.number }}` to find the new-file line
-            numbers. Use side=RIGHT for added or context lines and LEFT for removed lines.
-            Use the inline labels from .github/REVIEW_TEMPLATE.md: blocking, security,
-            question, suggestion, nit, praise. Only comment on lines present in the diff.
-            Do not post the same finding twice.
-
-            Finish with a short summary in the template format: verdict, blocking,
-            non-blocking and what you checked. Aim to finish within 5 minutes.
-            Do not change code.
-      - name: Complete review check
-        if: always() && steps.check.outputs.id != ''
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          if [ "${{ job.status }}" = "success" ]; then
-            CONCLUSION=success
-            SUMMARY="Review finished; see the review comments on the pull request."
-          elif [ "${{ job.status }}" = "cancelled" ]; then
-            CONCLUSION=cancelled
-            SUMMARY="Review cancelled."
-          else
-            CONCLUSION=failure
-            SUMMARY="Review failed; see the run logs."
-          fi
-          jq -n \
-            --arg conclusion "$CONCLUSION" \
-            --arg summary "$SUMMARY" \
-            --arg url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
-            '{status: "completed", conclusion: $conclusion, details_url: $url, output: {title: "OpenCode review", summary: $summary}}' \
-            | gh api --method PATCH "repos/${{ github.repository }}/check-runs/${{ steps.check.outputs.id }}" --input -
+          openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
+          policy-file: .github/opencode-policy.md
 
   fix:
-    if: github.event.comment.user.login == 'fakiolinho' && contains(github.event.comment.body, 'oc fix') && (github.event_name == 'pull_request_review_comment' || github.event.issue.pull_request)
+    if: github.event.comment.body && contains(github.event.comment.body, 'oc fix') && (github.event_name == 'pull_request_review_comment' || github.event.issue.pull_request)
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     permissions:
       checks: write
       contents: write
@@ -118,25 +40,8 @@ jobs:
       issues: write
     steps:
       - uses: actions/checkout@v7
-      - name: Start fix check
-        id: check
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          PR=${{ github.event.issue.number || github.event.pull_request.number }}
-          SHA=$(gh api "repos/${{ github.repository }}/pulls/$PR" --jq .head.sha)
-          ID=$(jq -n --arg sha "$SHA" '{
-            name: "oc fix",
-            head_sha: $sha,
-            status: "in_progress",
-            output: {
-              title: "OpenCode fix",
-              summary: "Addressing the review comments..."
-            }
-          }' | gh api --method POST "repos/${{ github.repository }}/check-runs" --input - --jq .id)
-          echo "id=$ID" >> "$GITHUB_OUTPUT"
-          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+        with:
+          fetch-depth: 0
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
@@ -145,124 +50,9 @@ jobs:
           curl -sSfL https://github.com/rust-lang/mdBook/releases/download/v0.5.4/mdbook-v0.5.4-x86_64-unknown-linux-gnu.tar.gz -o /tmp/mdbook.tar.gz
           echo "3f28de05dafca9d0f2eab99c662116b0e37b89b1d96a08f8f430b9eeae958cd7  /tmp/mdbook.tar.gz" | sha256sum -c -
           tar xzf /tmp/mdbook.tar.gz -C /usr/local/bin
-      - name: Install the pre-commit gate
-        run: |
-          cat > .git/hooks/pre-commit <<'SH'
-          #!/usr/bin/env bash
-          set -euo pipefail
-          if git diff --cached --name-only | grep -q '^\.github/workflows/'; then
-            echo "refusing to commit .github/workflows changes; leave them for the maintainer" >&2
-            exit 1
-          fi
-          cargo fmt --all -- --check
-          cargo clippy --workspace --all-targets --locked -- -D warnings
-          cargo test --workspace --locked
-          mdbook build docs
-          SH
-          chmod +x .git/hooks/pre-commit
-      - uses: anomalyco/opencode/github@latest
-        env:
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: fakiolinho/opencode-workflows/fix@375833671aeb241b074ce97408c1ba8e49e5240c # v0.1.3
         with:
-          model: openrouter/deepseek/deepseek-v4.1-flash-1017
-          use_github_token: true
-          mentions: oc fix
-          prompt: |
-            Read every comment on pull request #${{ github.event.issue.number || github.event.pull_request.number }}: the conversation comments, the review comments, and the comments on code lines.
-            Fix every open point they raise, with the smallest change that addresses each one.
-            Work only inside this repository.
-
-            Do not edit files under `.github/workflows/**`. If a review comment
-            needs a workflow change, leave the file unchanged, reply with the
-            proposed change, and leave that thread open for the maintainer. The
-            default GitHub token cannot push workflow files without the App
-            `workflows` permission, and the pre-commit hook blocks them.
-
-            Do not run `curl`, `wget`, `nc`, or fetch vendor URLs. Do not re-run live
-            catalog checks; the tests and CI cover those. Use `gh` flags instead of
-            temp files and do not create or write files outside the repo or in /tmp.
-
-            List the inline review threads first:
-              gh api graphql -f query='
-                query {
-                  repository(owner: "${{ github.repository_owner }}", name: "${{ github.event.repository.name }}") {
-                    pullRequest(number: ${{ github.event.issue.number || github.event.pull_request.number }}) {
-                      reviewThreads(first: 100) {
-                        nodes { id isResolved comments(first: 100) { nodes { databaseId path line body } } }
-                      }
-                    }
-                  }
-                }'
-
-            Work through the unresolved inline threads one at a time. For each one:
-              1. Make the smallest change that addresses its comments, then run
-                 `cargo fmt --all`.
-              2. Stage and commit just that fix, then push it:
-                   git add -A
-                   git commit -m "fix: address review comment on <path>:<line>"
-                   git push
-                 The git pre-commit hook runs fmt, clippy, tests and mdbook and
-                 blocks the commit if any fail. Do not use `--no-verify`; fix the
-                 cause and commit again.
-              3. Reply on that review comment with the solution and the commit
-                 that contains it. For a thread, reply to its first comment:
-                   gh api --method POST repos/${{ github.repository }}/pulls/${{ github.event.issue.number || github.event.pull_request.number }}/comments/<databaseId>/replies \
-                     -f body="Fixed in <commit-sha>: <one-line solution>"
-                 Use the full sha from `git rev-parse HEAD`.
-              4. Resolve that thread:
-                   gh api graphql -f query='
-                     mutation {
-                       resolveReviewThread(input: {threadId: "<thread-id>"}) { thread { isResolved } }
-                     }'
-            If one commit fixes several threads, cite the same commit in each reply and
-            resolve each thread. If a thread needs no code change, reply with the
-            explanation and resolve it. If you cannot fix a thread, leave the code and
-            the thread open and say why in the reply. Conversation comments cannot be
-            resolved; cover them in the final summary.
-
-            Before you finish, run the full gate and make it pass:
-              cargo fmt --all -- --check
-              cargo clippy --workspace --all-targets --locked -- -D warnings
-              cargo test --workspace --locked
-              mdbook build docs
-            If a check fails, fix the cause, commit and push the fix, and run the gate
-            again. Confirm `git status --porcelain` is empty and `git status -sb` does
-            not say `[ahead ...]`; every fix must be committed and pushed. Do not leave
-            uncommitted or unpushed changes.
-
-            Then reply with one short list: each comment, its commit sha, and what
-            changed, or why you skipped it.
-      - name: Complete fix check
-        if: always() && steps.check.outputs.id != ''
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          PR=${{ github.event.issue.number || github.event.pull_request.number }}
-          DETAILS_URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          if [ "${{ job.status }}" = "success" ]; then
-            CONCLUSION=success
-            SUMMARY="Fixes committed to the pull request branch, or no changes were needed."
-          elif [ "${{ job.status }}" = "cancelled" ]; then
-            CONCLUSION=cancelled
-            SUMMARY="Fix cancelled."
-          else
-            CONCLUSION=failure
-            SUMMARY="Fix failed; see the pull request comment and the run logs."
-          fi
-          COMPLETE=$(jq -n \
-            --arg conclusion "$CONCLUSION" \
-            --arg summary "$SUMMARY" \
-            --arg url "$DETAILS_URL" \
-            '{status: "completed", conclusion: $conclusion, details_url: $url, output: {title: "OpenCode fix", summary: $summary}}')
-          echo "$COMPLETE" | gh api --method PATCH "repos/${{ github.repository }}/check-runs/${{ steps.check.outputs.id }}" --input -
-          NEW_SHA=$(gh api "repos/${{ github.repository }}/pulls/$PR" --jq .head.sha)
-          if [ "$NEW_SHA" != "${{ steps.check.outputs.sha }}" ]; then
-            jq -n \
-              --arg sha "$NEW_SHA" \
-              --arg conclusion "$CONCLUSION" \
-              --arg summary "$SUMMARY" \
-              --arg url "$DETAILS_URL" \
-              '{name: "oc fix", head_sha: $sha, status: "completed", conclusion: $conclusion, details_url: $url, output: {title: "OpenCode fix", summary: $summary}}' \
-              | gh api --method POST "repos/${{ github.repository }}/check-runs" --input -
-          fi
+          openrouter-api-key: ${{ secrets.OPENROUTER_API_KEY }}
+          gate-script: scripts/opencode-gate.sh
+          setup-command: cargo fetch --locked
+          policy-file: .github/opencode-policy.md

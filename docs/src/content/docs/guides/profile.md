@@ -18,6 +18,7 @@ The profile is optional. Missing keys keep their defaults.
 | `quiet_hours_end` | integer 0–23 | `8` | Quiet-hours end (local time) |
 | `allowed_apps` | array of strings | all | Catalog ids or names to manage |
 | `blocked_apps` | array of strings | none | Catalog ids or names the engine must refuse |
+| `app_overrides` | dictionary | none | Per-app deferral, deadline, countdown and quiet-hour overrides |
 | `catalog_url` | string | CLI default | Signed manifest URL used by `run` |
 
 `allowed_apps` and `blocked_apps` match ids or display names, case-insensitively. A blocked app always wins over an allowed one. `catalog_url` is used only when `--catalog` is omitted; an explicitly passed `--catalog` wins.
@@ -34,6 +35,17 @@ The profile is optional. Missing keys keep their defaults.
 <array><string>slack</string><string>chrome</string></array>
 <key>blocked_apps</key>
 <array><string>Brave Browser</string><string>teamviewer</string></array>
+<key>app_overrides</key>
+<dict>
+  <key>slack</key>
+  <dict>
+    <key>deferrals</key><integer>1</integer>
+    <key>deadline_days</key><integer>2</integer>
+    <key>countdown_minutes</key><integer>2</integer>
+    <key>quiet_hours_start</key><integer>22</integer>
+    <key>quiet_hours_end</key><integer>6</integer>
+  </dict>
+</dict>
 <key>catalog_url</key>
 <string>https://example.com/catalog.json</string>
 ```
@@ -49,11 +61,28 @@ As a `.mobileconfig`, wrap the keys in a `PayloadContent` dictionary with `Paylo
 - A malformed value fails the profile read instead of silently disabling the list.
 - Jamf or another MDM remains the primary block. This list protects against a mis-scoped blueprint or a stale catalog.
 
+## Per-app overrides
+
+`app_overrides` is a dictionary keyed by catalog id or display name. Each value can set any of:
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `deferrals` | integer | Deferrals allowed for this app |
+| `deadline_days` | integer | Days before the countdown |
+| `countdown_minutes` | integer | Countdown length |
+| `quiet_hours_start` | integer 0–23 | Quiet-hours start for this app |
+| `quiet_hours_end` | integer 0–23 | Quiet-hours end for this app |
+
+Missing fields fall back to the global policy. Matching is case-insensitive by id or name. An unknown key, an hour above 23 or a negative deadline fails the profile read instead of silently applying a partial override. A key that matches no catalog app is ignored, so a typo falls back silently to the global policy. A `countdown_minutes` of zero is clamped to a one-second countdown.
+
+`plan --json` includes the effective `policy` on every app entry. `run` uses the effective policy for due checks, deferrals, quiet hours and the prompt. When one prompt covers apps with different countdowns, the shortest countdown applies; quiet hours are evaluated per app, so a quiet app can be skipped while an active one proceeds.
+
 ## How precedence works
 
 1. Command-line flags (`--catalog`) win over the profile.
-2. The profile wins over built-in defaults.
-3. A missing profile means all defaults.
+2. A per-app override wins over the global profile policy.
+3. The profile wins over built-in defaults.
+4. A missing profile means all defaults.
 
 `run` and `plan` apply the policy and filter the catalog to `allowed_apps`. `install` and `run` refuse anything in `blocked_apps`; `plan` shows it as blocked and `run` skips it. `check` also marks blocked rows. `status` reads state but does not apply the prompt policy.
 

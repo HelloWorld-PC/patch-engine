@@ -24,7 +24,13 @@ description: "How patch-engine decides when to prompt, defer, count down and ins
 | Quiet hours | 19:00–08:00 local |
 | Defer choices | 1 hour, 4 hours, tomorrow 08:00 |
 
-The managed profile overrides these values; see [Managed profile](/patch-engine/guides/profile/).
+The managed profile overrides these values, and can override them per app; see [Managed profile](/patch-engine/guides/profile/).
+
+## Per-app overrides
+
+The profile's `app_overrides` dictionary lets one app use different deferrals, deadline, countdown or quiet hours without changing the fleet default. Missing fields fall back to the global policy, and `plan --json` shows the effective policy on each app. A key that matches no catalog app is ignored; a typo falls back to the global policy.
+
+This is how a browser can be forced sooner than a creative app, or a licensed tool can keep a longer deadline. The override is still policy, not a licence bypass: `blocked_apps` and `managed_by` win over it.
 
 ## The deferral lifecycle
 

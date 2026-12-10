@@ -42,7 +42,7 @@ A release binary that embeds a public key (the GitHub release) is locked to it a
 
 ## `check`
 
-Loads the catalog, reads each installed app's version, fetches the latest version from its `version_source`, and prints one row per app.
+Loads the catalog, reads each installed app's version, fetches the latest version from its `version_source`, and prints one row per app. Managed-elsewhere entries are reported without a vendor request.
 
 ```console
 $ patch-engine check --catalog catalog
@@ -56,8 +56,12 @@ Slack  4.53.292   4.53.304  update
 | --- | --- |
 | `up-to-date` | Installed version is the same as, or newer than, the latest |
 | `update` | Installed version is older than the latest |
-| `not installed` | The app was not found at `install_path` |
+| `not installed` | The app was not found at `install_path`; update-only entries say `not installed (update only)` |
+| `blocked` | The managed profile's `blocked_apps` denies this app |
+| `managed elsewhere` | An MDM, the App Store or softwareupdate owns it; the manager is shown |
 | `error` | The installed version or the latest version could not be read |
+
+`check --json` includes `install_mode` and `managed_by` on each app, plus summary counts for `blocked`, `managed_elsewhere` and `update_only_not_installed`.
 
 A single app's error becomes an `error` row and is printed to stderr; the rest of the check continues. The whole run has a 60 second deadline, so one slow vendor cannot stall it; apps not reached are reported as errors. `check` writes nothing.
 
@@ -116,6 +120,14 @@ patch-engine plan --app slack --app chrome \
       "app_name": "Slack",
       "installed": "4.53.292",
       "latest": "4.53.304",
+      "install_mode": "install",
+      "policy": {
+        "deferrals": 1,
+        "deadline_days": 2,
+        "countdown_seconds": 120,
+        "quiet_start_hour": 22,
+        "quiet_end_hour": 6
+      },
       "action": "skip_quiet_hours",
       "detail": "quiet hours",
       "defer_until": null
@@ -124,7 +136,7 @@ patch-engine plan --app slack --app chrome \
 }
 ```
 
-The `action` is one of `install_silently`, `skip_quiet_hours`, `skip_focus`, `deferred`, `countdown` or `prompt`.
+Each app entry carries its effective `policy` after `app_overrides` and its catalog `install_mode`. The `action` is one of `install_silently`, `skip_quiet_hours`, `skip_focus`, `skip_update_only`, `blocked`, `managed_elsewhere`, `deferred`, `countdown` or `prompt`.
 
 `plan` is read-only; it is the same as `run --dry-run`.
 

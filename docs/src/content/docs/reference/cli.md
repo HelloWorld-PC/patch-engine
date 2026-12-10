@@ -13,6 +13,7 @@ Commands:
   plan     Show what run would do without prompting or installing
   run      Prompt for and install all pending updates
   status   Report the last run as JSON for Jamf Extension Attributes
+  doctor   Diagnose the engine, helper, catalog, dialog and profile
   install  Install one app from the catalog
   catalog  Catalog maintenance: keys, build, verify
   help     Print this message or the help of the given subcommand(s)
@@ -151,6 +152,39 @@ $ patch-engine status --json
 ```
 
 `status` reads only the state file; it does not contact vendor URLs. A missing state file is reported as an empty run. The shape is documented in [Status JSON](/patch-engine/reference/status-json/).
+
+## `doctor`
+
+Checks the first-day pieces and prints a table or JSON. It exits `1` when any check is `fail`; warnings do not fail the command.
+
+```console
+$ patch-engine doctor
+patch-engine doctor 0.1.6 (aarch64)
+  ok   platform     macOS 15.3 aarch64
+  warn catalog key  no embedded key; pass --catalog-key for a signed manifest
+  warn catalog      no catalog configured; pass --catalog or set catalog_url in the profile
+  warn swiftDialog  not found; `run` prompts will fail, while check/plan/install still work
+  ok   console user marios (uid 501)
+  warn helper       not running; root installs need the helper pkg, or use --user-mode
+  ok   state        /Users/you/Library/Application Support/patch-engine/state.json (will be created on first run)
+  ok   profile      not installed; defaults apply
+  ok   HOME         /Users/you
+  warn signature    no code signature; sign the engine for helper installs
+
+summary: 5 ok, 5 warn, 0 fail
+```
+
+The checks are: platform, embedded or overridden catalog key, catalog load/verify, swiftDialog, console user, helper socket and daemon, state file, managed profile, `HOME`, and the engine code signature.
+
+`--json` prints the same data:
+
+```json
+{
+  "engine_version": "0.1.6",
+  "checks": [{ "name": "platform", "status": "ok", "detail": "macOS 15.3 aarch64" }],
+  "summary": { "ok": 1, "warn": 0, "fail": 0 }
+}
+```
 
 ## `install <app>`
 

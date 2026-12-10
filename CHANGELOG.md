@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `patch-engine doctor` (with `--json`): environment, catalog, dialog, console-user, helper, state, profile and code-signature diagnostics.
+
 ### Changed
 
 - The documentation site moved from mdBook to Astro Starlight, with a new landing page, grouped navigation, full-text search and dark mode.

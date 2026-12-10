@@ -374,6 +374,19 @@ fn effective_config(
 }
 
 #[cfg(target_os = "macos")]
+fn shortest_countdown(
+    ids: &[String],
+    rows: &[CheckRow],
+    profile: &Profile,
+    base: &PolicyConfig,
+) -> u64 {
+    ids.iter()
+        .map(|id| effective_config(profile, rows, id, base).countdown_seconds)
+        .min()
+        .unwrap_or(base.countdown_seconds)
+}
+
+#[cfg(target_os = "macos")]
 fn split_quiet(
     due_ids: &[String],
     rows: &[CheckRow],
@@ -524,11 +537,7 @@ async fn prompt_and_install(
     let selected = apps_for_ids(apps, ids)?;
 
     if countdown {
-        let countdown_seconds = ids
-            .iter()
-            .map(|id| effective_config(profile, rows, id, base_config).countdown_seconds)
-            .min()
-            .unwrap_or(base_config.countdown_seconds);
+        let countdown_seconds = shortest_countdown(ids, rows, profile, base_config);
         println!("countdown for {} update(s)", ids.len());
         if let Err(error) = patch_engine_macos::countdown(&prompt_apps, countdown_seconds) {
             state.fail(error.to_string());
@@ -1205,6 +1214,162 @@ mod tests {
         );
         assert_eq!(countdown, vec!["cap".to_string()]);
         assert_eq!(prompt, vec!["new".to_string()]);
+    }
+
+    #[test]
+    fn quiet_hours_are_evaluated_per_app() {
+        let now = at(12, 0);
+        let profile = Profile {
+            app_overrides: Some(std::collections::BTreeMap::from([(
+                "quiet".into(),
+                patch_engine_core::PolicyOverride {
+                    quiet_start_hour: Some(11),
+                    quiet_end_hour: Some(13),
+                    ..patch_engine_core::PolicyOverride::default()
+                },
+            )])),
+            ..Profile::default()
+        };
+        let rows = vec![
+            row("quiet", CheckStatus::Update, InstallMode::Install),
+            row("active", CheckStatus::Update, InstallMode::Install),
+        ];
+        let (quiet, active) = split_quiet(
+            &["quiet".to_string(), "active".to_string()],
+            &rows,
+            &now,
+            &profile,
+            &PolicyConfig::default(),
+        );
+        assert_eq!(quiet, vec!["quiet".to_string()]);
+        assert_eq!(active, vec!["active".to_string()]);
+    }
+
+    #[test]
+    fn split_countdown_uses_each_apps_override() {
+        let now = at(12, 0);
+        let mut state = State::default();
+        for id in ["strict", "relaxed"] {
+            state.apps.insert(
+                id.into(),
+                AppState {
+                    first_prompt_at: Some(now.timestamp().as_second()),
+                    ..AppState::default()
+                },
+            );
+        }
+        let profile = Profile {
+            app_overrides: Some(std::collections::BTreeMap::from([(
+                "strict".into(),
+                patch_engine_core::PolicyOverride {
+                    max_deferrals: Some(0),
+                    ..patch_engine_core::PolicyOverride::default()
+                },
+            )])),
+            ..Profile::default()
+        };
+        let rows = vec![
+            row("strict", CheckStatus::Update, InstallMode::Install),
+            row("relaxed", CheckStatus::Update, InstallMode::Install),
+        ];
+        let (countdown, prompt) = split_countdown(
+            &["strict".to_string(), "relaxed".to_string()],
+            &rows,
+            &state,
+            now.timestamp().as_second(),
+            &profile,
+            &PolicyConfig::default(),
+        );
+        assert_eq!(countdown, vec!["strict".to_string()]);
+        assert_eq!(prompt, vec!["relaxed".to_string()]);
+    }
+
+    #[test]
+    fn defer_due_uses_each_apps_override() {
+        let now = at(12, 0);
+        let profile = Profile {
+            app_overrides: Some(std::collections::BTreeMap::from([
+                (
+                    "strict".into(),
+                    patch_engine_core::PolicyOverride {
+                        max_deferrals: Some(0),
+                        ..patch_engine_core::PolicyOverride::default()
+                    },
+                ),
+                (
+                    "relaxed".into(),
+                    patch_engine_core::PolicyOverride {
+                        max_deferrals: Some(2),
+                        ..patch_engine_core::PolicyOverride::default()
+                    },
+                ),
+            ])),
+            ..Profile::default()
+        };
+        let rows = vec![
+            row("strict", CheckStatus::Update, InstallMode::Install),
+            row("relaxed", CheckStatus::Update, InstallMode::Install),
+        ];
+        let mut state = State::default();
+        let error = defer_due(
+            &mut state,
+            &["strict".to_string()],
+            &rows,
+            &now,
+            DeferChoice::Hour,
+            &profile,
+            &PolicyConfig::default(),
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("no deferrals left"));
+
+        defer_due(
+            &mut state,
+            &["relaxed".to_string()],
+            &rows,
+            &now,
+            DeferChoice::Hour,
+            &profile,
+            &PolicyConfig::default(),
+        )
+        .unwrap();
+        assert_eq!(state.apps.get("relaxed").unwrap().deferrals, 1);
+    }
+
+    #[test]
+    fn the_shortest_countdown_wins_for_a_shared_prompt() {
+        let profile = Profile {
+            app_overrides: Some(std::collections::BTreeMap::from([
+                (
+                    "slow".into(),
+                    patch_engine_core::PolicyOverride {
+                        countdown_seconds: Some(120),
+                        ..patch_engine_core::PolicyOverride::default()
+                    },
+                ),
+                (
+                    "fast".into(),
+                    patch_engine_core::PolicyOverride {
+                        countdown_seconds: Some(15),
+                        ..patch_engine_core::PolicyOverride::default()
+                    },
+                ),
+            ])),
+            ..Profile::default()
+        };
+        let rows = vec![
+            row("slow", CheckStatus::Update, InstallMode::Install),
+            row("fast", CheckStatus::Update, InstallMode::Install),
+        ];
+        assert_eq!(
+            shortest_countdown(
+                &["slow".to_string(), "fast".to_string()],
+                &rows,
+                &profile,
+                &PolicyConfig::default(),
+            ),
+            15
+        );
     }
 
     #[test]

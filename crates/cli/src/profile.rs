@@ -370,6 +370,59 @@ mod tests {
     }
 
     #[test]
+    fn matches_overrides_by_name_only_and_case_insensitively() {
+        let profile = Profile {
+            app_overrides: Some(BTreeMap::from([(
+                "Slack".into(),
+                PolicyOverride {
+                    max_deferrals: Some(1),
+                    ..PolicyOverride::default()
+                },
+            )])),
+            ..Profile::default()
+        };
+        let base = PolicyConfig::default();
+        let by_name = profile.policy_for(&app("com.tinyspeck.slackmacgap", "Slack"), &base);
+        assert_eq!(by_name.max_deferrals, 1);
+
+        let profile = Profile {
+            app_overrides: Some(BTreeMap::from([(
+                "SLACK".into(),
+                PolicyOverride {
+                    max_deferrals: Some(2),
+                    ..PolicyOverride::default()
+                },
+            )])),
+            ..Profile::default()
+        };
+        let by_id = profile.policy_for(&app("slack", "Slack for Enterprise"), &base);
+        let by_name = profile.policy_for(&app("com.tinyspeck.slackmacgap", "slack"), &base);
+        assert_eq!(by_id.max_deferrals, 2);
+        assert_eq!(by_name.max_deferrals, 2);
+    }
+
+    #[test]
+    fn zero_countdown_minutes_clamps_to_one_second() {
+        let mut dict = plist::Dictionary::new();
+        dict.insert("countdown_minutes".into(), plist::Value::from(0u64));
+        let mut slack = plist::Dictionary::new();
+        slack.insert("countdown_minutes".into(), plist::Value::from(0u64));
+        let mut overrides = plist::Dictionary::new();
+        overrides.insert("slack".into(), plist::Value::Dictionary(slack));
+        dict.insert("app_overrides".into(), plist::Value::Dictionary(overrides));
+        let profile = Profile::from_value(&plist::Value::Dictionary(dict)).unwrap();
+        assert_eq!(profile.policy.countdown_seconds, 1);
+        assert_eq!(
+            profile
+                .app_overrides
+                .as_ref()
+                .and_then(|overrides| overrides.get("slack"))
+                .and_then(|policy| policy.countdown_seconds),
+            Some(1)
+        );
+    }
+
+    #[test]
     fn matches_blocked_apps_by_id_or_name_case_insensitively() {
         let profile = Profile {
             blocked_apps: Some(vec!["Brave Browser".into(), "teamviewer".into()]),

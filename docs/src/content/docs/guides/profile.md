@@ -73,7 +73,7 @@ As a `.mobileconfig`, wrap the keys in a `PayloadContent` dictionary with `Paylo
 | `quiet_hours_start` | integer 0–23 | Quiet-hours start for this app |
 | `quiet_hours_end` | integer 0–23 | Quiet-hours end for this app |
 
-Missing fields fall back to the global policy. Matching is case-insensitive by id or name. An unknown key, an hour above 23 or a negative deadline fails the profile read instead of silently applying a partial override.
+Missing fields fall back to the global policy. Matching is case-insensitive by id or name. An unknown key, an hour above 23 or a negative deadline fails the profile read instead of silently applying a partial override. A key that matches no catalog app is ignored, so a typo falls back silently to the global policy. A `countdown_minutes` of zero is clamped to a one-second countdown.
 
 `plan --json` includes the effective `policy` on every app entry. `run` uses the effective policy for due checks, deferrals, quiet hours and the prompt. When one prompt covers apps with different countdowns, the shortest countdown applies; quiet hours are evaluated per app, so a quiet app can be skipped while an active one proceeds.
 

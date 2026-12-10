@@ -15,7 +15,8 @@ use patch_engine_core::check::{check_apps, CheckRow, CheckStatus};
 use patch_engine_core::{clock, policy, State};
 #[cfg(target_os = "macos")]
 use patch_engine_core::{
-    App, AppState, DeferChoice, InstallMode, PolicyConfig, RunOutcome, RunRecord,
+    App, AppHistoryEntry, AppOutcome, AppState, DeferChoice, InstallMode, PolicyConfig, RunOutcome,
+    RunRecord,
 };
 #[cfg(target_os = "macos")]
 use patch_engine_macos::{DialogSession, PromptApp, PromptChoice};
@@ -136,6 +137,15 @@ async fn run_macos(
 
     for row in blocked_skips(&rows) {
         println!("{}: blocked by the managed profile; skipping", row.app_name);
+        record_app_outcome(
+            &mut state,
+            &row.app_id,
+            &row.app_name,
+            now.timestamp().as_second(),
+            AppOutcome::Skipped,
+            None,
+            "blocked by profile",
+        );
     }
 
     for row in managed_skips(&rows) {
@@ -149,10 +159,28 @@ async fn run_macos(
         app_state.installed_version = row.installed.clone();
         app_state.latest_version = None;
         app_state.managed_by = Some(manager.to_string());
+        record_app_outcome(
+            &mut state,
+            &row.app_id,
+            &row.app_name,
+            now.timestamp().as_second(),
+            AppOutcome::Skipped,
+            None,
+            &format!("managed by {manager}"),
+        );
     }
 
     for row in update_only_skips(&rows) {
         println!("{}: update-only and not installed; skipping", row.app_name);
+        record_app_outcome(
+            &mut state,
+            &row.app_id,
+            &row.app_name,
+            now.timestamp().as_second(),
+            AppOutcome::Skipped,
+            None,
+            "update-only and not installed",
+        );
     }
 
     let now_unix = now.timestamp().as_second();
@@ -254,6 +282,15 @@ async fn run_macos(
     for id in &quiet_ids {
         if let Some(row) = rows.iter().find(|row| &row.app_id == id) {
             println!("{}: quiet hours; skipping", row.app_name);
+            record_app_outcome(
+                &mut state,
+                &row.app_id,
+                &row.app_name,
+                now.timestamp().as_second(),
+                AppOutcome::Skipped,
+                row.latest.clone(),
+                "quiet hours",
+            );
         }
     }
     if active_ids.is_empty() {
@@ -462,6 +499,28 @@ fn managed_skips(rows: &[CheckRow]) -> impl Iterator<Item = &CheckRow> {
 }
 
 #[cfg(target_os = "macos")]
+fn record_app_outcome(
+    state: &mut State,
+    id: &str,
+    name: &str,
+    at: i64,
+    outcome: AppOutcome,
+    version: Option<String>,
+    detail: &str,
+) {
+    state.record_app_outcome(
+        id,
+        AppHistoryEntry {
+            at,
+            app_name: Some(name.to_string()),
+            outcome,
+            version,
+            detail: Some(detail.to_string()),
+        },
+    );
+}
+
+#[cfg(target_os = "macos")]
 fn apps_for_rows<'a>(apps: &'a [App], rows: &[&CheckRow]) -> Result<Vec<&'a App>> {
     rows.iter()
         .map(|row| {
@@ -513,9 +572,38 @@ fn defer_due(
     }
     for id in ids {
         let config = effective_config(profile, rows, id, base);
-        let _ = policy::record_deferral(state.app_mut(id), now, choice, &config);
+        let recorded = policy::record_deferral(state.app_mut(id), now, choice, &config);
+        if recorded {
+            let name = rows
+                .iter()
+                .find(|row| &row.app_id == id)
+                .map(|row| row.app_name.as_str())
+                .unwrap_or(id);
+            let version = state
+                .apps
+                .get(id)
+                .and_then(|app| app.latest_version.clone());
+            record_app_outcome(
+                state,
+                id,
+                name,
+                now.timestamp().as_second(),
+                AppOutcome::Deferred,
+                version,
+                defer_detail(choice),
+            );
+        }
     }
     Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn defer_detail(choice: DeferChoice) -> &'static str {
+    match choice {
+        DeferChoice::Hour => "deferred one hour",
+        DeferChoice::FourHours => "deferred four hours",
+        DeferChoice::Tomorrow => "deferred until tomorrow",
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -584,6 +672,26 @@ async fn prompt_and_install(
             }
             PromptChoice::Cancelled => {
                 println!("update prompt was cancelled");
+                for id in ids {
+                    let name = rows
+                        .iter()
+                        .find(|row| &row.app_id == id)
+                        .map(|row| row.app_name.as_str())
+                        .unwrap_or(id);
+                    let version = state
+                        .apps
+                        .get(id)
+                        .and_then(|app| app.latest_version.clone());
+                    record_app_outcome(
+                        state,
+                        id,
+                        name,
+                        now.timestamp().as_second(),
+                        AppOutcome::Skipped,
+                        version,
+                        "prompt cancelled",
+                    );
+                }
                 state.save(state_path)?;
                 return Ok((0, 0));
             }
@@ -639,9 +747,24 @@ async fn install_apps(
                     app.name,
                     still_running.join(", ")
                 );
-                let app_state = state.app_mut(&app.id);
-                app_state.app_name = Some(app.name.clone());
-                app_state.last_error = Some(message.clone());
+                let latest = state
+                    .apps
+                    .get(&app.id)
+                    .and_then(|app| app.latest_version.clone());
+                {
+                    let app_state = state.app_mut(&app.id);
+                    app_state.app_name = Some(app.name.clone());
+                    app_state.last_error = Some(message.clone());
+                }
+                record_app_outcome(
+                    state,
+                    &app.id,
+                    &app.name,
+                    clock::now().timestamp().as_second(),
+                    AppOutcome::Failed,
+                    latest,
+                    &message,
+                );
                 state.save(state_path)?;
                 println!("{message}");
                 failed += 1;
@@ -651,22 +774,65 @@ async fn install_apps(
 
         match install_cmd::install_app(fetcher, app, user_mode).await {
             Ok(summary) if summary.installed => {
+                let latest = state
+                    .apps
+                    .get(&app.id)
+                    .and_then(|app| app.latest_version.clone());
                 state.completed(&app.id);
+                record_app_outcome(
+                    state,
+                    &app.id,
+                    &app.name,
+                    clock::now().timestamp().as_second(),
+                    AppOutcome::Installed,
+                    latest,
+                    &summary.message,
+                );
                 installed += 1;
                 println!("{}", summary.message);
             }
             Ok(summary) => {
-                let app_state = state.app_mut(&app.id);
-                app_state.app_name = Some(app.name.clone());
-                app_state.last_error = Some(summary.message.clone());
+                let latest = state
+                    .apps
+                    .get(&app.id)
+                    .and_then(|app| app.latest_version.clone());
+                {
+                    let app_state = state.app_mut(&app.id);
+                    app_state.app_name = Some(app.name.clone());
+                    app_state.last_error = Some(summary.message.clone());
+                }
+                record_app_outcome(
+                    state,
+                    &app.id,
+                    &app.name,
+                    clock::now().timestamp().as_second(),
+                    AppOutcome::Failed,
+                    latest,
+                    &summary.message,
+                );
                 failed += 1;
                 println!("{}", summary.message);
             }
             Err(error) => {
                 let message = format!("{}: {error}", app.name);
-                let app_state = state.app_mut(&app.id);
-                app_state.app_name = Some(app.name.clone());
-                app_state.last_error = Some(message.clone());
+                let latest = state
+                    .apps
+                    .get(&app.id)
+                    .and_then(|app| app.latest_version.clone());
+                {
+                    let app_state = state.app_mut(&app.id);
+                    app_state.app_name = Some(app.name.clone());
+                    app_state.last_error = Some(message.clone());
+                }
+                record_app_outcome(
+                    state,
+                    &app.id,
+                    &app.name,
+                    clock::now().timestamp().as_second(),
+                    AppOutcome::Failed,
+                    latest,
+                    &message,
+                );
                 failed += 1;
                 println!("error: {message}");
             }

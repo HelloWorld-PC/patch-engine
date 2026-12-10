@@ -78,6 +78,45 @@ pub struct RunRecord {
 /// How many run records are kept.
 pub const HISTORY_LIMIT: usize = 20;
 
+/// How many outcomes are kept per app.
+pub const APP_HISTORY_LIMIT: usize = 10;
+
+/// One per-app outcome.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AppOutcome {
+    Installed,
+    Failed,
+    Deferred,
+    Skipped,
+}
+
+impl AppOutcome {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Installed => "installed",
+            Self::Failed => "failed",
+            Self::Deferred => "deferred",
+            Self::Skipped => "skipped",
+        }
+    }
+}
+
+/// One bounded per-app history entry.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AppHistoryEntry {
+    /// Unix time when the outcome was recorded.
+    pub at: i64,
+    /// Display name, stored so status does not need the catalog.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app_name: Option<String>,
+    pub outcome: AppOutcome,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+}
+
 /// The complete state file.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct State {
@@ -93,6 +132,9 @@ pub struct State {
     /// The bounded history of completed runs, oldest first.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub history: Vec<RunRecord>,
+    /// Bounded per-app outcomes, oldest first.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub app_history: BTreeMap<String, Vec<AppHistoryEntry>>,
 }
 
 impl State {
@@ -157,6 +199,16 @@ impl State {
             self.history.drain(0..excess);
         }
     }
+
+    /// Append a per-app outcome, dropping the oldest entries past the limit.
+    pub fn record_app_outcome(&mut self, id: &str, entry: AppHistoryEntry) {
+        let history = self.app_history.entry(id.to_string()).or_default();
+        history.push(entry);
+        if history.len() > APP_HISTORY_LIMIT {
+            let excess = history.len() - APP_HISTORY_LIMIT;
+            history.drain(0..excess);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -198,10 +250,67 @@ mod tests {
     }
 
     #[test]
+    fn per_app_history_is_bounded() {
+        let mut state = State::default();
+        for at in 0..(APP_HISTORY_LIMIT as i64 + 2) {
+            state.record_app_outcome(
+                "slack",
+                AppHistoryEntry {
+                    at,
+                    app_name: Some("Slack".into()),
+                    outcome: AppOutcome::Installed,
+                    version: Some("1.0".into()),
+                    detail: None,
+                },
+            );
+        }
+        let history = state.app_history.get("slack").unwrap();
+        assert_eq!(history.len(), APP_HISTORY_LIMIT);
+        assert_eq!(history.first().map(|entry| entry.at), Some(2));
+    }
+
+    #[test]
+    fn history_is_kept_per_app() {
+        let mut state = State::default();
+        state.record_app_outcome(
+            "slack",
+            AppHistoryEntry {
+                at: 1,
+                app_name: Some("Slack".into()),
+                outcome: AppOutcome::Failed,
+                version: None,
+                detail: Some("network".into()),
+            },
+        );
+        state.record_app_outcome(
+            "chrome",
+            AppHistoryEntry {
+                at: 2,
+                app_name: Some("Chrome".into()),
+                outcome: AppOutcome::Deferred,
+                version: None,
+                detail: None,
+            },
+        );
+        assert_eq!(state.app_history["slack"].len(), 1);
+        assert_eq!(state.app_history["chrome"].len(), 1);
+    }
+
+    #[test]
     fn a_missing_file_is_a_fresh_state() {
         let path = temp_path("missing");
         assert_eq!(State::load(&path).unwrap(), State::default());
         assert!(!path.exists());
+    }
+
+    #[test]
+    fn old_state_without_app_history_loads() {
+        let path = temp_path("old-history");
+        std::fs::write(&path, r#"{"last_run":1700000000}"#).unwrap();
+        let state = State::load(&path).unwrap();
+        assert_eq!(state.last_run, Some(1_700_000_000));
+        assert!(state.app_history.is_empty());
+        std::fs::remove_file(path).unwrap();
     }
 
     #[test]

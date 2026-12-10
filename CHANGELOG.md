@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Bounded per-app history (`app_history`, 10 entries per app) for installed, failed, deferred and skipped outcomes, shown by `status` and `status --json`.
 - Per-app `app_overrides` profile policy for deferrals, deadline, countdown and quiet hours, with the effective policy in `plan --json`.
 - `managed_by` catalog entries for MDM, App Store and softwareupdate apps: `check` reports the manager, `plan`/`run` skip them, `install` refuses, and `status --json` lists them under `managed_apps`.
 - `blocked_apps` profile deny list: `check` reports blocked rows, `plan` shows the block, `run` skips the app, and `install` refuses it. Matching is case-insensitive by id or display name and a malformed value fails closed.

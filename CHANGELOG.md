@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Data boundary, private catalog and pilot demo guides; the Jamf Now guide is marked verified.
+
 - `check --user-mode` reports pkg entries outside `/Applications` (Java, Node, Python) as not installed instead of error rows.
 - A runtime `--catalog-key` for builds without an embedded key (such as `cargo install`); release binaries with an embedded key reject it.
 

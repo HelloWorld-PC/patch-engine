@@ -46,9 +46,17 @@ enum Command {
     /// Check installed apps against the latest catalog versions
     Check,
     /// Show what run would do without prompting or installing
-    Plan,
+    Plan {
+        /// Only consider this app id or name; repeatable
+        #[arg(long = "app", value_name = "ID")]
+        app: Vec<String>,
+    },
     /// Prompt for and install all pending updates
-    Run,
+    Run {
+        /// Only consider this app id or name; repeatable
+        #[arg(long = "app", value_name = "ID")]
+        app: Vec<String>,
+    },
     /// Report the last run as JSON for Jamf Extension Attributes
     Status {
         /// Print the protocol JSON
@@ -118,15 +126,15 @@ async fn run(cli: Cli) -> Result<()> {
             )
             .await
         }
-        Command::Plan => {
+        Command::Plan { app } => {
             #[cfg(debug_assertions)]
             let catalog_key = cli.catalog_key.as_deref();
             #[cfg(not(debug_assertions))]
             let catalog_key: Option<&std::path::Path> = None;
 
-            run_cmd::plan(cli.catalog.as_deref(), cli.user_mode, catalog_key).await
+            run_cmd::plan(cli.catalog.as_deref(), cli.user_mode, catalog_key, &app).await
         }
-        Command::Run => {
+        Command::Run { app } => {
             #[cfg(debug_assertions)]
             let catalog_key = cli.catalog_key.as_deref();
             #[cfg(not(debug_assertions))]
@@ -137,6 +145,7 @@ async fn run(cli: Cli) -> Result<()> {
                 cli.user_mode,
                 cli.dry_run,
                 catalog_key,
+                &app,
             )
             .await
         }

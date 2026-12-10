@@ -47,7 +47,7 @@ Do **not** set the variable to the committed development key. `scripts/release-b
 
 ## 3. Sign the release catalog
 
-After the release PR merges, sign a copy of the catalog with the release key:
+After the release tag exists, sign a copy of the catalog with the release key:
 
 ```sh
 scripts/release-catalog-sign.sh \
@@ -59,6 +59,22 @@ scripts/release-catalog-sign.sh \
 The script builds `dist/catalog.json`, verifies it against the release public key and prints its SHA-256. The committed `catalog/catalog.json` stays the development catalog; the release copy is separate.
 
 Publish `dist/catalog.json` at the `catalog_url` your managed profile uses. The daily refresh keeps producing the development catalog; release clients use the release-signed URL.
+
+### A stable URL on the release
+
+The simplest stable URL is a release asset:
+
+```sh
+gh release upload vX.Y.Z dist/catalog.json --repo HelloWorld-PC/patch-engine
+```
+
+Then set the profile `catalog_url` to:
+
+```text
+https://github.com/HelloWorld-PC/patch-engine/releases/latest/download/catalog.json
+```
+
+`latest` always points at the newest release, and the asset is the release-signed manifest.
 
 ## 4. Verify end to end
 

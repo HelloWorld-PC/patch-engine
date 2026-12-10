@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `install_mode = "update_only"` catalog entries: update an installed app but never install it when absent. `check`/`plan` JSON report the mode, `plan` and `run` show the skip, and `install` refuses the app.
+
 ## [0.1.8] - 2026-12-10
 
 ### Added

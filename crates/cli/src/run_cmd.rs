@@ -14,7 +14,9 @@ use patch_engine_core::check::{check_apps, CheckRow, CheckStatus};
 #[cfg(target_os = "macos")]
 use patch_engine_core::{clock, policy, State};
 #[cfg(target_os = "macos")]
-use patch_engine_core::{App, AppState, DeferChoice, PolicyConfig, RunOutcome, RunRecord};
+use patch_engine_core::{
+    App, AppState, DeferChoice, InstallMode, PolicyConfig, RunOutcome, RunRecord,
+};
 #[cfg(target_os = "macos")]
 use patch_engine_macos::{DialogSession, PromptApp, PromptChoice};
 
@@ -131,6 +133,10 @@ async fn run_macos(
     state.last_run = Some(now.timestamp().as_second());
     state.last_error = None;
     prune_state(&mut state, &rows);
+
+    for row in rows.iter().filter(|row| row.is_update_only_absent()) {
+        println!("{}: update-only and not installed; skipping", row.app_name);
+    }
 
     let now_unix = now.timestamp().as_second();
     let pending: Vec<&CheckRow> = rows.iter().filter(|row| row.needs_update()).collect();
@@ -595,6 +601,7 @@ struct PlanApp {
     app_name: String,
     installed: Option<String>,
     latest: Option<String>,
+    install_mode: InstallMode,
     action: PlanAction,
     detail: String,
     defer_until: Option<i64>,
@@ -607,6 +614,7 @@ enum PlanAction {
     InstallSilently,
     SkipQuietHours,
     SkipFocus,
+    SkipUpdateOnly,
     Deferred,
     Countdown,
     Prompt,
@@ -625,25 +633,38 @@ fn build_plan(
     let console = patch_engine_macos::console_user()?;
     let suppression = patch_engine_macos::prompt_suppression()?;
     let mut entries = Vec::new();
-    for row in rows.iter().filter(|row| row.needs_update()) {
+    for row in rows
+        .iter()
+        .filter(|row| row.needs_update() || row.is_update_only_absent())
+    {
         let app_state = state.apps.get(&row.app_id);
-        let running = match apps.iter().find(|app| app.id == row.app_id) {
-            Some(app) => !patch_engine_macos::blocking_running(app)?.is_empty(),
-            None => false,
+        let update_only_absent = row.is_update_only_absent();
+        let running = if update_only_absent {
+            false
+        } else {
+            match apps.iter().find(|app| app.id == row.app_id) {
+                Some(app) => !patch_engine_macos::blocking_running(app)?.is_empty(),
+                None => false,
+            }
         };
-        let (action, detail) = plan_action(
-            app_state,
-            now,
-            config,
-            console.is_some(),
-            suppression.is_some(),
-            running,
-        );
+        let (action, detail) = if update_only_absent {
+            (PlanAction::SkipUpdateOnly, "not installed".into())
+        } else {
+            plan_action(
+                app_state,
+                now,
+                config,
+                console.is_some(),
+                suppression.is_some(),
+                running,
+            )
+        };
         entries.push(PlanApp {
             app_id: row.app_id.clone(),
             app_name: row.app_name.clone(),
             installed: row.installed.clone(),
             latest: row.latest.clone(),
+            install_mode: row.install_mode,
             action,
             detail,
             defer_until: app_state.and_then(|app| app.defer_until),
@@ -715,6 +736,7 @@ fn human_action(app: &PlanApp) -> String {
     match app.action {
         PlanAction::InstallSilently => format!("install silently ({})", app.detail),
         PlanAction::SkipQuietHours | PlanAction::SkipFocus => format!("skip: {}", app.detail),
+        PlanAction::SkipUpdateOnly => "skip: update only, not installed".into(),
         PlanAction::Deferred => format!("deferred {}", app.detail),
         PlanAction::Countdown => "countdown".into(),
         PlanAction::Prompt => format!("prompt ({})", app.detail),
@@ -1037,6 +1059,7 @@ mod tests {
                 installed: Some("1.0".into()),
                 latest: Some("1.0".into()),
                 status: CheckStatus::UpToDate,
+                install_mode: InstallMode::Install,
                 error: None,
             },
             CheckRow {
@@ -1045,6 +1068,7 @@ mod tests {
                 installed: Some("1.0".into()),
                 latest: Some("2.0".into()),
                 status: CheckStatus::Update,
+                install_mode: InstallMode::Install,
                 error: None,
             },
         ];

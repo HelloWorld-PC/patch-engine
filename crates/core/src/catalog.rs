@@ -17,6 +17,9 @@ pub struct App {
     pub version_source: VersionSource,
     pub download_url: DownloadUrls,
     pub installer_type: InstallerType,
+    /// Whether the app may be installed when absent. Defaults to `install`.
+    #[serde(default, skip_serializing_if = "is_install_mode_default")]
+    pub install_mode: InstallMode,
     pub expected_team_id: String,
     /// Which Info.plist version to compare. Defaults to the short version.
     #[serde(default, skip_serializing_if = "is_short_installed_version")]
@@ -176,6 +179,30 @@ impl InstallerType {
     }
 }
 
+/// Whether a catalog app may be installed on a Mac that does not have it.
+///
+/// `update_only` entries are updated when present but never installed on a
+/// clean Mac. This models the "allowed only where already installed" class in
+/// an IT app matrix.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum InstallMode {
+    /// Install when absent, update when present.
+    #[default]
+    Install,
+    /// Update when present, never install when absent.
+    UpdateOnly,
+}
+
+impl InstallMode {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Install => "install",
+            Self::UpdateOnly => "update_only",
+        }
+    }
+}
+
 /// Download URLs, one per architecture. `universal` is the fallback.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DownloadUrls {
@@ -222,6 +249,10 @@ fn non_empty(value: Option<&str>) -> Option<&str> {
 
 fn is_short_installed_version(value: &InstalledVersionKey) -> bool {
     *value == InstalledVersionKey::Short
+}
+
+fn is_install_mode_default(value: &InstallMode) -> bool {
+    *value == InstallMode::Install
 }
 
 fn is_false(value: &bool) -> bool {
@@ -400,6 +431,7 @@ mod tests {
         assert_eq!(app.id, "slack");
         assert_eq!(app.bundle_id, "com.tinyspeck.slackmacgap");
         assert_eq!(app.installer_type, InstallerType::Pkg);
+        assert_eq!(app.install_mode, InstallMode::Install);
         assert_eq!(app.expected_team_id, "BQR82RBBHL");
         assert_eq!(app.blocking_processes, ["Slack"]);
         assert_eq!(app.min_os.as_deref(), Some("15.0"));
@@ -416,6 +448,28 @@ mod tests {
                 body: None,
             }
         );
+    }
+
+    #[test]
+    fn parses_update_only_install_mode() {
+        let entry = FULL_ENTRY.replace(
+            "min_os = \"15.0\"",
+            "min_os = \"15.0\"\n        install_mode = \"update_only\"",
+        );
+        let app: App = toml::from_str(&entry).unwrap();
+        assert_eq!(app.install_mode, InstallMode::UpdateOnly);
+        assert_eq!(app.install_mode.as_str(), "update_only");
+        let json = serde_json::to_value(&app).unwrap();
+        assert_eq!(json["install_mode"], "update_only");
+    }
+
+    #[test]
+    fn rejects_an_unknown_install_mode() {
+        let entry = FULL_ENTRY.replace(
+            "min_os = \"15.0\"",
+            "min_os = \"15.0\"\n        install_mode = \"sometimes\"",
+        );
+        assert!(toml::from_str::<App>(&entry).is_err());
     }
 
     #[test]

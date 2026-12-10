@@ -35,6 +35,7 @@ json_pointer = "/version"
 | `bundle_id` | yes | The app's bundle identifier |
 | `install_path` | yes | Absolute path to the `.app`, normally under `/Applications`; must not contain `..` |
 | `installer_type` | yes | One of `dmg`, `pkg`, `zip`, `pkg_in_dmg` |
+| `install_mode` | no | `install` (default) or `update_only`; see [Update-only entries](#update-only-entries) |
 | `expected_team_id` | yes | Apple Team ID the app must be signed with |
 | `installed_version_key` | no | `short` (default), `bundle`, `node`, `python` or `java`; see [Installed version](#installed-version) |
 | `sha256` | no | Expected SHA-256 of the downloaded file, 64 hex characters |
@@ -48,6 +49,28 @@ json_pointer = "/version"
 :::note[`min_os` is parsed, not enforced]
 The field is validated and carried in the manifest, but the installer does not yet refuse an app below the minimum macOS version. It is reserved for a later enforcement pass.
 :::
+
+## Update-only entries
+
+Some apps are allowed only where they are already installed: Office, OneDrive, Docker Desktop and licensed tools. Set:
+
+```toml
+install_mode = "update_only"
+```
+
+The default is `install`.
+
+| Command | Behaviour for an absent update-only app |
+| --- | --- |
+| `check` | Reports `not installed (update only)` instead of a plain missing app |
+| `check --json` | Includes `"install_mode": "update_only"`; the summary counts it in `update_only_not_installed` |
+| `plan` | Shows `skip: update only, not installed`; the entry never becomes an install action |
+| `run` | Prints that it is skipping the app and never downloads it |
+| `install <app>` | Refuses with a clear error instead of installing |
+
+When the app **is** installed, an out-of-date version updates normally, and `plan --json` reports `"install_mode": "update_only"` either way. An unknown value fails `catalog build` rather than silently defaulting.
+
+This is catalog data, not an MDM replacement: Jamf or another MDM still decides which Macs may have the app at all.
 
 ## Download URLs
 

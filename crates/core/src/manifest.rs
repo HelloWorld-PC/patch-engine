@@ -347,6 +347,7 @@ mod tests {
                 ..DownloadUrls::default()
             },
             installer_type: InstallerType::Dmg,
+            install_mode: Default::default(),
             expected_team_id: "BQR82RBBHL".into(),
             installed_version_key: Default::default(),
             sha256: None,

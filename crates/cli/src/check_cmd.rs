@@ -42,16 +42,22 @@ fn print_json(rows: &[CheckRow]) -> Result<()> {
                 "installed": row.installed,
                 "latest": row.latest,
                 "status": row.status.to_string(),
+                "install_mode": row.install_mode.as_str(),
                 "error": row.error,
             })
         })
         .collect::<Vec<_>>();
     let count = |status: CheckStatus| rows.iter().filter(|row| row.status == status).count();
+    let update_only_absent = rows
+        .iter()
+        .filter(|row| row.is_update_only_absent())
+        .count();
     let value = serde_json::json!({
         "apps": apps,
         "summary": {
             "update": count(CheckStatus::Update),
             "not_installed": count(CheckStatus::NotInstalled),
+            "update_only_not_installed": update_only_absent,
             "up_to_date": count(CheckStatus::UpToDate),
             "error": count(CheckStatus::Error),
         }
@@ -124,7 +130,7 @@ fn print_rows(rows: &[CheckRow]) {
             row.app_name,
             display_version(&row.installed),
             display_version(&row.latest),
-            row.status,
+            display_status(row),
             name_width = name_width,
             installed_width = installed_width,
             latest_width = latest_width
@@ -162,6 +168,14 @@ fn print_rows(rows: &[CheckRow]) {
 
 fn display_version(value: &Option<String>) -> &str {
     value.as_deref().unwrap_or("-")
+}
+
+fn display_status(row: &CheckRow) -> String {
+    if row.is_update_only_absent() {
+        "not installed (update only)".into()
+    } else {
+        row.status.to_string()
+    }
 }
 
 #[cfg(all(test, target_os = "macos"))]

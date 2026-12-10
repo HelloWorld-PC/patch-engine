@@ -14,10 +14,17 @@ pub async fn run(
     json: bool,
 ) -> Result<()> {
     let (manifest, fetcher) = catalog_load::load(source, catalog_key).await?;
-    let rows = check_apps(&manifest.apps, &fetcher, |app| {
+    #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
+    let mut rows = check_apps(&manifest.apps, &fetcher, |app| {
         installed_version(app, user_mode)
     })
     .await;
+
+    #[cfg(target_os = "macos")]
+    {
+        let profile = crate::profile::Profile::load()?;
+        profile.mark_blocked(&mut rows);
+    }
     if json {
         print_json(&rows)?;
     } else {
@@ -64,6 +71,7 @@ fn json_report(rows: &[CheckRow]) -> serde_json::Value {
             "update": count(CheckStatus::Update),
             "not_installed": count(CheckStatus::NotInstalled) - update_only_absent,
             "update_only_not_installed": update_only_absent,
+            "blocked": count(CheckStatus::Blocked),
             "up_to_date": count(CheckStatus::UpToDate),
             "error": count(CheckStatus::Error),
         }
@@ -159,6 +167,10 @@ fn print_rows(rows: &[CheckRow]) {
         .iter()
         .filter(|row| row.status == CheckStatus::UpToDate)
         .count();
+    let blocked = rows
+        .iter()
+        .filter(|row| row.status == CheckStatus::Blocked)
+        .count();
     let errors = rows
         .iter()
         .filter(|row| row.status == CheckStatus::Error)
@@ -166,7 +178,7 @@ fn print_rows(rows: &[CheckRow]) {
 
     println!();
     println!(
-        "{updates} update, {not_installed} not installed, {up_to_date} up to date, {errors} error(s)"
+        "{updates} update, {not_installed} not installed, {blocked} blocked, {up_to_date} up to date, {errors} error(s)"
     );
 }
 
@@ -248,5 +260,16 @@ mod output_tests {
         assert_eq!(report["summary"]["not_installed"], 1);
         assert_eq!(report["summary"]["update_only_not_installed"], 1);
         assert_eq!(report["apps"][0]["install_mode"], "update_only");
+    }
+
+    #[test]
+    fn blocked_apps_are_counted_and_shown_as_blocked() {
+        let rows = [
+            row("brave", CheckStatus::Blocked, InstallMode::Install),
+            row("slack", CheckStatus::Update, InstallMode::Install),
+        ];
+        let report = json_report(&rows);
+        assert_eq!(report["summary"]["blocked"], 1);
+        assert_eq!(display_status(&rows[0]), "blocked");
     }
 }

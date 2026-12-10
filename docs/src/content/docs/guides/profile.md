@@ -17,9 +17,10 @@ The profile is optional. Missing keys keep their defaults.
 | `quiet_hours_start` | integer 0–23 | `19` | Quiet-hours start (local time) |
 | `quiet_hours_end` | integer 0–23 | `8` | Quiet-hours end (local time) |
 | `allowed_apps` | array of strings | all | Catalog ids or names to manage |
+| `blocked_apps` | array of strings | none | Catalog ids or names the engine must refuse |
 | `catalog_url` | string | CLI default | Signed manifest URL used by `run` |
 
-`allowed_apps` matches ids or display names, case-insensitively. `catalog_url` is used only when `--catalog` is omitted; an explicitly passed `--catalog` wins.
+`allowed_apps` and `blocked_apps` match ids or display names, case-insensitively. A blocked app always wins over an allowed one. `catalog_url` is used only when `--catalog` is omitted; an explicitly passed `--catalog` wins.
 
 ## Example payload
 
@@ -31,11 +32,22 @@ The profile is optional. Missing keys keep their defaults.
 <key>quiet_hours_end</key><integer>7</integer>
 <key>allowed_apps</key>
 <array><string>slack</string><string>chrome</string></array>
+<key>blocked_apps</key>
+<array><string>Brave Browser</string><string>teamviewer</string></array>
 <key>catalog_url</key>
 <string>https://example.com/catalog.json</string>
 ```
 
 As a `.mobileconfig`, wrap the keys in a `PayloadContent` dictionary with `PayloadType` `com.helloworldpc.patch-engine` and a unique `PayloadIdentifier`.
+
+## Blocked apps
+
+`blocked_apps` is a defence-in-depth deny list for apps that must never be installed or updated by the engine, even if the signed catalog contains them.
+
+- Matching is case-insensitive by catalog id or display name.
+- `plan` shows the app as `blocked`; `run` prints the skip; `install <app>` refuses with a clear error.
+- A malformed value fails the profile read instead of silently disabling the list.
+- Jamf or another MDM remains the primary block. This list protects against a mis-scoped blueprint or a stale catalog.
 
 ## How precedence works
 
@@ -43,7 +55,7 @@ As a `.mobileconfig`, wrap the keys in a `PayloadContent` dictionary with `Paylo
 2. The profile wins over built-in defaults.
 3. A missing profile means all defaults.
 
-`run` and `plan` apply the policy and filter the catalog to `allowed_apps`. `check`, `install` and `status` read the catalog but do not apply the prompt policy.
+`run` and `plan` apply the policy and filter the catalog to `allowed_apps`. `install` and `run` refuse anything in `blocked_apps`; `plan` shows it as blocked and `run` skips it. `check` also marks blocked rows. `status` reads state but does not apply the prompt policy.
 
 ## Deploying with Jamf
 

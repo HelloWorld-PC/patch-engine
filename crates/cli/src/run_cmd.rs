@@ -95,22 +95,19 @@ async fn run_macos(
         None => profile.catalog_url.as_deref().unwrap_or("catalog"),
     };
     let (mut manifest, fetcher) = catalog_load::load(source, catalog_key).await?;
-    if let Some(allowed) = &profile.allowed_apps {
-        manifest.apps.retain(|app| {
-            allowed
-                .iter()
-                .any(|id| id.eq_ignore_ascii_case(&app.id) || id.eq_ignore_ascii_case(&app.name))
-        });
+    if profile.allowed_apps.is_some() {
+        manifest.apps.retain(|app| profile.allows(app));
     }
     retain_apps(&mut manifest, apps)?;
     let now = clock::now();
     let config = profile.policy.with_env_overrides();
     let state_path = patch_engine_macos::state_path()?;
     let mut state = State::load(&state_path)?;
-    let rows = check_apps(&manifest.apps, &fetcher, |app| {
+    let mut rows = check_apps(&manifest.apps, &fetcher, |app| {
         patch_engine_macos::installed_version(app, user_mode)
     })
     .await;
+    profile.mark_blocked(&mut rows);
 
     if dry_run {
         let report = build_plan(
@@ -133,6 +130,10 @@ async fn run_macos(
     state.last_run = Some(now.timestamp().as_second());
     state.last_error = None;
     prune_state(&mut state, &rows);
+
+    for row in blocked_skips(&rows) {
+        println!("{}: blocked by the managed profile; skipping", row.app_name);
+    }
 
     for row in update_only_skips(&rows) {
         println!("{}: update-only and not installed; skipping", row.app_name);
@@ -369,6 +370,11 @@ fn prune_state(state: &mut State, rows: &[CheckRow]) {
 #[cfg(target_os = "macos")]
 fn update_only_skips(rows: &[CheckRow]) -> impl Iterator<Item = &CheckRow> {
     rows.iter().filter(|row| row.is_update_only_absent())
+}
+
+#[cfg(target_os = "macos")]
+fn blocked_skips(rows: &[CheckRow]) -> impl Iterator<Item = &CheckRow> {
+    rows.iter().filter(|row| row.status == CheckStatus::Blocked)
 }
 
 #[cfg(target_os = "macos")]
@@ -620,6 +626,7 @@ enum PlanAction {
     SkipQuietHours,
     SkipFocus,
     SkipUpdateOnly,
+    Blocked,
     Deferred,
     Countdown,
     Prompt,
@@ -636,13 +643,13 @@ fn plan_entries(
     suppressed: bool,
 ) -> Result<Vec<PlanApp>> {
     let mut entries = Vec::new();
-    for row in rows
-        .iter()
-        .filter(|row| row.needs_update() || row.is_update_only_absent())
-    {
+    for row in rows.iter().filter(|row| {
+        row.needs_update() || row.is_update_only_absent() || row.status == CheckStatus::Blocked
+    }) {
         let app_state = state.apps.get(&row.app_id);
+        let blocked = row.status == CheckStatus::Blocked;
         let update_only_absent = row.is_update_only_absent();
-        let running = if update_only_absent {
+        let running = if update_only_absent || blocked {
             false
         } else {
             match apps.iter().find(|app| app.id == row.app_id) {
@@ -650,7 +657,9 @@ fn plan_entries(
                 None => false,
             }
         };
-        let (action, detail) = if update_only_absent {
+        let (action, detail) = if blocked {
+            (PlanAction::Blocked, "managed profile deny list".into())
+        } else if update_only_absent {
             (PlanAction::SkipUpdateOnly, "not installed".into())
         } else {
             plan_action(app_state, now, config, has_console, suppressed, running)
@@ -757,6 +766,7 @@ fn human_action(app: &PlanApp) -> String {
         PlanAction::InstallSilently => format!("install silently ({})", app.detail),
         PlanAction::SkipQuietHours | PlanAction::SkipFocus => format!("skip: {}", app.detail),
         PlanAction::SkipUpdateOnly => "skip: update only, not installed".into(),
+        PlanAction::Blocked => "blocked: managed profile deny list".into(),
         PlanAction::Deferred => format!("deferred {}", app.detail),
         PlanAction::Countdown => "countdown".into(),
         PlanAction::Prompt => format!("prompt ({})", app.detail),
@@ -1163,5 +1173,40 @@ mod tests {
             .map(|row| row.app_id.as_str())
             .collect();
         assert_eq!(skipped, vec!["office"]);
+    }
+
+    #[test]
+    fn a_blocked_app_is_visible_in_the_plan_but_never_scheduled() {
+        let now = at(12, 0);
+        let rows = vec![
+            row("brave", CheckStatus::Blocked, InstallMode::Install),
+            row("slack", CheckStatus::UpToDate, InstallMode::Install),
+        ];
+        assert!(!rows[0].needs_update());
+        let entries = plan_entries(
+            &[],
+            &rows,
+            &State::default(),
+            &now,
+            &PolicyConfig::default(),
+            true,
+            false,
+        )
+        .unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].app_id, "brave");
+        assert_eq!(entries[0].action, PlanAction::Blocked);
+    }
+
+    #[test]
+    fn blocked_rows_are_reported_as_skips() {
+        let rows = vec![
+            row("brave", CheckStatus::Blocked, InstallMode::Install),
+            row("office", CheckStatus::NotInstalled, InstallMode::UpdateOnly),
+        ];
+        let blocked: Vec<&str> = blocked_skips(&rows)
+            .map(|row| row.app_id.as_str())
+            .collect();
+        assert_eq!(blocked, vec!["brave"]);
     }
 }

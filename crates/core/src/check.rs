@@ -19,6 +19,7 @@ pub enum CheckStatus {
     UpToDate,
     Update,
     NotInstalled,
+    Blocked,
     Error,
 }
 
@@ -28,6 +29,7 @@ impl fmt::Display for CheckStatus {
             Self::UpToDate => "up-to-date",
             Self::Update => "update",
             Self::NotInstalled => "not installed",
+            Self::Blocked => "blocked",
             Self::Error => "error",
         })
     }
@@ -54,7 +56,7 @@ impl CheckRow {
         match self.status {
             CheckStatus::Update => true,
             CheckStatus::NotInstalled => self.install_mode == InstallMode::Install,
-            CheckStatus::UpToDate | CheckStatus::Error => false,
+            CheckStatus::UpToDate | CheckStatus::Blocked | CheckStatus::Error => false,
         }
     }
 
@@ -236,5 +238,13 @@ mod tests {
         );
         assert_eq!(row.status, CheckStatus::Error);
         assert_eq!(row.error.as_deref(), Some("https://example.com: HTTP 503"));
+    }
+
+    #[test]
+    fn blocked_rows_are_not_scheduled() {
+        let mut row = evaluate(&app(), Some("1.2.3".into()), Ok("1.2.4".into()));
+        row.status = CheckStatus::Blocked;
+        assert!(!row.needs_update());
+        assert!(!row.is_update_only_absent());
     }
 }

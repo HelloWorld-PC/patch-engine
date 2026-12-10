@@ -76,6 +76,15 @@ impl Profile {
         })
     }
 
+    /// Whether `allowed_apps` permits this app. A missing list allows everything.
+    pub fn allows(&self, app: &App) -> bool {
+        self.allowed_apps.as_ref().is_none_or(|apps| {
+            apps.iter().any(|allowed| {
+                allowed.eq_ignore_ascii_case(&app.id) || allowed.eq_ignore_ascii_case(&app.name)
+            })
+        })
+    }
+
     /// Whether the profile blocks this app by id or display name.
     pub fn blocks(&self, app: &App) -> bool {
         self.blocks_id_name(&app.id, &app.name)
@@ -239,14 +248,45 @@ mod tests {
         assert!(profile.blocks_id_name("café", "CAFÉ"));
     }
 
+    fn app(id: &str, name: &str) -> App {
+        serde_json::from_str(&format!(
+            r#"{{
+              "id": "{id}",
+              "name": "{name}",
+              "bundle_id": "com.example.{id}",
+              "install_path": "/Applications/{name}.app",
+              "installer_type": "pkg",
+              "expected_team_id": "X",
+              "download_url": {{ "universal": "https://example.com/{id}.pkg" }},
+              "version_source": {{ "type": "fixed_url", "url": "https://example.com/{id}.pkg" }}
+            }}"#
+        ))
+        .unwrap()
+    }
+
     #[test]
-    fn blocked_wins_over_allowed() {
+    fn allowed_and_blocked_both_match_but_block_wins() {
         let profile = Profile {
             allowed_apps: Some(vec!["brave".into()]),
             blocked_apps: Some(vec!["Brave Browser".into()]),
             ..Profile::default()
         };
-        assert!(profile.blocks_id_name("brave", "Brave Browser"));
+        let app = app("brave", "Brave Browser");
+        assert!(profile.allows(&app));
+        assert!(profile.blocks(&app));
+
+        let mut rows = vec![CheckRow {
+            app_id: app.id.clone(),
+            app_name: app.name.clone(),
+            installed: Some("1.0".into()),
+            latest: Some("2.0".into()),
+            status: CheckStatus::Update,
+            install_mode: patch_engine_core::InstallMode::Install,
+            error: None,
+        }];
+        profile.mark_blocked(&mut rows);
+        assert_eq!(rows[0].status, CheckStatus::Blocked);
+        assert!(!rows[0].needs_update());
     }
 
     #[test]

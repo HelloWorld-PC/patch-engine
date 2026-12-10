@@ -95,12 +95,8 @@ async fn run_macos(
         None => profile.catalog_url.as_deref().unwrap_or("catalog"),
     };
     let (mut manifest, fetcher) = catalog_load::load(source, catalog_key).await?;
-    if let Some(allowed) = &profile.allowed_apps {
-        manifest.apps.retain(|app| {
-            allowed
-                .iter()
-                .any(|id| id.eq_ignore_ascii_case(&app.id) || id.eq_ignore_ascii_case(&app.name))
-        });
+    if profile.allowed_apps.is_some() {
+        manifest.apps.retain(|app| profile.allows(app));
     }
     retain_apps(&mut manifest, apps)?;
     let now = clock::now();

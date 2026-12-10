@@ -21,6 +21,7 @@ use patch_engine_core::{
 use patch_engine_macos::{DialogSession, PromptApp, PromptChoice};
 
 #[cfg(target_os = "macos")]
+use crate::profile::Profile;
 use crate::{catalog_load, install_cmd};
 
 pub async fn run(
@@ -115,6 +116,7 @@ async fn run_macos(
             &rows,
             &state,
             &now,
+            &profile,
             &config,
             &state_path,
             user_mode,
@@ -193,7 +195,8 @@ async fn run_macos(
         app_state.app_name = Some(row.app_name.clone());
         app_state.installed_version = row.installed.clone();
         app_state.latest_version = row.latest.clone();
-        if policy::is_due(app_state, now.timestamp().as_second(), &config) {
+        let app_config = profile.policy_for_id_name(&row.app_id, &row.app_name, &config);
+        if policy::is_due(app_state, now.timestamp().as_second(), &app_config) {
             due_ids.push(row.app_id.clone());
         }
     }
@@ -246,11 +249,13 @@ async fn run_macos(
         return Ok(());
     }
 
-    if policy::is_quiet_hours(&now, &config) {
-        println!(
-            "quiet hours active ({}:00-{}:00); skipping this run",
-            config.quiet_start_hour, config.quiet_end_hour
-        );
+    let (quiet_ids, active_ids) = split_quiet(&due_ids, &rows, &now, &profile, &config);
+    for id in &quiet_ids {
+        if let Some(row) = rows.iter().find(|row| &row.app_id == id) {
+            println!("{}: quiet hours; skipping", row.app_name);
+        }
+    }
+    if active_ids.is_empty() {
         state.record_run(run_record(
             now_unix,
             RunOutcome::Skipped,
@@ -275,8 +280,14 @@ async fn run_macos(
         return Ok(());
     }
 
-    let (countdown_ids, prompt_ids) =
-        split_countdown(&due_ids, &state, now.timestamp().as_second(), &config);
+    let (countdown_ids, prompt_ids) = split_countdown(
+        &active_ids,
+        &rows,
+        &state,
+        now.timestamp().as_second(),
+        &profile,
+        &config,
+    );
 
     let mut installed = 0;
     let mut failed = 0;
@@ -289,6 +300,7 @@ async fn run_macos(
             &countdown_ids,
             true,
             &now,
+            &profile,
             &config,
             user_mode,
             &state_path,
@@ -306,6 +318,7 @@ async fn run_macos(
             &prompt_ids,
             false,
             &now,
+            &profile,
             &config,
             user_mode,
             &state_path,
@@ -345,19 +358,58 @@ fn run_record(
 }
 
 #[cfg(target_os = "macos")]
+fn effective_config(
+    profile: &Profile,
+    rows: &[CheckRow],
+    id: &str,
+    base: &PolicyConfig,
+) -> PolicyConfig {
+    let name = rows
+        .iter()
+        .find(|row| row.app_id == id)
+        .map(|row| row.app_name.as_str())
+        .unwrap_or("");
+    profile.policy_for_id_name(id, name, base)
+}
+
+#[cfg(target_os = "macos")]
+fn split_quiet(
+    due_ids: &[String],
+    rows: &[CheckRow],
+    now: &ZonedDateTime,
+    profile: &Profile,
+    base: &PolicyConfig,
+) -> (Vec<String>, Vec<String>) {
+    let mut quiet = Vec::new();
+    let mut active = Vec::new();
+    for id in due_ids {
+        let config = effective_config(profile, rows, id, base);
+        if policy::is_quiet_hours(now, &config) {
+            quiet.push(id.clone());
+        } else {
+            active.push(id.clone());
+        }
+    }
+    (quiet, active)
+}
+
+#[cfg(target_os = "macos")]
 fn split_countdown(
     due_ids: &[String],
+    rows: &[CheckRow],
     state: &State,
     now_unix: i64,
-    config: &PolicyConfig,
+    profile: &Profile,
+    base: &PolicyConfig,
 ) -> (Vec<String>, Vec<String>) {
     let mut countdown = Vec::new();
     let mut prompt = Vec::new();
     for id in due_ids {
+        let config = effective_config(profile, rows, id, base);
         let due_for_countdown = state
             .apps
             .get(id)
-            .is_some_and(|app| policy::countdown_due(app, now_unix, config));
+            .is_some_and(|app| policy::countdown_due(app, now_unix, &config));
         if due_for_countdown {
             countdown.push(id.clone());
         } else {
@@ -433,17 +485,21 @@ fn prompt_apps(rows: &[CheckRow], ids: &[String]) -> Vec<PromptApp> {
 fn defer_due(
     state: &mut State,
     ids: &[String],
+    rows: &[CheckRow],
     now: &ZonedDateTime,
     choice: DeferChoice,
-    config: &PolicyConfig,
+    profile: &Profile,
+    base: &PolicyConfig,
 ) -> Result<()> {
     for id in ids {
-        if policy::remaining_deferrals(state.app_mut(id), config) == 0 {
+        let config = effective_config(profile, rows, id, base);
+        if policy::remaining_deferrals(state.app_mut(id), &config) == 0 {
             return Err(format!("{id}: no deferrals left").into());
         }
     }
     for id in ids {
-        let _ = policy::record_deferral(state.app_mut(id), now, choice, config);
+        let config = effective_config(profile, rows, id, base);
+        let _ = policy::record_deferral(state.app_mut(id), now, choice, &config);
     }
     Ok(())
 }
@@ -458,7 +514,8 @@ async fn prompt_and_install(
     ids: &[String],
     countdown: bool,
     now: &ZonedDateTime,
-    config: &PolicyConfig,
+    profile: &Profile,
+    base_config: &PolicyConfig,
     user_mode: bool,
     state_path: &Path,
 ) -> Result<(usize, usize)> {
@@ -466,8 +523,13 @@ async fn prompt_and_install(
     let selected = apps_for_ids(apps, ids)?;
 
     if countdown {
+        let countdown_seconds = ids
+            .iter()
+            .map(|id| effective_config(profile, rows, id, base_config).countdown_seconds)
+            .min()
+            .unwrap_or(base_config.countdown_seconds);
         println!("countdown for {} update(s)", ids.len());
-        if let Err(error) = patch_engine_macos::countdown(&prompt_apps, config.countdown_seconds) {
+        if let Err(error) = patch_engine_macos::countdown(&prompt_apps, countdown_seconds) {
             state.fail(error.to_string());
             state.save(state_path)?;
             return Err(error);
@@ -480,21 +542,33 @@ async fn prompt_and_install(
 
         let remaining = ids
             .iter()
-            .filter_map(|id| state.apps.get(id))
-            .map(|app| policy::remaining_deferrals(app, config))
+            .filter_map(|id| {
+                state.apps.get(id).map(|app| {
+                    let config = effective_config(profile, rows, id, base_config);
+                    policy::remaining_deferrals(app, &config)
+                })
+            })
             .min()
             .unwrap_or(0);
         match patch_engine_macos::prompt(&prompt_apps, remaining)? {
             PromptChoice::UpdateNow => {}
             PromptChoice::Defer => {
                 if let Some(choice) = patch_engine_macos::defer_prompt()? {
-                    defer_due(state, ids, now, choice, config)?;
+                    defer_due(state, ids, rows, now, choice, profile, base_config)?;
                     state.save(state_path)?;
                 }
                 return Ok((0, 0));
             }
             PromptChoice::DeferHour => {
-                defer_due(state, ids, now, DeferChoice::Hour, config)?;
+                defer_due(
+                    state,
+                    ids,
+                    rows,
+                    now,
+                    DeferChoice::Hour,
+                    profile,
+                    base_config,
+                )?;
                 state.save(state_path)?;
                 return Ok((0, 0));
             }
@@ -614,13 +688,24 @@ struct PlanReport {
 }
 
 #[cfg(target_os = "macos")]
-#[derive(serde::Serialize)]
+#[derive(Debug, Clone, Copy, serde::Serialize)]
 struct PlanPolicy {
     deferrals: u32,
     deadline_days: i64,
     countdown_seconds: u64,
     quiet_start_hour: u32,
     quiet_end_hour: u32,
+}
+
+#[cfg(target_os = "macos")]
+fn plan_policy(config: &PolicyConfig) -> PlanPolicy {
+    PlanPolicy {
+        deferrals: config.max_deferrals,
+        deadline_days: config.deadline_days,
+        countdown_seconds: config.countdown_seconds,
+        quiet_start_hour: config.quiet_start_hour,
+        quiet_end_hour: config.quiet_end_hour,
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -631,6 +716,7 @@ struct PlanApp {
     installed: Option<String>,
     latest: Option<String>,
     install_mode: InstallMode,
+    policy: PlanPolicy,
     action: PlanAction,
     detail: String,
     defer_until: Option<i64>,
@@ -652,11 +738,13 @@ enum PlanAction {
 }
 
 #[cfg(target_os = "macos")]
+#[allow(clippy::too_many_arguments)]
 fn plan_entries(
     apps: &[App],
     rows: &[CheckRow],
     state: &State,
     now: &ZonedDateTime,
+    profile: &Profile,
     config: &PolicyConfig,
     has_console: bool,
     suppressed: bool,
@@ -669,6 +757,11 @@ fn plan_entries(
             || row.is_managed_elsewhere()
     }) {
         let app_state = state.apps.get(&row.app_id);
+        let app_config = apps
+            .iter()
+            .find(|app| app.id == row.app_id)
+            .map(|app| profile.policy_for(app, config))
+            .unwrap_or_else(|| profile.policy_for_id_name(&row.app_id, &row.app_name, config));
         let blocked = row.status == CheckStatus::Blocked;
         let managed = row.is_managed_elsewhere();
         let update_only_absent = row.is_update_only_absent();
@@ -692,7 +785,14 @@ fn plan_entries(
         } else if update_only_absent {
             (PlanAction::SkipUpdateOnly, "not installed".into())
         } else {
-            plan_action(app_state, now, config, has_console, suppressed, running)
+            plan_action(
+                app_state,
+                now,
+                &app_config,
+                has_console,
+                suppressed,
+                running,
+            )
         };
         entries.push(PlanApp {
             app_id: row.app_id.clone(),
@@ -700,6 +800,7 @@ fn plan_entries(
             installed: row.installed.clone(),
             latest: row.latest.clone(),
             install_mode: row.install_mode,
+            policy: plan_policy(&app_config),
             action,
             detail,
             defer_until: app_state.and_then(|app| app.defer_until),
@@ -709,11 +810,13 @@ fn plan_entries(
 }
 
 #[cfg(target_os = "macos")]
+#[allow(clippy::too_many_arguments)]
 fn build_plan(
     apps: &[App],
     rows: &[CheckRow],
     state: &State,
     now: &ZonedDateTime,
+    profile: &Profile,
     config: &PolicyConfig,
     state_path: &Path,
     user_mode: bool,
@@ -725,6 +828,7 @@ fn build_plan(
         rows,
         state,
         now,
+        profile,
         config,
         console.is_some(),
         suppression.is_some(),
@@ -732,13 +836,7 @@ fn build_plan(
     Ok(PlanReport {
         state: state_path.display().to_string(),
         user_mode,
-        policy: PlanPolicy {
-            deferrals: config.max_deferrals,
-            deadline_days: config.deadline_days,
-            countdown_seconds: config.countdown_seconds,
-            quiet_start_hour: config.quiet_start_hour,
-            quiet_end_hour: config.quiet_end_hour,
-        },
+        policy: plan_policy(config),
         console: console.map(|user| user.name),
         prompt_suppression: suppression.map(str::to_string),
         quiet_hours: policy::is_quiet_hours(now, config),
@@ -1098,8 +1196,10 @@ mod tests {
         );
         let (countdown, prompt) = split_countdown(
             &["cap".to_string(), "new".to_string()],
+            &[],
             &state,
             now.timestamp().as_second(),
+            &Profile::default(),
             &PolicyConfig::default(),
         );
         assert_eq!(countdown, vec!["cap".to_string()]);
@@ -1186,6 +1286,7 @@ mod tests {
             &rows,
             &State::default(),
             &now,
+            &Profile::default(),
             &PolicyConfig::default(),
             true,
             false,
@@ -1210,6 +1311,49 @@ mod tests {
     }
 
     #[test]
+    fn an_app_override_changes_only_that_app_in_plan_json() {
+        let now = at(12, 0);
+        let profile = Profile {
+            app_overrides: Some(std::collections::BTreeMap::from([(
+                "slack".into(),
+                patch_engine_core::PolicyOverride {
+                    max_deferrals: Some(1),
+                    deadline_days: Some(2),
+                    ..patch_engine_core::PolicyOverride::default()
+                },
+            )])),
+            ..Profile::default()
+        };
+        let rows = vec![
+            row("slack", CheckStatus::Update, InstallMode::Install),
+            row("chrome", CheckStatus::Update, InstallMode::Install),
+        ];
+        let entries = plan_entries(
+            &[],
+            &rows,
+            &State::default(),
+            &now,
+            &profile,
+            &PolicyConfig::default(),
+            true,
+            false,
+        )
+        .unwrap();
+        let slack = entries
+            .iter()
+            .find(|entry| entry.app_id == "slack")
+            .unwrap();
+        let chrome = entries
+            .iter()
+            .find(|entry| entry.app_id == "chrome")
+            .unwrap();
+        assert_eq!(slack.policy.deferrals, 1);
+        assert_eq!(slack.policy.deadline_days, 2);
+        assert_eq!(chrome.policy.deferrals, 3);
+        assert_eq!(chrome.policy.deadline_days, 5);
+    }
+
+    #[test]
     fn a_blocked_app_is_visible_in_the_plan_but_never_scheduled() {
         let now = at(12, 0);
         let rows = vec![
@@ -1222,6 +1366,7 @@ mod tests {
             &rows,
             &State::default(),
             &now,
+            &Profile::default(),
             &PolicyConfig::default(),
             true,
             false,
@@ -1247,6 +1392,7 @@ mod tests {
             &rows,
             &State::default(),
             &now,
+            &Profile::default(),
             &PolicyConfig::default(),
             true,
             false,

@@ -26,6 +26,41 @@ pub struct PolicyConfig {
     pub quiet_end_hour: u32,
 }
 
+/// Optional per-app policy values layered on top of [`PolicyConfig`].
+///
+/// Missing fields fall back to the global policy.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PolicyOverride {
+    pub max_deferrals: Option<u32>,
+    pub deadline_days: Option<i64>,
+    pub countdown_seconds: Option<u64>,
+    pub quiet_start_hour: Option<u32>,
+    pub quiet_end_hour: Option<u32>,
+}
+
+impl PolicyOverride {
+    /// Merge this override with the global policy.
+    pub fn apply_to(&self, base: &PolicyConfig) -> PolicyConfig {
+        let mut config = *base;
+        if let Some(value) = self.max_deferrals {
+            config.max_deferrals = value;
+        }
+        if let Some(value) = self.deadline_days {
+            config.deadline_days = value;
+        }
+        if let Some(value) = self.countdown_seconds {
+            config.countdown_seconds = value;
+        }
+        if let Some(value) = self.quiet_start_hour {
+            config.quiet_start_hour = value;
+        }
+        if let Some(value) = self.quiet_end_hour {
+            config.quiet_end_hour = value;
+        }
+        config
+    }
+}
+
 impl Default for PolicyConfig {
     fn default() -> Self {
         Self {

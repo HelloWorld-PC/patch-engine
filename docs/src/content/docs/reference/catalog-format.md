@@ -63,7 +63,7 @@ The default is `install`.
 | Command | Behaviour for an absent update-only app |
 | --- | --- |
 | `check` | Reports `not installed (update only)` instead of a plain missing app |
-| `check --json` | Includes `"install_mode": "update_only"`; the summary counts it in `update_only_not_installed` |
+| `check --json` | Includes `"install_mode": "update_only"`; the summary counts it in `update_only_not_installed` instead of `not_installed` |
 | `plan` | Shows `skip: update only, not installed`; the entry never becomes an install action |
 | `run` | Prints that it is skipping the app and never downloads it |
 | `install <app>` | Refuses with a clear error instead of installing |

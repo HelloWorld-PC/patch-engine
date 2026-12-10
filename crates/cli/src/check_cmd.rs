@@ -56,7 +56,7 @@ fn print_json(rows: &[CheckRow]) -> Result<()> {
         "apps": apps,
         "summary": {
             "update": count(CheckStatus::Update),
-            "not_installed": count(CheckStatus::NotInstalled),
+            "not_installed": count(CheckStatus::NotInstalled) - update_only_absent,
             "update_only_not_installed": update_only_absent,
             "up_to_date": count(CheckStatus::UpToDate),
             "error": count(CheckStatus::Error),
@@ -149,7 +149,7 @@ fn print_rows(rows: &[CheckRow]) {
         .count();
     let not_installed = rows
         .iter()
-        .filter(|row| row.status == CheckStatus::NotInstalled)
+        .filter(|row| row.status == CheckStatus::NotInstalled && !row.is_update_only_absent())
         .count();
     let up_to_date = rows
         .iter()

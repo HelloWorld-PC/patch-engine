@@ -63,6 +63,15 @@ fn print_json(rows: &[CheckRow]) -> Result<()> {
 fn installed_version(app: &App, user_mode: bool) -> Result<Option<String>> {
     #[cfg(target_os = "macos")]
     {
+        if user_mode {
+            let root_path = app.install_path(false)?;
+            if !root_path.starts_with("/Applications") {
+                // User mode only manages app bundles under /Applications. Pkg
+                // entries such as Java, Node and Python live elsewhere and are
+                // not installed into ~/Applications.
+                return Ok(None);
+            }
+        }
         patch_engine_macos::installed_version(app, user_mode)
     }
     #[cfg(not(target_os = "macos"))]
@@ -153,4 +162,32 @@ fn print_rows(rows: &[CheckRow]) {
 
 fn display_version(value: &Option<String>) -> &str {
     value.as_deref().unwrap_or("-")
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use super::*;
+    use patch_engine_core::App;
+
+    fn app(install_path: &str) -> App {
+        serde_json::from_str(&format!(
+            r#"{{
+              "id": "x",
+              "name": "X",
+              "bundle_id": "com.example.x",
+              "install_path": "{install_path}",
+              "installer_type": "pkg",
+              "expected_team_id": "X",
+              "download_url": {{ "universal": "https://example.com/x.pkg" }},
+              "version_source": {{ "type": "fixed_url", "url": "https://example.com/x-1.pkg" }}
+            }}"#
+        ))
+        .unwrap()
+    }
+
+    #[test]
+    fn user_mode_skips_paths_outside_applications() {
+        let app = app("/usr/local");
+        assert_eq!(installed_version(&app, true).unwrap(), None);
+    }
 }

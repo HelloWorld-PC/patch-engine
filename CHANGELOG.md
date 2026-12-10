@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `check --user-mode` reports pkg entries outside `/Applications` (Java, Node, Python) as not installed instead of error rows.
 - A runtime `--catalog-key` for builds without an embedded key (such as `cargo install`); release binaries with an embedded key reject it.
 
 ## [0.1.7] - 2026-12-10

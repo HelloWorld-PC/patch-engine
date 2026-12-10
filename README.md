@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/HelloWorld-PC/patch-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/HelloWorld-PC/patch-engine/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/HelloWorld-PC/patch-engine/badge)](https://scorecard.dev/viewer/?uri=github.com/HelloWorld-PC/patch-engine)
-[![Docs](https://github.com/HelloWorld-PC/patch-engine/actions/workflows/docs.yml/badge.svg)](https://helloworld-pc.github.io/patch-engine/)
+[![Docs](https://img.shields.io/badge/docs-helloworld--pc.github.io%2Fpatch--engine-0ea5e9)](https://helloworld-pc.github.io/patch-engine/)
 [![crates.io](https://img.shields.io/crates/v/patch-engine.svg)](https://crates.io/crates/patch-engine)
 [![Licence: MIT OR Apache-2.0](https://img.shields.io/badge/licence-MIT%20OR%20Apache--2.0-blue.svg)](#licence)
 

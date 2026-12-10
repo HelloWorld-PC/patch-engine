@@ -35,7 +35,7 @@ A release must not embed `catalog/catalog.pub` as its trust root. `scripts/relea
 
 ## The release key
 
-The intended production setup:
+The intended production setup is the [release key ceremony](/patch-engine/guides/release-key/):
 
 1. Generate a separate release key pair offline.
 2. Store the private key in the organisation's secret manager.

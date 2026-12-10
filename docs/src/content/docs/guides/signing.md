@@ -72,7 +72,7 @@ patch-engine check --catalog catalog/catalog.json
 ```
 
 :::caution[The committed key is a development key]
-Do not ship `catalog/catalog.pub` as the release trust root. Use a separate release key. `scripts/release-build.sh` refuses to build when `PATCH_ENGINE_CATALOG_PUBKEY` contains the development key.
+Do not ship `catalog/catalog.pub` as the release trust root. Use a separate release key and follow the [release key ceremony](/patch-engine/guides/release-key/). `scripts/release-build.sh` refuses to build when `PATCH_ENGINE_CATALOG_PUBKEY` contains the development key.
 :::
 
 ## Multiple keys and rotation

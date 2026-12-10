@@ -13,13 +13,14 @@ prompt users with [swiftDialog](https://github.com/swiftDialog/swiftDialog) and
 install updates with as little root as possible. It is written in Rust with an OS agnostic core,
 so Windows and Linux can follow the Mac version through their own adapters.
 
-> **Status: early (0.0.1), targeting v0.1.** The full PoC catalog is signed and
-> checked: Slack, Chrome, Brave, Claude, Cursor, Grok Bot, Google Drive, Gemini,
-> Firefox, Edge, Arc, Python 3.14/3.15, Node LTS and Java 25 (Temurin). `check`,
-> `plan`, `run` with swiftDialog deferrals, `status --json`, user-mode and helper
-> installs, the managed profile and the Jamf pkg/launchd packaging work. The
-> signed/notarized release and the two-Mac pilot remain. Safari is intentionally
-> excluded; it updates with macOS.
+> **Status: 0.1.7.** The reference catalog is signed and checked: Slack, Chrome,
+> Brave, Claude, Cursor, Grok Bot, Google Drive, Gemini, Firefox, Edge, Arc,
+> Python 3.14/3.15, Node LTS and Java 25 (Temurin). `check`, `plan`, `run` with
+> swiftDialog deferrals, `status --json`, user-mode and helper installs, the
+> managed profile, the Jamf pkg/launchd packaging, the `doctor` command, JSON
+> output, `--app` scoping, file logging and a bounded run history all work. The
+> notarized pkg, the protected release key and the two-Mac pilot remain. Safari
+> is intentionally excluded; it updates with macOS.
 
 ## Quick start
 

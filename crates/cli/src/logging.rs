@@ -9,6 +9,7 @@ use tracing::Level;
 use tracing_subscriber::filter::LevelFilter;
 #[cfg(target_os = "macos")]
 use tracing_subscriber::layer::SubscriberExt;
+#[cfg(target_os = "macos")]
 use tracing_subscriber::util::SubscriberInitExt;
 #[cfg(target_os = "macos")]
 use tracing_subscriber::Layer;

@@ -34,15 +34,16 @@ json_pointer = "/version"
 | `name` | yes | Display name |
 | `bundle_id` | yes | The app's bundle identifier |
 | `install_path` | yes | Absolute path to the `.app`, normally under `/Applications`; must not contain `..` |
-| `installer_type` | yes | One of `dmg`, `pkg`, `zip`, `pkg_in_dmg` |
+| `installer_type` | yes, unless `managed_by` | One of `dmg`, `pkg`, `zip`, `pkg_in_dmg`; defaults to `pkg` |
 | `install_mode` | no | `install` (default) or `update_only`; see [Update-only entries](#update-only-entries) |
-| `expected_team_id` | yes | Apple Team ID the app must be signed with |
+| `managed_by` | no | `mdm`, `app_store` or `softwareupdate`; the engine never installs or updates it |
+| `expected_team_id` | yes, unless `managed_by` | Apple Team ID the app must be signed with |
 | `installed_version_key` | no | `short` (default), `bundle`, `node`, `python` or `java`; see [Installed version](#installed-version) |
 | `sha256` | no | Expected SHA-256 of the downloaded file, 64 hex characters |
 | `blocking_processes` | no | Process names that must be quit before installing |
 | `min_os` | no | Minimum macOS version, for example `15.0` |
-| `download_url` | yes | At least one of `arm64`, `x86_64`, `universal` |
-| `version_source` | yes | Where the latest version comes from |
+| `download_url` | yes, unless `managed_by` | At least one of `arm64`, `x86_64`, `universal` |
+| `version_source` | yes, unless `managed_by` | Where the latest version comes from |
 
 `dmg` and `zip` installers work in user mode and copy into `~/Applications`. User mode only maps `install_path` values under `/Applications/`, and fails closed if `HOME` is unset. `pkg` and `pkg_in_dmg` install through the root helper; the helper copies the verified artifact into its root-owned staging path and re-verifies it there. When `sha256` is set, a download that does not match is refused.
 
@@ -71,6 +72,35 @@ The default is `install`.
 When the app **is** installed, an out-of-date version updates normally, and `plan --json` reports `"install_mode": "update_only"` either way. An unknown value fails `catalog build` rather than silently defaulting.
 
 This is catalog data, not an MDM replacement: Jamf or another MDM still decides which Macs may have the app at all.
+
+## Managed elsewhere
+
+Some apps are owned by another manager and must never be installed or updated by patch-engine:
+
+```toml
+managed_by = "app_store"   # or "mdm" or "softwareupdate"
+```
+
+A managed entry can omit `version_source`, `download_url`, `installer_type` and `expected_team_id`:
+
+```toml
+id = "pages"
+name = "Pages"
+bundle_id = "com.apple.iWork.Pages"
+install_path = "/Applications/Pages.app"
+managed_by = "app_store"
+```
+
+| Command | Behaviour |
+| --- | --- |
+| `check` | Reports `managed elsewhere` with the manager; no vendor request is made |
+| `check --json` | Adds `"managed_by": "app_store"` and the `managed_elsewhere` summary count |
+| `plan` | Shows `managed elsewhere: app_store`; never an install action |
+| `run` | Prints the skip and never downloads or installs |
+| `install <app>` | Refuses with a clear manager error |
+| `status --json` | Lists it under `managed_apps`, not `pending_updates` |
+
+The engine will never install App Store/VPP apps, Safari extensions, system extensions or licensed software that needs MDM approval. An unknown `managed_by` value fails `catalog build` rather than silently becoming unmanaged.
 
 ## Download URLs
 

@@ -282,6 +282,7 @@ mod tests {
             latest: Some("2.0".into()),
             status: CheckStatus::Update,
             install_mode: patch_engine_core::InstallMode::Install,
+            managed_by: None,
             error: None,
         }];
         profile.mark_blocked(&mut rows);

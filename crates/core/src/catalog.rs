@@ -14,12 +14,20 @@ pub struct App {
     pub name: String,
     pub bundle_id: String,
     pub install_path: String,
-    pub version_source: VersionSource,
+    /// Where the latest version comes from. Managed entries have no source.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version_source: Option<VersionSource>,
+    #[serde(default)]
     pub download_url: DownloadUrls,
+    #[serde(default)]
     pub installer_type: InstallerType,
     /// Whether the app may be installed when absent. Defaults to `install`.
     #[serde(default, skip_serializing_if = "is_install_mode_default")]
     pub install_mode: InstallMode,
+    /// A manager that owns this app. Managed entries are never installed or updated.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub managed_by: Option<ManagedBy>,
+    #[serde(default)]
     pub expected_team_id: String,
     /// Which Info.plist version to compare. Defaults to the short version.
     #[serde(default, skip_serializing_if = "is_short_installed_version")]
@@ -53,10 +61,10 @@ impl App {
         {
             return Err(format!("{}: install_path must not contain '..'", self.id).into());
         }
-        if self.expected_team_id.trim().is_empty() {
+        if self.managed_by.is_none() && self.expected_team_id.trim().is_empty() {
             return Err(format!("{}: expected_team_id is empty", self.id).into());
         }
-        if self.download_url.is_empty() {
+        if self.managed_by.is_none() && self.download_url.is_empty() {
             return Err(format!("{}: at least one download_url is required", self.id).into());
         }
         if let Some(sha256) = &self.sha256 {
@@ -64,24 +72,28 @@ impl App {
                 return Err(format!("{}: sha256 must be 64 hex characters", self.id).into());
             }
         }
-        if let VersionSource::SparkleFeed {
-            prefer_build_version,
-            ..
-        } = &self.version_source
-        {
-            let paired = matches!(
-                (prefer_build_version, self.installed_version_key),
-                (true, InstalledVersionKey::Bundle) | (false, InstalledVersionKey::Short)
-            );
-            if !paired {
-                return Err(format!(
-                    "{}: sparkle prefer_build_version and installed_version_key must agree",
-                    self.id
-                )
-                .into());
+        if let Some(version_source) = &self.version_source {
+            if let VersionSource::SparkleFeed {
+                prefer_build_version,
+                ..
+            } = version_source
+            {
+                let paired = matches!(
+                    (prefer_build_version, self.installed_version_key),
+                    (true, InstalledVersionKey::Bundle) | (false, InstalledVersionKey::Short)
+                );
+                if !paired {
+                    return Err(format!(
+                        "{}: sparkle prefer_build_version and installed_version_key must agree",
+                        self.id
+                    )
+                    .into());
+                }
             }
+            version_source.validate(&self.id)?;
+        } else if self.managed_by.is_none() {
+            return Err(format!("{}: version_source is required", self.id).into());
         }
-        self.version_source.validate(&self.id)?;
         Ok(())
     }
 
@@ -159,10 +171,11 @@ impl InstalledVersionKey {
 }
 
 /// The supported installer shapes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum InstallerType {
     Dmg,
+    #[default]
     Pkg,
     Zip,
     PkgInDmg,
@@ -175,6 +188,25 @@ impl InstallerType {
             Self::Pkg => "pkg",
             Self::Zip => "zip",
             Self::PkgInDmg => "pkg_in_dmg",
+        }
+    }
+}
+
+/// Who owns an app that patch-engine must not install or update.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ManagedBy {
+    Mdm,
+    AppStore,
+    Softwareupdate,
+}
+
+impl ManagedBy {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Mdm => "mdm",
+            Self::AppStore => "app_store",
+            Self::Softwareupdate => "softwareupdate",
         }
     }
 }
@@ -441,12 +473,12 @@ mod tests {
         );
         assert_eq!(
             app.version_source,
-            VersionSource::VendorJson {
+            Some(VersionSource::VendorJson {
                 url: "https://example.com/releases.json".into(),
                 json_pointer: "/current/version".into(),
                 method: None,
                 body: None,
-            }
+            })
         );
     }
 
@@ -461,6 +493,36 @@ mod tests {
         assert_eq!(app.install_mode.as_str(), "update_only");
         let json = serde_json::to_value(&app).unwrap();
         assert_eq!(json["install_mode"], "update_only");
+    }
+
+    #[test]
+    fn parses_a_managed_entry_without_installer_fields() {
+        let app: App = toml::from_str(
+            r#"
+            id = "pages"
+            name = "Pages"
+            bundle_id = "com.apple.iWork.Pages"
+            install_path = "/Applications/Pages.app"
+            managed_by = "app_store"
+            "#,
+        )
+        .unwrap();
+        app.validate().unwrap();
+        assert_eq!(app.managed_by, Some(ManagedBy::AppStore));
+        assert!(app.version_source.is_none());
+        assert!(app.download_url.is_empty());
+        assert_eq!(app.installer_type, InstallerType::Pkg);
+        assert!(app.expected_team_id.is_empty());
+        assert_eq!(app.managed_by.unwrap().as_str(), "app_store");
+    }
+
+    #[test]
+    fn rejects_an_unknown_manager() {
+        let entry = FULL_ENTRY.replace(
+            "min_os = \"15.0\"",
+            "min_os = \"15.0\"\n        managed_by = \"brew\"",
+        );
+        assert!(toml::from_str::<App>(&entry).is_err());
     }
 
     #[test]
@@ -523,10 +585,10 @@ mod tests {
         assert_eq!(app.installed_version_key, InstalledVersionKey::Bundle);
         assert_eq!(
             app.version_source,
-            VersionSource::SparkleFeed {
+            Some(VersionSource::SparkleFeed {
                 url: "https://example.com/appcast.xml".into(),
                 prefer_build_version: true,
-            }
+            })
         );
     }
 
@@ -583,10 +645,10 @@ mod tests {
         assert_eq!(app.download_url.for_arch("x86_64"), None);
         assert_eq!(
             app.version_source,
-            VersionSource::RedirectHeader {
+            Some(VersionSource::RedirectHeader {
                 url: "https://example.com/arc/latest".into(),
                 header: "location".into(),
-            }
+            })
         );
     }
 

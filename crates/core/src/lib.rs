@@ -14,7 +14,7 @@ pub mod version;
 pub mod version_source;
 
 pub use catalog::{
-    App, DownloadUrls, InstallMode, InstalledVersionKey, InstallerType, VersionSource,
+    App, DownloadUrls, InstallMode, InstalledVersionKey, InstallerType, ManagedBy, VersionSource,
 };
 pub use check::{CheckRow, CheckStatus};
 pub use download::Download;

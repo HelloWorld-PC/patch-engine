@@ -30,6 +30,9 @@ pub struct AppState {
     /// Unix time before which the app should not be prompted again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub defer_until: Option<i64>,
+    /// The manager that owns this app, if another tool manages it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub managed_by: Option<String>,
     /// Last install error for this app, kept across runs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_error: Option<String>,

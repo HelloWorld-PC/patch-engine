@@ -15,6 +15,7 @@ description: "The StatusReport shape printed by patch-engine status --json and r
 | `pending_count` | integer | Length of `pending_updates` |
 | `deferrals_left` | integer | Fewest deferrals left across pending apps |
 | `last_error` | string or `null` | Last run error, if any |
+| `managed_apps` | array | Apps owned by an MDM, App Store or softwareupdate (omitted when empty) |
 | `recent_runs` | array | The last five completed runs, oldest first (omitted when empty) |
 
 Each `pending_updates` object:
@@ -27,6 +28,17 @@ Each `pending_updates` object:
 | `latest_version` | string or `null` | Latest version seen at the last run |
 | `deferrals_left` | integer | Deferrals remaining for this app |
 | `defer_until` | integer or `null` | Unix seconds the next attempt is deferred until |
+
+Each `managed_apps` object:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `app` | string | Display name |
+| `app_id` | string | Catalog id |
+| `manager` | string | `mdm`, `app_store` or `softwareupdate` |
+| `installed_version` | string or `null` | Installed version seen at the last run |
+
+Managed apps are not counted in `pending_count` or `pending_updates`.
 
 ## Example
 
@@ -47,6 +59,14 @@ Each `pending_updates` object:
   "pending_count": 1,
   "deferrals_left": 2,
   "last_error": null,
+  "managed_apps": [
+    {
+      "app": "Pages",
+      "app_id": "pages",
+      "manager": "app_store",
+      "installed_version": "14.0"
+    }
+  ],
   "recent_runs": [
     {
       "at": 1700000000,
@@ -73,7 +93,7 @@ Each `recent_runs` entry has `at`, `outcome` (`up_to_date`, `installed`, `deferr
 | `deferrals.sh` | `.deferrals_left` | `0` |
 | `last-error.sh` | `.last_error` | `none` |
 
-Before the first `run`, the state file is absent and every EA returns its fallback.
+Before the first `run`, the state file is absent and every EA returns its fallback. `pending_count` excludes `managed_apps`.
 
 ## Reading it safely
 

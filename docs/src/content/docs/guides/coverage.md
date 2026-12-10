@@ -73,7 +73,7 @@ Then sign the catalog and test on a Mac. See [Catalog format](/patch-engine/refe
 - `allowed_apps` scopes a blueprint/team.
 - `blocked_apps` refuses disabled/blocked apps in `check`, `plan`, `run` and `install`.
 - `install_mode = update_only` handles "allowed only where installed": an absent app is reported and skipped, never installed.
-- `managed_by` reports MDM/App Store apps without trying to install them (ticket #87).
+- `managed_by` reports MDM, App Store and softwareupdate apps without trying to install or update them.
 - Per-app overrides tune deferrals/deadlines per app (ticket #75).
 
 Device/team scoping itself stays in Jamf smart groups and blueprints; the engine enforces the app-level policy.

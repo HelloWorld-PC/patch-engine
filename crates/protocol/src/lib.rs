@@ -36,6 +36,16 @@ pub struct PendingUpdate {
     pub defer_until: Option<i64>,
 }
 
+/// One app owned by an MDM, App Store or softwareupdate.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ManagedApp {
+    pub app: String,
+    pub app_id: String,
+    pub manager: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub installed_version: Option<String>,
+}
+
 /// One completed run in the bounded history.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RunSummary {
@@ -58,6 +68,8 @@ pub struct StatusReport {
     pub pending_count: u32,
     pub deferrals_left: u32,
     pub last_error: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub managed_apps: Vec<ManagedApp>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub recent_runs: Vec<RunSummary>,
 }
@@ -95,6 +107,7 @@ mod tests {
             pending_count: 1,
             deferrals_left: 2,
             last_error: None,
+            managed_apps: Vec::new(),
             recent_runs: Vec::new(),
         };
         let json = serde_json::to_string(&report).unwrap();

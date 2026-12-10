@@ -56,6 +56,7 @@ fn json_report(rows: &[CheckRow]) -> serde_json::Value {
                 "latest": row.latest,
                 "status": row.status.to_string(),
                 "install_mode": row.install_mode.as_str(),
+                "managed_by": row.managed_by.map(|manager| manager.as_str()),
                 "error": row.error,
             })
         })
@@ -72,6 +73,7 @@ fn json_report(rows: &[CheckRow]) -> serde_json::Value {
             "not_installed": count(CheckStatus::NotInstalled) - update_only_absent,
             "update_only_not_installed": update_only_absent,
             "blocked": count(CheckStatus::Blocked),
+            "managed_elsewhere": count(CheckStatus::ManagedElsewhere),
             "up_to_date": count(CheckStatus::UpToDate),
             "error": count(CheckStatus::Error),
         }
@@ -171,6 +173,10 @@ fn print_rows(rows: &[CheckRow]) {
         .iter()
         .filter(|row| row.status == CheckStatus::Blocked)
         .count();
+    let managed = rows
+        .iter()
+        .filter(|row| row.status == CheckStatus::ManagedElsewhere)
+        .count();
     let errors = rows
         .iter()
         .filter(|row| row.status == CheckStatus::Error)
@@ -178,7 +184,7 @@ fn print_rows(rows: &[CheckRow]) {
 
     println!();
     println!(
-        "{updates} update, {not_installed} not installed, {blocked} blocked, {up_to_date} up to date, {errors} error(s)"
+        "{updates} update, {not_installed} not installed, {blocked} blocked, {managed} managed elsewhere, {up_to_date} up to date, {errors} error(s)"
     );
 }
 
@@ -189,6 +195,8 @@ fn display_version(value: &Option<String>) -> &str {
 fn display_status(row: &CheckRow) -> String {
     if row.is_update_only_absent() {
         "not installed (update only)".into()
+    } else if let Some(manager) = row.managed_by {
+        format!("managed elsewhere ({})", manager.as_str())
     } else {
         row.status.to_string()
     }
@@ -235,6 +243,7 @@ mod output_tests {
             latest: Some("2.0".into()),
             status,
             install_mode,
+            managed_by: None,
             error: None,
         }
     }
@@ -260,6 +269,17 @@ mod output_tests {
         assert_eq!(report["summary"]["not_installed"], 1);
         assert_eq!(report["summary"]["update_only_not_installed"], 1);
         assert_eq!(report["apps"][0]["install_mode"], "update_only");
+    }
+
+    #[test]
+    fn managed_apps_are_counted_and_show_their_manager() {
+        let mut managed = row("pages", CheckStatus::ManagedElsewhere, InstallMode::Install);
+        managed.managed_by = Some(patch_engine_core::ManagedBy::AppStore);
+        let rows = [managed];
+        let report = json_report(&rows);
+        assert_eq!(report["summary"]["managed_elsewhere"], 1);
+        assert_eq!(report["apps"][0]["managed_by"], "app_store");
+        assert_eq!(display_status(&rows[0]), "managed elsewhere (app_store)");
     }
 
     #[test]

@@ -135,6 +135,19 @@ async fn run_macos(
         println!("{}: blocked by the managed profile; skipping", row.app_name);
     }
 
+    for row in managed_skips(&rows) {
+        let manager = row
+            .managed_by
+            .map(|manager| manager.as_str())
+            .unwrap_or("another manager");
+        println!("{}: managed by {}; skipping", row.app_name, manager);
+        let app_state = state.app_mut(&row.app_id);
+        app_state.app_name = Some(row.app_name.clone());
+        app_state.installed_version = row.installed.clone();
+        app_state.latest_version = None;
+        app_state.managed_by = Some(manager.to_string());
+    }
+
     for row in update_only_skips(&rows) {
         println!("{}: update-only and not installed; skipping", row.app_name);
     }
@@ -375,6 +388,11 @@ fn update_only_skips(rows: &[CheckRow]) -> impl Iterator<Item = &CheckRow> {
 #[cfg(target_os = "macos")]
 fn blocked_skips(rows: &[CheckRow]) -> impl Iterator<Item = &CheckRow> {
     rows.iter().filter(|row| row.status == CheckStatus::Blocked)
+}
+
+#[cfg(target_os = "macos")]
+fn managed_skips(rows: &[CheckRow]) -> impl Iterator<Item = &CheckRow> {
+    rows.iter().filter(|row| row.is_managed_elsewhere())
 }
 
 #[cfg(target_os = "macos")]
@@ -627,6 +645,7 @@ enum PlanAction {
     SkipFocus,
     SkipUpdateOnly,
     Blocked,
+    ManagedElsewhere,
     Deferred,
     Countdown,
     Prompt,
@@ -644,12 +663,16 @@ fn plan_entries(
 ) -> Result<Vec<PlanApp>> {
     let mut entries = Vec::new();
     for row in rows.iter().filter(|row| {
-        row.needs_update() || row.is_update_only_absent() || row.status == CheckStatus::Blocked
+        row.needs_update()
+            || row.is_update_only_absent()
+            || row.status == CheckStatus::Blocked
+            || row.is_managed_elsewhere()
     }) {
         let app_state = state.apps.get(&row.app_id);
         let blocked = row.status == CheckStatus::Blocked;
+        let managed = row.is_managed_elsewhere();
         let update_only_absent = row.is_update_only_absent();
-        let running = if update_only_absent || blocked {
+        let running = if update_only_absent || blocked || managed {
             false
         } else {
             match apps.iter().find(|app| app.id == row.app_id) {
@@ -659,6 +682,13 @@ fn plan_entries(
         };
         let (action, detail) = if blocked {
             (PlanAction::Blocked, "managed profile deny list".into())
+        } else if managed {
+            (
+                PlanAction::ManagedElsewhere,
+                row.managed_by
+                    .map(|manager| manager.as_str().to_string())
+                    .unwrap_or_else(|| "another manager".into()),
+            )
         } else if update_only_absent {
             (PlanAction::SkipUpdateOnly, "not installed".into())
         } else {
@@ -767,6 +797,7 @@ fn human_action(app: &PlanApp) -> String {
         PlanAction::SkipQuietHours | PlanAction::SkipFocus => format!("skip: {}", app.detail),
         PlanAction::SkipUpdateOnly => "skip: update only, not installed".into(),
         PlanAction::Blocked => "blocked: managed profile deny list".into(),
+        PlanAction::ManagedElsewhere => format!("managed elsewhere: {}", app.detail),
         PlanAction::Deferred => format!("deferred {}", app.detail),
         PlanAction::Countdown => "countdown".into(),
         PlanAction::Prompt => format!("prompt ({})", app.detail),
@@ -1090,6 +1121,7 @@ mod tests {
                 latest: Some("1.0".into()),
                 status: CheckStatus::UpToDate,
                 install_mode: InstallMode::Install,
+                managed_by: None,
                 error: None,
             },
             CheckRow {
@@ -1099,6 +1131,7 @@ mod tests {
                 latest: Some("2.0".into()),
                 status: CheckStatus::Update,
                 install_mode: InstallMode::Install,
+                managed_by: None,
                 error: None,
             },
         ];
@@ -1136,6 +1169,7 @@ mod tests {
             latest: Some("2.0".into()),
             status,
             install_mode,
+            managed_by: None,
             error: None,
         }
     }
@@ -1196,6 +1230,37 @@ mod tests {
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].app_id, "brave");
         assert_eq!(entries[0].action, PlanAction::Blocked);
+    }
+
+    #[test]
+    fn a_managed_app_is_visible_in_the_plan_and_skipped() {
+        let now = at(12, 0);
+        let mut managed = row("pages", CheckStatus::ManagedElsewhere, InstallMode::Install);
+        managed.managed_by = Some(patch_engine_core::ManagedBy::AppStore);
+        let rows = vec![
+            managed,
+            row("slack", CheckStatus::UpToDate, InstallMode::Install),
+        ];
+        assert!(!rows[0].needs_update());
+        let entries = plan_entries(
+            &[],
+            &rows,
+            &State::default(),
+            &now,
+            &PolicyConfig::default(),
+            true,
+            false,
+        )
+        .unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].app_id, "pages");
+        assert_eq!(entries[0].action, PlanAction::ManagedElsewhere);
+        assert_eq!(entries[0].detail, "app_store");
+
+        let skipped: Vec<&str> = managed_skips(&rows)
+            .map(|row| row.app_id.as_str())
+            .collect();
+        assert_eq!(skipped, vec!["pages"]);
     }
 
     #[test]

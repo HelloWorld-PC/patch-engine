@@ -54,6 +54,7 @@ export default defineConfig({
             { label: 'No-root mode', slug: 'guides/no-root' },
             { label: 'Catalog signing', slug: 'guides/signing' },
             { label: 'Private catalog', slug: 'guides/private-catalog' },
+            { label: 'Catalog coverage', slug: 'guides/coverage' },
             { label: 'Release key ceremony', slug: 'guides/release-key' },
             { label: 'Catalog refresh', slug: 'guides/catalog-refresh' },
             { label: 'Local development', slug: 'guides/development' },

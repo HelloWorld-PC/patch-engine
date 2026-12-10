@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Catalog coverage model and a read-only app inventory script.
+
 - Data boundary, private catalog and pilot demo guides; the Jamf Now guide is marked verified.
 
 - `check --user-mode` reports pkg entries outside `/Applications` (Java, Node, Python) as not installed instead of error rows.

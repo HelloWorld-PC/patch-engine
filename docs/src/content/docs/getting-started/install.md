@@ -34,7 +34,7 @@ A GitHub release binary already embeds the release key and does not need the fla
 Every tagged release on [GitHub](https://github.com/HelloWorld-PC/patch-engine/releases) ships a macOS universal archive with both binaries:
 
 ```sh
-TAG=v0.1.7
+TAG=v0.1.8
 curl -LO "https://github.com/HelloWorld-PC/patch-engine/releases/download/${TAG}/patch-engine-${TAG}-macos-universal.tar.gz"
 curl -LO "https://github.com/HelloWorld-PC/patch-engine/releases/download/${TAG}/patch-engine-${TAG}-macos-universal.tar.gz.sha256"
 shasum -a 256 -c "patch-engine-${TAG}-macos-universal.tar.gz.sha256"
@@ -76,8 +76,8 @@ PATCH_ENGINE_CATALOG_PUBKEY="$(cat catalog/catalog.pub)" \
 The helper is a LaunchDaemon. The pkg installs and bootstraps it:
 
 ```sh
-packaging/build-pkg.sh 0.1.7
-sudo installer -pkg patch-engine-0.1.7.pkg -target /
+packaging/build-pkg.sh 0.1.8
+sudo installer -pkg patch-engine-0.1.8.pkg -target /
 launchctl print system/com.helloworldpc.patch-engine.helper
 ```
 

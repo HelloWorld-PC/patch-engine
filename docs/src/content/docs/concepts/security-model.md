@@ -4,7 +4,7 @@ description: "What runs as root, what the helper refuses, how the catalog is sig
 ---
 
 :::note[Status]
-patch-engine is at 0.1.7. The helper, the Jamf pkg, `run`, deferrals and `status --json` are implemented. Developer ID signing, notarization, the protected release catalog key and the real `sudo` end-to-end validation are still open.
+patch-engine is at 0.1.8. The helper, the Jamf pkg, `run`, deferrals and `status --json` are implemented. Developer ID signing, notarization, the protected release catalog key and the real `sudo` end-to-end validation are still open.
 :::
 
 ## Privilege boundary
@@ -94,10 +94,10 @@ codesign --force --options runtime --timestamp \
   patch-engine patch-engine-helper
 # build the pkg with the signed binaries, then:
 productsign --sign "Developer ID Installer: <Your Org> (<TEAMID>)" \
-  patch-engine-0.1.7.pkg patch-engine-0.1.7-signed.pkg
-xcrun notarytool submit patch-engine-0.1.7-signed.pkg \
+  patch-engine-0.1.8.pkg patch-engine-0.1.8-signed.pkg
+xcrun notarytool submit patch-engine-0.1.8-signed.pkg \
   --keychain-profile <profile> --wait
-xcrun stapler staple patch-engine-0.1.7-signed.pkg
+xcrun stapler staple patch-engine-0.1.8-signed.pkg
 ```
 
 ## Reporting a vulnerability

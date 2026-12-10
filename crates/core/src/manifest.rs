@@ -339,15 +339,16 @@ mod tests {
             name: format!("App {id}"),
             bundle_id: format!("com.example.{id}"),
             install_path: format!("/Applications/App {id}.app"),
-            version_source: VersionSource::FixedUrl {
+            version_source: Some(VersionSource::FixedUrl {
                 url: "https://example.com/App-1.2.3.dmg".into(),
-            },
+            }),
             download_url: DownloadUrls {
                 universal: Some("https://example.com/App-1.2.3.dmg".into()),
                 ..DownloadUrls::default()
             },
             installer_type: InstallerType::Dmg,
             install_mode: Default::default(),
+            managed_by: None,
             expected_team_id: "BQR82RBBHL".into(),
             installed_version_key: Default::default(),
             sha256: None,

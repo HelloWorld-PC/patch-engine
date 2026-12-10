@@ -1,7 +1,7 @@
 //! `status --json` for Jamf Extension Attributes.
 
 use patch_engine_core::{policy, PolicyConfig, Result, State};
-use patch_engine_protocol::{PendingUpdate, RunSummary, StatusReport};
+use patch_engine_protocol::{ManagedApp, PendingUpdate, RunSummary, StatusReport};
 
 #[cfg(target_os = "macos")]
 use crate::profile;
@@ -57,6 +57,21 @@ fn run_macos(json: bool) -> Result<()> {
                 update.deferrals_left
             );
         }
+        if !report.managed_apps.is_empty() {
+            println!("managed elsewhere: {}", report.managed_apps.len());
+            for managed in &report.managed_apps {
+                println!(
+                    "  {}: managed by {}{}",
+                    managed.app,
+                    managed.manager,
+                    managed
+                        .installed_version
+                        .as_deref()
+                        .map(|version| format!(" ({version})"))
+                        .unwrap_or_default()
+                );
+            }
+        }
         println!("deferrals left: {}", report.deferrals_left);
         println!(
             "last error: {}",
@@ -81,7 +96,17 @@ fn run_macos(json: bool) -> Result<()> {
 /// Build the report from persisted state. No catalog or network access.
 pub fn build_report(state: &State, config: &PolicyConfig, version: &str) -> StatusReport {
     let mut pending = Vec::with_capacity(state.apps.len());
+    let mut managed_apps = Vec::new();
     for (id, app) in &state.apps {
+        if let Some(manager) = &app.managed_by {
+            managed_apps.push(ManagedApp {
+                app: app.app_name.clone().unwrap_or_else(|| id.clone()),
+                app_id: id.clone(),
+                manager: manager.clone(),
+                installed_version: app.installed_version.clone(),
+            });
+            continue;
+        }
         pending.push(PendingUpdate {
             app: app.app_name.clone().unwrap_or_else(|| id.clone()),
             app_id: id.clone(),
@@ -92,6 +117,7 @@ pub fn build_report(state: &State, config: &PolicyConfig, version: &str) -> Stat
         });
     }
     pending.sort_by(|a, b| a.app.cmp(&b.app).then_with(|| a.app_id.cmp(&b.app_id)));
+    managed_apps.sort_by(|a, b| a.app.cmp(&b.app).then_with(|| a.app_id.cmp(&b.app_id)));
     let deferrals_left = pending
         .iter()
         .map(|update| update.deferrals_left)
@@ -120,6 +146,7 @@ pub fn build_report(state: &State, config: &PolicyConfig, version: &str) -> Stat
         pending_updates: pending,
         deferrals_left,
         last_error: state.last_error.clone(),
+        managed_apps,
         recent_runs,
     }
 }
@@ -161,6 +188,26 @@ mod tests {
         assert_eq!(report.deferrals_left, 1);
         assert_eq!(report.pending_updates[0].app, "Google Chrome");
         assert_eq!(report.pending_updates[1].app, "Slack");
+    }
+
+    #[test]
+    fn managed_apps_are_separate_from_pending_updates() {
+        let mut state = State::default();
+        state.apps.insert(
+            "pages".into(),
+            AppState {
+                app_name: Some("Pages".into()),
+                installed_version: Some("14.0".into()),
+                managed_by: Some("app_store".into()),
+                ..AppState::default()
+            },
+        );
+        let report = build_report(&state, &PolicyConfig::default(), "0.1.0");
+        assert!(report.pending_updates.is_empty());
+        assert_eq!(report.pending_count, 0);
+        assert_eq!(report.managed_apps.len(), 1);
+        assert_eq!(report.managed_apps[0].app, "Pages");
+        assert_eq!(report.managed_apps[0].manager, "app_store");
     }
 
     #[test]

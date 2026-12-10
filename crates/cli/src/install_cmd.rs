@@ -49,6 +49,7 @@ async fn run_macos(
 ) -> Result<()> {
     let (manifest, fetcher) = catalog_load::load(source, catalog_key).await?;
     let app = find_app(&manifest.apps, query)?;
+    refuse_managed(app)?;
     let profile = crate::profile::Profile::load()?;
     refuse_blocked(&profile, app)?;
     let installed = patch_engine_macos::installed_version(app, user_mode)?;
@@ -168,6 +169,20 @@ fn request_id() -> String {
         .unwrap_or_default()
         .as_nanos();
     format!("{}-{stamp}", std::process::id())
+}
+
+#[cfg(target_os = "macos")]
+fn refuse_managed(app: &App) -> Result<()> {
+    if let Some(manager) = app.managed_by {
+        return Err(format!(
+            "{} ({}): managed by {}; refusing to install",
+            app.name,
+            app.id,
+            manager.as_str()
+        )
+        .into());
+    }
+    Ok(())
 }
 
 #[cfg(target_os = "macos")]
@@ -298,5 +313,18 @@ mod tests {
             ..crate::profile::Profile::default()
         };
         refuse_blocked(&profile, &app("install")).unwrap();
+    }
+
+    #[test]
+    fn refuses_a_managed_app() {
+        let mut managed = app("install");
+        managed.managed_by = Some(patch_engine_core::ManagedBy::AppStore);
+        let error = refuse_managed(&managed).unwrap_err();
+        assert!(error.to_string().contains("managed by app_store"));
+    }
+
+    #[test]
+    fn allows_an_unmanaged_app() {
+        refuse_managed(&app("install")).unwrap();
     }
 }

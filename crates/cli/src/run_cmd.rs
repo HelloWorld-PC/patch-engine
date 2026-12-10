@@ -143,7 +143,7 @@ async fn run_macos(
             &row.app_name,
             now.timestamp().as_second(),
             AppOutcome::Skipped,
-            None,
+            available_version(row),
             "blocked by profile",
         );
     }
@@ -165,7 +165,7 @@ async fn run_macos(
             &row.app_name,
             now.timestamp().as_second(),
             AppOutcome::Skipped,
-            None,
+            available_version(row),
             &format!("managed by {manager}"),
         );
     }
@@ -178,7 +178,7 @@ async fn run_macos(
             &row.app_name,
             now.timestamp().as_second(),
             AppOutcome::Skipped,
-            None,
+            available_version(row),
             "update-only and not installed",
         );
     }
@@ -496,6 +496,11 @@ fn blocked_skips(rows: &[CheckRow]) -> impl Iterator<Item = &CheckRow> {
 #[cfg(target_os = "macos")]
 fn managed_skips(rows: &[CheckRow]) -> impl Iterator<Item = &CheckRow> {
     rows.iter().filter(|row| row.is_managed_elsewhere())
+}
+
+#[cfg(target_os = "macos")]
+fn available_version(row: &CheckRow) -> Option<String> {
+    row.latest.clone().or_else(|| row.installed.clone())
 }
 
 #[cfg(target_os = "macos")]
@@ -1503,6 +1508,28 @@ mod tests {
     }
 
     #[test]
+    fn a_deferral_is_recorded_in_app_history() {
+        let now = at(12, 0);
+        let rows = vec![row("slack", CheckStatus::Update, InstallMode::Install)];
+        let mut state = State::default();
+        state.app_mut("slack").latest_version = Some("2.0".into());
+        defer_due(
+            &mut state,
+            &["slack".to_string()],
+            &rows,
+            &now,
+            DeferChoice::Hour,
+            &Profile::default(),
+            &PolicyConfig::default(),
+        )
+        .unwrap();
+        let entry = state.app_history.get("slack").unwrap().last().unwrap();
+        assert_eq!(entry.outcome, AppOutcome::Deferred);
+        assert_eq!(entry.version.as_deref(), Some("2.0"));
+        assert_eq!(entry.detail.as_deref(), Some("deferred one hour"));
+    }
+
+    #[test]
     fn the_shortest_countdown_wins_for_a_shared_prompt() {
         let profile = Profile {
             app_overrides: Some(std::collections::BTreeMap::from([
@@ -1571,6 +1598,42 @@ mod tests {
         assert!(!state.apps.contains_key("current"));
         assert!(state.apps.contains_key("pending"));
         assert!(!state.apps.contains_key("removed"));
+    }
+
+    #[test]
+    fn a_scoped_run_keeps_the_pruned_apps_history() {
+        let mut state = State::default();
+        state.apps.insert("current".into(), AppState::default());
+        state.apps.insert("removed".into(), AppState::default());
+        state.record_app_outcome(
+            "removed",
+            AppHistoryEntry {
+                at: 1,
+                app_name: Some("Removed".into()),
+                outcome: AppOutcome::Installed,
+                version: Some("1.0".into()),
+                detail: None,
+            },
+        );
+
+        let rows = vec![row("current", CheckStatus::Update, InstallMode::Install)];
+        prune_state(&mut state, &rows);
+
+        assert!(!state.apps.contains_key("removed"));
+        assert_eq!(state.app_history["removed"].len(), 1);
+    }
+
+    #[test]
+    fn skipped_apps_record_an_available_version() {
+        let mut blocked = row("brave", CheckStatus::Blocked, InstallMode::Install);
+        blocked.installed = Some("1.0".into());
+        blocked.latest = Some("2.0".into());
+        assert_eq!(available_version(&blocked).as_deref(), Some("2.0"));
+
+        let mut managed = row("pages", CheckStatus::ManagedElsewhere, InstallMode::Install);
+        managed.installed = Some("14.0".into());
+        managed.latest = None;
+        assert_eq!(available_version(&managed).as_deref(), Some("14.0"));
     }
 
     #[test]

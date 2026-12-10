@@ -91,16 +91,16 @@ Each entry:
       "app_id": "slack",
       "entries": [
         {
-          "at": 1700000000,
-          "outcome": "installed",
-          "version": "4.53.304",
-          "detail": "installed Slack 4.53.304 at /Applications/Slack.app"
-        },
-        {
           "at": 1699990000,
           "outcome": "deferred",
           "version": "4.53.304",
           "detail": "deferred one hour"
+        },
+        {
+          "at": 1700000000,
+          "outcome": "installed",
+          "version": "4.53.304",
+          "detail": "installed Slack 4.53.304 at /Applications/Slack.app"
         }
       ]
     }

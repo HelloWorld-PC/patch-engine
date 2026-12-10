@@ -44,12 +44,19 @@ struct Cli {
 #[derive(Subcommand)]
 enum Command {
     /// Check installed apps against the latest catalog versions
-    Check,
+    Check {
+        /// Print the rows as JSON
+        #[arg(long)]
+        json: bool,
+    },
     /// Show what run would do without prompting or installing
     Plan {
         /// Only consider this app id or name; repeatable
         #[arg(long = "app", value_name = "ID")]
         app: Vec<String>,
+        /// Print the plan as JSON
+        #[arg(long)]
+        json: bool,
     },
     /// Prompt for and install all pending updates
     Run {
@@ -94,7 +101,7 @@ async fn main() {
 
 async fn run(cli: Cli) -> Result<()> {
     match cli.command {
-        Command::Check => {
+        Command::Check { json } => {
             if cli.dry_run {
                 tracing::debug!("dry run: check is read-only");
             }
@@ -108,6 +115,7 @@ async fn run(cli: Cli) -> Result<()> {
                 cli.catalog.as_deref().unwrap_or("catalog"),
                 cli.user_mode,
                 catalog_key,
+                json,
             )
             .await
         }
@@ -126,13 +134,20 @@ async fn run(cli: Cli) -> Result<()> {
             )
             .await
         }
-        Command::Plan { app } => {
+        Command::Plan { app, json } => {
             #[cfg(debug_assertions)]
             let catalog_key = cli.catalog_key.as_deref();
             #[cfg(not(debug_assertions))]
             let catalog_key: Option<&std::path::Path> = None;
 
-            run_cmd::plan(cli.catalog.as_deref(), cli.user_mode, catalog_key, &app).await
+            run_cmd::plan(
+                cli.catalog.as_deref(),
+                cli.user_mode,
+                catalog_key,
+                &app,
+                json,
+            )
+            .await
         }
         Command::Run { app } => {
             #[cfg(debug_assertions)]
@@ -146,6 +161,7 @@ async fn run(cli: Cli) -> Result<()> {
                 cli.dry_run,
                 catalog_key,
                 &app,
+                false,
             )
             .await
         }

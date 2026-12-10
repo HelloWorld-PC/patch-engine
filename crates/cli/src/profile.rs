@@ -57,7 +57,7 @@ impl Profile {
         }
 
         let allowed_apps = string_array(dict, "allowed_apps")?;
-        let blocked_apps = string_array(dict, "blocked_apps")?;
+        let blocked_apps = blocked_string_array(dict, "blocked_apps")?;
         let catalog_url = match dict.get("catalog_url") {
             None => None,
             Some(value) => Some(
@@ -81,11 +81,14 @@ impl Profile {
         self.blocks_id_name(&app.id, &app.name)
     }
 
-    /// Case-insensitive deny-list match by id or display name.
+    /// Case-insensitive (Unicode-aware) deny-list match by id or display name.
     pub fn blocks_id_name(&self, id: &str, name: &str) -> bool {
         self.blocked_apps.as_ref().is_some_and(|apps| {
+            let id = id.to_lowercase();
+            let name = name.to_lowercase();
             apps.iter().any(|blocked| {
-                blocked.eq_ignore_ascii_case(id) || blocked.eq_ignore_ascii_case(name)
+                let blocked = blocked.to_lowercase();
+                blocked == id || blocked == name
             })
         })
     }
@@ -112,15 +115,27 @@ fn string_array(dict: &plist::Dictionary, key: &str) -> Result<Option<Vec<String
             for value in values {
                 let app = value
                     .as_string()
-                    .ok_or_else(|| format!("profile {key} must contain only strings"))?
-                    .trim();
-                if !app.is_empty() {
-                    apps.push(app.to_string());
-                }
+                    .ok_or_else(|| format!("profile {key} must contain only strings"))?;
+                apps.push(app.to_string());
             }
             Ok(Some(apps))
         }
     }
+}
+
+fn blocked_string_array(dict: &plist::Dictionary, key: &str) -> Result<Option<Vec<String>>> {
+    let Some(values) = string_array(dict, key)? else {
+        return Ok(None);
+    };
+    let mut apps = Vec::with_capacity(values.len());
+    for value in values {
+        let app = value.trim();
+        if app.is_empty() {
+            return Err(format!("profile {key} must not contain empty entries").into());
+        }
+        apps.push(app.to_string());
+    }
+    Ok(Some(apps))
 }
 
 fn unsigned(dict: &plist::Dictionary, key: &str) -> Result<Option<u64>> {
@@ -216,6 +231,25 @@ mod tests {
     }
 
     #[test]
+    fn matches_blocked_names_case_insensitively_beyond_ascii() {
+        let profile = Profile {
+            blocked_apps: Some(vec!["Café".into()]),
+            ..Profile::default()
+        };
+        assert!(profile.blocks_id_name("café", "CAFÉ"));
+    }
+
+    #[test]
+    fn blocked_wins_over_allowed() {
+        let profile = Profile {
+            allowed_apps: Some(vec!["brave".into()]),
+            blocked_apps: Some(vec!["Brave Browser".into()]),
+            ..Profile::default()
+        };
+        assert!(profile.blocks_id_name("brave", "Brave Browser"));
+    }
+
+    #[test]
     fn missing_keys_keep_defaults() {
         let profile =
             Profile::from_value(&plist::Value::Dictionary(plist::Dictionary::new())).unwrap();
@@ -247,6 +281,13 @@ mod tests {
         dict.insert(
             "blocked_apps".into(),
             plist::Value::Array(vec![plist::Value::from(7u64)]),
+        );
+        assert!(Profile::from_value(&plist::Value::Dictionary(dict)).is_err());
+
+        let mut dict = plist::Dictionary::new();
+        dict.insert(
+            "blocked_apps".into(),
+            plist::Value::Array(vec![plist::Value::from("  ")]),
         );
         assert!(Profile::from_value(&plist::Value::Dictionary(dict)).is_err());
     }

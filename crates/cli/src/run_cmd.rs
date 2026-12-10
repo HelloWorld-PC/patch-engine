@@ -22,6 +22,7 @@ use patch_engine_macos::{DialogSession, PromptApp, PromptChoice};
 
 #[cfg(target_os = "macos")]
 use crate::profile::Profile;
+#[cfg(target_os = "macos")]
 use crate::{catalog_load, install_cmd};
 
 pub async fn run(

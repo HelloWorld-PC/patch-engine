@@ -51,6 +51,7 @@ export default defineConfig({
             { label: 'Managed profile', slug: 'guides/profile' },
             { label: 'No-root mode', slug: 'guides/no-root' },
             { label: 'Catalog signing', slug: 'guides/signing' },
+            { label: 'Release key ceremony', slug: 'guides/release-key' },
             { label: 'Catalog refresh', slug: 'guides/catalog-refresh' },
             { label: 'Local development', slug: 'guides/development' },
           ],

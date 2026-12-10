@@ -56,7 +56,7 @@ The multi-key path is covered by the `release-catalog` CI job: a catalog signed 
 
 ## Not yet implemented
 
-- **Protected release catalog key.** The release workflow reads `vars.PATCH_ENGINE_CATALOG_PUBKEY` when set, but the protected key ceremony has not been performed. Until it is, the release falls back to the committed development key.
+- **Protected release catalog key.** The release workflow reads `vars.PATCH_ENGINE_CATALOG_PUBKEY` when set, but the protected key ceremony has not been performed. See [Release key ceremony](/patch-engine/guides/release-key/). Until it is, the release falls back to the committed development key.
 - **Real `sudo` helper validation (`#16`).** The helper has unit and peer checks; the end-to-end install on a real machine is still open.
 - **Developer ID signing and notarization in CI.** Planned for deployment.
 - **Two-Mac Jamf pilot (`#21`).** Apple silicon and Intel, with a 48-hour unattended run.

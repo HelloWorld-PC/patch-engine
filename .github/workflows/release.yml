@@ -54,17 +54,23 @@ jobs:
           if [ -z "$KEY" ]; then
             echo "::warning::PATCH_ENGINE_CATALOG_PUBKEY is not set; this release embeds the development catalog key. See the release key ceremony."
           fi
-      - name: Build
+      - name: Build universal binaries
         env:
           # Use the protected release key when the repository variable is set;
           # otherwise fall back to the committed catalog key so the release can
           # load the signed catalog.
           PATCH_ENGINE_CATALOG_PUBKEY: ${{ vars.PATCH_ENGINE_CATALOG_PUBKEY }}
+          # The helper only gets a Team ID when signing is enabled, so a
+          # half-configured release cannot ship a helper that expects one.
+          PATCH_ENGINE_TEAM_ID: ${{ vars.PATCH_ENGINE_PKG_SIGNING == 'true' && vars.PATCH_ENGINE_TEAM_ID || '' }}
         run: |
           if [ -z "${PATCH_ENGINE_CATALOG_PUBKEY:-}" ]; then
             PATCH_ENGINE_CATALOG_PUBKEY=$(cat catalog/catalog.pub)
           fi
           export PATCH_ENGINE_CATALOG_PUBKEY
+          if [ -z "${PATCH_ENGINE_TEAM_ID:-}" ]; then
+            unset PATCH_ENGINE_TEAM_ID
+          fi
           for target in aarch64-apple-darwin x86_64-apple-darwin; do
             cargo build --release --locked --target "$target" -p patch-engine -p patch-engine-helper
           done
@@ -74,7 +80,40 @@ jobs:
               "target/aarch64-apple-darwin/release/$bin" \
               "target/x86_64-apple-darwin/release/$bin"
           done
-          tar -czf "patch-engine-${GITHUB_REF_NAME}-macos-universal.tar.gz" -C dist .
+      - name: Import the Developer ID Application certificate
+        if: vars.PATCH_ENGINE_PKG_SIGNING == 'true'
+        env:
+          P12: ${{ secrets.PATCH_ENGINE_DEVELOPER_ID_APPLICATION_P12 }}
+          P12_PASSWORD: ${{ secrets.PATCH_ENGINE_DEVELOPER_ID_APPLICATION_PASSWORD }}
+        run: |
+          set -euo pipefail
+          keychain="$RUNNER_TEMP/build.keychain-db"
+          password="$(openssl rand -hex 16)"
+          echo "KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/application.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/application.p12" -k "$keychain" \
+            -P "$P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain"
+          security list-keychains -d user -s "$keychain"
+      - name: Sign the universal binaries
+        if: vars.PATCH_ENGINE_PKG_SIGNING == 'true'
+        env:
+          IDENTITY: ${{ vars.PATCH_ENGINE_DEVELOPER_ID_APPLICATION }}
+        run: |
+          set -euo pipefail
+          codesign --force --options runtime --timestamp \
+            --sign "$IDENTITY" \
+            --identifier com.helloworldpc.patch-engine dist/patch-engine
+          codesign --force --options runtime --timestamp \
+            --sign "$IDENTITY" \
+            --identifier com.helloworldpc.patch-engine.helper dist/patch-engine-helper
+          codesign --verify --strict --verbose=2 dist/patch-engine
+          codesign --verify --strict --verbose=2 dist/patch-engine-helper
+      - name: Package the archive
+        run: tar -czf "patch-engine-${GITHUB_REF_NAME}-macos-universal.tar.gz" -C dist .
       - name: Generate SBOM
         run: |
           cargo install cargo-cyclonedx --version 0.5.10 --locked
@@ -129,3 +168,91 @@ jobs:
             "sbom.cdx.json"
           )
           gh release create "$GITHUB_REF_NAME" --generate-notes "${assets[@]}"
+      - name: Remove the signing keychain
+        if: always() && vars.PATCH_ENGINE_PKG_SIGNING == 'true'
+        run: |
+          if [ -n "${KEYCHAIN:-}" ]; then
+            security delete-keychain "$KEYCHAIN" || true
+          fi
+
+  pkg:
+    name: Signed and notarized pkg
+    needs: macos
+    if: vars.PATCH_ENGINE_PKG_SIGNING == 'true'
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download the universal archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p target/release
+          archive="patch-engine-${GITHUB_REF_NAME}-macos-universal.tar.gz"
+          gh release download "$GITHUB_REF_NAME" --pattern "$archive" --dir "$RUNNER_TEMP"
+          tar xzf "$RUNNER_TEMP/$archive" -C target/release
+          chmod +x target/release/patch-engine target/release/patch-engine-helper
+      - name: Import the Developer ID Installer certificate
+        env:
+          P12: ${{ secrets.PATCH_ENGINE_INSTALLER_P12 }}
+          P12_PASSWORD: ${{ secrets.PATCH_ENGINE_INSTALLER_P12_PASSWORD }}
+        run: |
+          set -euo pipefail
+          keychain="$RUNNER_TEMP/installer.keychain-db"
+          password="$(openssl rand -hex 16)"
+          echo "KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/installer.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/installer.p12" -k "$keychain" \
+            -P "$P12_PASSWORD" -T /usr/bin/productsign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain"
+          security list-keychains -d user -s "$keychain"
+      - name: Create the notarization profile
+        env:
+          KEY_P8: ${{ secrets.PATCH_ENGINE_NOTARY_KEY_P8 }}
+          KEY_ID: ${{ secrets.PATCH_ENGINE_NOTARY_KEY_ID }}
+          ISSUER_ID: ${{ secrets.PATCH_ENGINE_NOTARY_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          echo "$KEY_P8" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8"
+          xcrun notarytool store-credentials "patch-engine-notary" \
+            --key "$RUNNER_TEMP/AuthKey.p8" \
+            --key-id "$KEY_ID" \
+            --issuer "$ISSUER_ID"
+      - name: Build, sign and notarize the pkg
+        env:
+          PATCH_ENGINE_INSTALLER_IDENTITY: ${{ vars.PATCH_ENGINE_INSTALLER_IDENTITY }}
+          PATCH_ENGINE_NOTARY_PROFILE: patch-engine-notary
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          packaging/build-pkg.sh "$version"
+      - name: Verify the pkg
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          pkg="patch-engine-${version}.pkg"
+          pkgutil --check-signature "$pkg"
+          spctl --assess --type install -vv "$pkg"
+          xcrun stapler validate "$pkg"
+      - name: Publish the pkg
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          pkg="patch-engine-${version}.pkg"
+          shasum -a 256 "$pkg" > "$pkg.sha256"
+          gh release upload "$GITHUB_REF_NAME" "$pkg" "$pkg.sha256" --clobber
+      - name: Remove the signing keychain
+        if: always()
+        run: |
+          if [ -n "${KEYCHAIN:-}" ]; then
+            security delete-keychain "$KEYCHAIN" || true
+          fi

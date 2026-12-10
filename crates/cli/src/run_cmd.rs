@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use patch_engine_core::Result;
+use patch_engine_core::{Manifest, Result};
 
 #[cfg(target_os = "macos")]
 use jiff::ZonedDateTime;
@@ -23,21 +23,52 @@ pub async fn run(
     user_mode: bool,
     dry_run: bool,
     catalog_key: Option<&Path>,
+    apps: &[String],
 ) -> Result<()> {
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = (source, user_mode, dry_run, catalog_key);
+        let _ = (source, user_mode, dry_run, catalog_key, apps);
         Err("run and plan are macOS-only".into())
     }
 
     #[cfg(target_os = "macos")]
     {
-        run_macos(source, user_mode, dry_run, catalog_key).await
+        run_macos(source, user_mode, dry_run, catalog_key, apps).await
     }
 }
 
-pub async fn plan(source: Option<&str>, user_mode: bool, catalog_key: Option<&Path>) -> Result<()> {
-    run(source, user_mode, true, catalog_key).await
+pub async fn plan(
+    source: Option<&str>,
+    user_mode: bool,
+    catalog_key: Option<&Path>,
+    apps: &[String],
+) -> Result<()> {
+    run(source, user_mode, true, catalog_key, apps).await
+}
+
+/// Keep only the requested apps, matched by id or display name.
+///
+/// The profile `allowed_apps` filter runs first, so a requested app that the
+/// profile excludes is reported rather than silently ignored.
+fn retain_apps(manifest: &mut Manifest, apps: &[String]) -> Result<()> {
+    if apps.is_empty() {
+        return Ok(());
+    }
+    for wanted in apps {
+        if !manifest.apps.iter().any(|app| matches_app(app, wanted)) {
+            return Err(
+                format!("{wanted}: not in the catalog or not allowed by the profile").into(),
+            );
+        }
+    }
+    manifest
+        .apps
+        .retain(|app| apps.iter().any(|wanted| matches_app(app, wanted)));
+    Ok(())
+}
+
+fn matches_app(app: &patch_engine_core::App, wanted: &str) -> bool {
+    app.id.eq_ignore_ascii_case(wanted) || app.name.eq_ignore_ascii_case(wanted)
 }
 
 #[cfg(target_os = "macos")]
@@ -46,6 +77,7 @@ async fn run_macos(
     user_mode: bool,
     dry_run: bool,
     catalog_key: Option<&Path>,
+    apps: &[String],
 ) -> Result<()> {
     let profile = crate::profile::Profile::load()?;
     let source = match source {
@@ -60,6 +92,7 @@ async fn run_macos(
                 .any(|id| id.eq_ignore_ascii_case(&app.id) || id.eq_ignore_ascii_case(&app.name))
         });
     }
+    retain_apps(&mut manifest, apps)?;
     let now = clock::now();
     let config = profile.policy.with_env_overrides();
     let state_path = patch_engine_macos::state_path()?;
@@ -544,6 +577,75 @@ fn plan_action(
         .map(|first| policy::display_time(policy::deadline_at(first, config)))
         .unwrap_or_else(|| "not started".into());
     format!("prompt ({remaining} deferrals left, deadline {deadline})")
+}
+
+#[cfg(test)]
+mod app_filter_tests {
+    use super::*;
+
+    fn manifest() -> Manifest {
+        serde_json::from_str(
+            r#"{
+              "schema_version": 1,
+              "apps": [
+                {
+                  "id": "slack",
+                  "name": "Slack",
+                  "bundle_id": "com.tinyspeck.slackmacgap",
+                  "install_path": "/Applications/Slack.app",
+                  "installer_type": "pkg",
+                  "expected_team_id": "BQR82RBBHL",
+                  "download_url": { "universal": "https://example.com/slack.pkg" },
+                  "version_source": { "type": "fixed_url", "url": "https://example.com/slack-1.pkg" }
+                },
+                {
+                  "id": "chrome",
+                  "name": "Google Chrome",
+                  "bundle_id": "com.google.Chrome",
+                  "install_path": "/Applications/Google Chrome.app",
+                  "installer_type": "dmg",
+                  "expected_team_id": "EQHXZ8M8AV",
+                  "download_url": { "universal": "https://example.com/chrome.dmg" },
+                  "version_source": { "type": "fixed_url", "url": "https://example.com/chrome-1.dmg" }
+                }
+              ]
+            }"#,
+        )
+        .unwrap()
+    }
+
+    fn ids(manifest: &Manifest) -> Vec<&str> {
+        manifest.apps.iter().map(|app| app.id.as_str()).collect()
+    }
+
+    #[test]
+    fn keeps_only_the_requested_apps() {
+        let mut manifest = manifest();
+        retain_apps(&mut manifest, &["chrome".into()]).unwrap();
+        assert_eq!(ids(&manifest), vec!["chrome"]);
+    }
+
+    #[test]
+    fn matches_ids_and_names_case_insensitively() {
+        let mut manifest = manifest();
+        retain_apps(&mut manifest, &["GOOGLE CHROME".into()]).unwrap();
+        assert_eq!(ids(&manifest), vec!["chrome"]);
+    }
+
+    #[test]
+    fn rejects_an_unknown_or_profile_filtered_app() {
+        let mut manifest = manifest();
+        let error = retain_apps(&mut manifest, &["firefox".into()]).unwrap_err();
+        assert!(error.to_string().contains("not in the catalog"));
+        assert_eq!(ids(&manifest), vec!["slack", "chrome"]);
+    }
+
+    #[test]
+    fn an_empty_filter_keeps_everything() {
+        let mut manifest = manifest();
+        retain_apps(&mut manifest, &[]).unwrap();
+        assert_eq!(ids(&manifest), vec!["slack", "chrome"]);
+    }
 }
 
 #[cfg(all(test, target_os = "macos"))]

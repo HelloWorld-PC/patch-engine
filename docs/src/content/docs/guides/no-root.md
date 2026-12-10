@@ -30,7 +30,12 @@ patch-engine run --user-mode --catalog catalog/catalog.json --catalog-key catalo
 
 ## Filtering apps
 
-A user-mode run with the full catalog reports the pkg-only apps as not installed because they need the helper, then retries them next run. For a quiet single-app test, use the profile `allowed_apps` list or `plan --user-mode` first.
+```sh
+patch-engine run --user-mode --app chrome \
+  --catalog catalog/catalog.json --catalog-key catalog/catalog.pub
+```
+
+A user-mode run with the full catalog reports the pkg-only apps as not installed because they need the helper, then retries them next run. For a quiet single-app test, scope the run with `--app` (repeatable) or use the profile `allowed_apps` list.
 
 ## Next
 

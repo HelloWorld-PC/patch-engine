@@ -1,0 +1,85 @@
+name: sign release catalog
+
+# Manual, protected signing only. Never run from a pull request.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag (vX.Y.Z)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-catalog-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    environment: release-catalog
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+      - name: Validate the release tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "tag must look like vX.Y.Z" >&2
+            exit 1
+          fi
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+      - name: Sign and verify the release catalog
+        env:
+          KEY: ${{ secrets.RELEASE_CATALOG_KEY }}
+          PUBKEY: ${{ vars.PATCH_ENGINE_CATALOG_PUBKEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KEY" ]; then
+            echo "RELEASE_CATALOG_KEY is not set in the release-catalog environment" >&2
+            exit 1
+          fi
+          if [ -z "$PUBKEY" ]; then
+            echo "PATCH_ENGINE_CATALOG_PUBKEY is not set" >&2
+            exit 1
+          fi
+          umask 077
+          key="$RUNNER_TEMP/catalog.key"
+          pub="$RUNNER_TEMP/catalog.pub"
+          trap 'rm -f "$key" "$pub"' EXIT
+          printf '%s' "$KEY" > "$key"
+          printf '%s' "$PUBKEY" > "$pub"
+          chmod 600 "$key" "$pub"
+          scripts/release-catalog-sign.sh "$key" "$pub" dist/catalog.json
+      - name: Upload the signed catalog to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release upload "$TAG" dist/catalog.json "$RUNNER_TEMP/catalog.pub" --clobber \
+            --repo "$GITHUB_REPOSITORY"
+      - name: Summary
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          sha=$(shasum -a 256 dist/catalog.json | awk '{print $1}')
+          {
+            echo "### Release catalog signed"
+            echo
+            echo "- Tag: \`$TAG\`"
+            echo "- SHA-256: \`$sha\`"
+            echo "- Assets: \`catalog.json\`, \`catalog.pub\`"
+            echo "- Environment: \`release-catalog\` (manual approval)"
+          } >> "$GITHUB_STEP_SUMMARY"

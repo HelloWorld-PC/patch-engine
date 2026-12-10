@@ -60,6 +60,26 @@ The script builds `dist/catalog.json`, verifies it against the release public ke
 
 Publish `dist/catalog.json` at the `catalog_url` your managed profile uses. The daily refresh keeps producing the development catalog; release clients use the release-signed URL.
 
+### Protected CI option
+
+If you can accept the release private key in an audited CI environment, use the `sign release catalog` workflow instead of the offline command:
+
+1. Create a GitHub environment named `release-catalog` with **required reviewers**.
+2. Add the private key as an **environment secret** named `RELEASE_CATALOG_KEY` (the hex value, no newline).
+3. Keep `PATCH_ENGINE_CATALOG_PUBKEY` as the repository variable with the matching public key.
+4. Run **Actions → sign release catalog → Run workflow** with an existing `vX.Y.Z` tag.
+
+The workflow:
+
+- only runs from `workflow_dispatch`; it cannot run from a pull request,
+- requires the protected environment approval,
+- fails if the key or public key is missing — it never falls back to the development key,
+- verifies the signed manifest against the release public key,
+- uploads `catalog.json` and `catalog.pub` to the release with `--clobber`,
+- writes the SHA-256 to the step summary.
+
+Trade-off: the key is online and access is audited. The offline path above remains available and is the better choice for a team that will not put the key in CI.
+
 ### A stable URL on the release
 
 The simplest stable URL is a release asset:
@@ -97,7 +117,7 @@ catalog signature does not match any trusted key
 | --- | --- | --- |
 | Offline Mac + encrypted media | small teams, infrequent releases | a manual step each release |
 | Hardware token or HSM | regulated fleets | tooling and ceremony overhead |
-| Secret manager + protected CI environment | frequent releases | the key is online, but access is audited |
+| Secret manager + protected CI environment | frequent releases | the key is online, but access is audited; use the `sign release catalog` workflow |
 
 The rule is the same in every option: the private key never enters the repository and never appears in a pull request.
 

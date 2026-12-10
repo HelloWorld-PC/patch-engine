@@ -166,6 +166,13 @@ fn platform_check() -> Check {
 
 fn catalog_key_check(override_key: Option<&Path>) -> Check {
     if let Some(path) = override_key {
+        let embedded = manifest::embedded_public_keys().unwrap_or_default();
+        if !crate::catalog_load::allow_override(embedded.len(), cfg!(debug_assertions)) {
+            return Check::fail(
+                "catalog key",
+                "--catalog-key is not allowed when this build embeds a key",
+            );
+        }
         return match manifest::read_verifying_key(path) {
             Ok(_) => Check::ok("catalog key", format!("--catalog-key {}", path.display())),
             Err(error) => Check::fail("catalog key", format!("{}: {error}", path.display())),
@@ -182,7 +189,7 @@ fn catalog_key_check(override_key: Option<&Path>) -> Check {
         ),
         Ok(_) => Check::fail(
             "catalog key",
-            "release build has no PATCH_ENGINE_CATALOG_PUBKEY",
+            "no embedded key; pass --catalog-key or rebuild with PATCH_ENGINE_CATALOG_PUBKEY",
         ),
         Err(error) => Check::fail("catalog key", error.to_string()),
     }

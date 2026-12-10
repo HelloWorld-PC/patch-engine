@@ -36,9 +36,9 @@ Options:
 | `--user-mode` | off | Use `~/Applications` for installs and installed-version lookups |
 | `--dry-run` | off | Print the `install` or `run` plan without changing anything |
 | `--verbose` | off | Debug logging to stderr |
-| `--catalog-key <PATH>` | embedded key | Debug builds only: public key used to verify a signed manifest |
+| `--catalog-key <PATH>` | embedded key | Public key for a build without an embedded key; rejected when the binary embeds one |
 
-`--catalog-key` is compiled out of release builds. Release binaries use the public key embedded with `PATCH_ENGINE_CATALOG_PUBKEY` at build time, refuse an unsigned TOML directory, and fail if no public key was embedded.
+A release binary that embeds a public key (the GitHub release) is locked to it and rejects `--catalog-key`. A release binary with no embedded key (for example `cargo install`) accepts `--catalog-key` at runtime. Debug builds can always override. Release builds refuse an unsigned TOML directory.
 
 ## `check`
 

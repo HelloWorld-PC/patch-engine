@@ -65,7 +65,8 @@ Publish `dist/catalog.json` at the `catalog_url` your managed profile uses. The 
 The simplest stable URL is a release asset:
 
 ```sh
-gh release upload vX.Y.Z dist/catalog.json --repo HelloWorld-PC/patch-engine
+gh release upload vX.Y.Z dist/catalog.json ~/release-key/catalog.pub \
+  --repo HelloWorld-PC/patch-engine
 ```
 
 Then set the profile `catalog_url` to:

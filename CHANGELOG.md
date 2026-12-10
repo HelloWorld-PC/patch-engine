@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- A runtime `--catalog-key` for builds without an embedded key (such as `cargo install`); release binaries with an embedded key reject it.
+
 ## [0.1.7] - 2026-12-10
 
 ### Added

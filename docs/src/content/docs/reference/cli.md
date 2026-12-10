@@ -87,6 +87,13 @@ Claude  18.35363.2 -> 18.57950.0  prompt (3 deferrals left, deadline 2026-12-14 
 | `countdown` | All deferrals are used or the deadline passed |
 | `prompt (...)` | The normal Update now / Defer dialog |
 
+Use `--app <ID>` (repeatable) to scope the plan to one app id or display name:
+
+```sh
+patch-engine plan --app slack --app chrome \
+  --catalog catalog/catalog.json --catalog-key catalog/catalog.pub
+```
+
 `plan` is read-only; it is the same as `run --dry-run`.
 
 ## `run`
@@ -99,6 +106,8 @@ Runs one full update cycle. That is what the LaunchAgent calls.
 4. If an app is running, show one dialog for all pending apps: **Update now** or **Defer**. Defer opens a second dialog with **1 hour**, **4 hours** and **Tomorrow** (08:00 local). Cmd+Q counts as a one-hour deferral.
 5. After three deferrals or five days after the first prompt, the update becomes mandatory: a five-minute countdown runs and then the apps are updated.
 6. Quiet hours (19:00–08:00) and Focus/presenting suppress prompts, not silent installs.
+
+`--app <ID>` (repeatable) limits the cycle to the requested apps. A requested app that is not in the catalog, or is excluded by the profile `allowed_apps`, is an error.
 
 Blocking processes are asked to quit first (`osascript` and `killall -TERM`), then forced after a short wait. A blocked or failed install is retried on the next run with the reason in the state file.
 

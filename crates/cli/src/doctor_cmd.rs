@@ -1,13 +1,14 @@
 //! `doctor`: first-day diagnostics for the engine, helper, catalog and profile.
 
 use std::path::{Path, PathBuf};
+
+use patch_engine_core::{manifest, Result};
+
+#[cfg(target_os = "macos")]
 use std::process::Command;
 
-use patch_engine_core::{manifest, Result, State};
-
-const HELPER_LABEL: &str = "com.helloworldpc.patch-engine.helper";
-const HELPER_SOCKET: &str = "/var/run/patch-engine/helper.sock";
-const ENGINE_IDENTIFIER: &str = "com.helloworldpc.patch-engine";
+#[cfg(target_os = "macos")]
+use patch_engine_core::State;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Level {
@@ -279,6 +280,8 @@ fn console_check() -> Check {
 
 #[cfg(target_os = "macos")]
 fn helper_check(user_mode: bool) -> Check {
+    const HELPER_LABEL: &str = "com.helloworldpc.patch-engine.helper";
+    const HELPER_SOCKET: &str = "/var/run/patch-engine/helper.sock";
     let socket = std::env::var_os("PATCH_ENGINE_HELPER_SOCKET")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(HELPER_SOCKET));
@@ -399,6 +402,7 @@ fn home_check() -> Check {
 
 #[cfg(target_os = "macos")]
 fn signature_check() -> Check {
+    const ENGINE_IDENTIFIER: &str = "com.helloworldpc.patch-engine";
     let executable = match std::env::current_exe() {
         Ok(path) => path,
         Err(error) => return Check::warn("signature", format!("current_exe: {error}")),

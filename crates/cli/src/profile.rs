@@ -2,7 +2,8 @@
 
 use std::path::PathBuf;
 
-use patch_engine_core::{PolicyConfig, Result};
+use patch_engine_core::check::{CheckRow, CheckStatus};
+use patch_engine_core::{App, PolicyConfig, Result};
 
 /// Managed profile domain.
 pub const DOMAIN: &str = "com.helloworldpc.patch-engine";
@@ -12,6 +13,7 @@ pub const DOMAIN: &str = "com.helloworldpc.patch-engine";
 pub struct Profile {
     pub policy: PolicyConfig,
     pub allowed_apps: Option<Vec<String>>,
+    pub blocked_apps: Option<Vec<String>>,
     pub catalog_url: Option<String>,
 }
 
@@ -54,22 +56,8 @@ impl Profile {
             policy.quiet_end_hour = hour(value, "quiet_hours_end")?;
         }
 
-        let allowed_apps = match dict.get("allowed_apps") {
-            None => None,
-            Some(value) => {
-                let values = value
-                    .as_array()
-                    .ok_or("profile allowed_apps must be an array")?;
-                let mut apps = Vec::with_capacity(values.len());
-                for value in values {
-                    let app = value
-                        .as_string()
-                        .ok_or("profile allowed_apps must contain only strings")?;
-                    apps.push(app.to_string());
-                }
-                Some(apps)
-            }
-        };
+        let allowed_apps = string_array(dict, "allowed_apps")?;
+        let blocked_apps = string_array(dict, "blocked_apps")?;
         let catalog_url = match dict.get("catalog_url") {
             None => None,
             Some(value) => Some(
@@ -83,8 +71,55 @@ impl Profile {
         Ok(Self {
             policy,
             allowed_apps,
+            blocked_apps,
             catalog_url,
         })
+    }
+
+    /// Whether the profile blocks this app by id or display name.
+    pub fn blocks(&self, app: &App) -> bool {
+        self.blocks_id_name(&app.id, &app.name)
+    }
+
+    /// Case-insensitive deny-list match by id or display name.
+    pub fn blocks_id_name(&self, id: &str, name: &str) -> bool {
+        self.blocked_apps.as_ref().is_some_and(|apps| {
+            apps.iter().any(|blocked| {
+                blocked.eq_ignore_ascii_case(id) || blocked.eq_ignore_ascii_case(name)
+            })
+        })
+    }
+
+    /// Mark every checked row that the profile blocks.
+    pub fn mark_blocked(&self, rows: &mut [CheckRow]) {
+        for row in rows {
+            if self.blocks_id_name(&row.app_id, &row.app_name) {
+                row.status = CheckStatus::Blocked;
+                row.error = None;
+            }
+        }
+    }
+}
+
+fn string_array(dict: &plist::Dictionary, key: &str) -> Result<Option<Vec<String>>> {
+    match dict.get(key) {
+        None => Ok(None),
+        Some(value) => {
+            let values = value
+                .as_array()
+                .ok_or_else(|| format!("profile {key} must be an array"))?;
+            let mut apps = Vec::with_capacity(values.len());
+            for value in values {
+                let app = value
+                    .as_string()
+                    .ok_or_else(|| format!("profile {key} must contain only strings"))?
+                    .trim();
+                if !app.is_empty() {
+                    apps.push(app.to_string());
+                }
+            }
+            Ok(Some(apps))
+        }
     }
 }
 
@@ -134,6 +169,13 @@ mod tests {
             ]),
         );
         dict.insert(
+            "blocked_apps".into(),
+            plist::Value::Array(vec![
+                plist::Value::from("Brave Browser"),
+                plist::Value::from("teamviewer"),
+            ]),
+        );
+        dict.insert(
             "catalog_url".into(),
             plist::Value::from("https://example.com/catalog.json"),
         );
@@ -153,9 +195,24 @@ mod tests {
             Some(vec!["slack".into(), "chrome".into()])
         );
         assert_eq!(
+            profile.blocked_apps,
+            Some(vec!["Brave Browser".into(), "teamviewer".into()])
+        );
+        assert_eq!(
             profile.catalog_url.as_deref(),
             Some("https://example.com/catalog.json")
         );
+    }
+
+    #[test]
+    fn matches_blocked_apps_by_id_or_name_case_insensitively() {
+        let profile = Profile {
+            blocked_apps: Some(vec!["Brave Browser".into(), "teamviewer".into()]),
+            ..Profile::default()
+        };
+        assert!(profile.blocks_id_name("brave", "BRAVE BROWSER"));
+        assert!(profile.blocks_id_name("com.teamviewer.TeamViewer", "TeamViewer"));
+        assert!(!profile.blocks_id_name("slack", "Slack"));
     }
 
     #[test]
@@ -164,6 +221,7 @@ mod tests {
             Profile::from_value(&plist::Value::Dictionary(plist::Dictionary::new())).unwrap();
         assert_eq!(profile.policy, PolicyConfig::default());
         assert!(profile.allowed_apps.is_none());
+        assert!(profile.blocked_apps.is_none());
         assert!(profile.catalog_url.is_none());
     }
 
@@ -179,6 +237,17 @@ mod tests {
 
         let mut dict = plist::Dictionary::new();
         dict.insert("deadline_days".into(), plist::Value::from(-1i64));
+        assert!(Profile::from_value(&plist::Value::Dictionary(dict)).is_err());
+
+        let mut dict = plist::Dictionary::new();
+        dict.insert("blocked_apps".into(), plist::Value::from("brave"));
+        assert!(Profile::from_value(&plist::Value::Dictionary(dict)).is_err());
+
+        let mut dict = plist::Dictionary::new();
+        dict.insert(
+            "blocked_apps".into(),
+            plist::Value::Array(vec![plist::Value::from(7u64)]),
+        );
         assert!(Profile::from_value(&plist::Value::Dictionary(dict)).is_err());
     }
 }

@@ -49,6 +49,8 @@ async fn run_macos(
 ) -> Result<()> {
     let (manifest, fetcher) = catalog_load::load(source, catalog_key).await?;
     let app = find_app(&manifest.apps, query)?;
+    let profile = crate::profile::Profile::load()?;
+    refuse_blocked(&profile, app)?;
     let installed = patch_engine_macos::installed_version(app, user_mode)?;
     refuse_update_only_absent(app, installed.as_deref())?;
     let arch = std::env::consts::ARCH;
@@ -169,6 +171,18 @@ fn request_id() -> String {
 }
 
 #[cfg(target_os = "macos")]
+fn refuse_blocked(profile: &crate::profile::Profile, app: &App) -> Result<()> {
+    if profile.blocks(app) {
+        return Err(format!(
+            "{} ({}): blocked by the managed profile; refusing to install",
+            app.name, app.id
+        )
+        .into());
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
 fn refuse_update_only_absent(app: &App, installed: Option<&str>) -> Result<()> {
     if app.install_mode == InstallMode::UpdateOnly && installed.is_none() {
         return Err(format!(
@@ -259,5 +273,30 @@ mod tests {
     #[test]
     fn allows_an_absent_normal_app() {
         refuse_update_only_absent(&app("install"), None).unwrap();
+    }
+
+    #[test]
+    fn refuses_a_blocked_app_by_id_or_name() {
+        let profile = crate::profile::Profile {
+            blocked_apps: Some(vec!["slack".into()]),
+            ..crate::profile::Profile::default()
+        };
+        let error = refuse_blocked(&profile, &app("install")).unwrap_err();
+        assert!(error.to_string().contains("blocked by the managed profile"));
+
+        let profile = crate::profile::Profile {
+            blocked_apps: Some(vec!["SLACK".into()]),
+            ..crate::profile::Profile::default()
+        };
+        assert!(refuse_blocked(&profile, &app("install")).is_err());
+    }
+
+    #[test]
+    fn allows_an_unblocked_app() {
+        let profile = crate::profile::Profile {
+            blocked_apps: Some(vec!["brave".into()]),
+            ..crate::profile::Profile::default()
+        };
+        refuse_blocked(&profile, &app("install")).unwrap();
     }
 }

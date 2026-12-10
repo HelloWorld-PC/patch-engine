@@ -71,7 +71,7 @@ Then sign the catalog and test on a Mac. See [Catalog format](/patch-engine/refe
 ## 4. Apply the policy
 
 - `allowed_apps` scopes a blueprint/team.
-- `blocked_apps` refuses disabled/blocked apps (ticket #86).
+- `blocked_apps` refuses disabled/blocked apps in `check`, `plan`, `run` and `install`.
 - `install_mode = update_only` handles "allowed only where installed": an absent app is reported and skipped, never installed.
 - `managed_by` reports MDM/App Store apps without trying to install them (ticket #87).
 - Per-app overrides tune deferrals/deadlines per app (ticket #75).

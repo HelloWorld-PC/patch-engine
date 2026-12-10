@@ -14,7 +14,7 @@ use patch_engine_core::check::{check_apps, CheckRow, CheckStatus};
 #[cfg(target_os = "macos")]
 use patch_engine_core::{clock, policy, State};
 #[cfg(target_os = "macos")]
-use patch_engine_core::{App, AppState, DeferChoice, PolicyConfig};
+use patch_engine_core::{App, AppState, DeferChoice, PolicyConfig, RunOutcome, RunRecord};
 #[cfg(target_os = "macos")]
 use patch_engine_macos::{DialogSession, PromptApp, PromptChoice};
 
@@ -27,16 +27,17 @@ pub async fn run(
     dry_run: bool,
     catalog_key: Option<&Path>,
     apps: &[String],
+    json: bool,
 ) -> Result<()> {
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = (source, user_mode, dry_run, catalog_key, apps);
+        let _ = (source, user_mode, dry_run, catalog_key, apps, json);
         Err("run and plan are macOS-only".into())
     }
 
     #[cfg(target_os = "macos")]
     {
-        run_macos(source, user_mode, dry_run, catalog_key, apps).await
+        run_macos(source, user_mode, dry_run, catalog_key, apps, json).await
     }
 }
 
@@ -45,8 +46,9 @@ pub async fn plan(
     user_mode: bool,
     catalog_key: Option<&Path>,
     apps: &[String],
+    json: bool,
 ) -> Result<()> {
-    run(source, user_mode, true, catalog_key, apps).await
+    run(source, user_mode, true, catalog_key, apps, json).await
 }
 
 /// Keep only the requested apps, matched by id or display name.
@@ -83,6 +85,7 @@ async fn run_macos(
     dry_run: bool,
     catalog_key: Option<&Path>,
     apps: &[String],
+    json: bool,
 ) -> Result<()> {
     let profile = crate::profile::Profile::load()?;
     let source = match source {
@@ -108,15 +111,31 @@ async fn run_macos(
     .await;
 
     if dry_run {
-        return print_plan(&manifest.apps, &rows, &state, &now, &config, &state_path);
+        let report = build_plan(
+            &manifest.apps,
+            &rows,
+            &state,
+            &now,
+            &config,
+            &state_path,
+            user_mode,
+        )?;
+        if json {
+            println!("{}", serde_json::to_string_pretty(&report)?);
+        } else {
+            print_plan_human(&report);
+        }
+        return Ok(());
     }
 
     state.last_run = Some(now.timestamp().as_second());
     state.last_error = None;
     prune_state(&mut state, &rows);
 
+    let now_unix = now.timestamp().as_second();
     let pending: Vec<&CheckRow> = rows.iter().filter(|row| row.needs_update()).collect();
     if pending.is_empty() {
+        state.record_run(run_record(now_unix, RunOutcome::UpToDate, 0, 0, None));
         state.save(&state_path)?;
         println!("nothing to update");
         return Ok(());
@@ -131,6 +150,18 @@ async fn run_macos(
         let apps = apps_for_rows(&manifest.apps, &pending)?;
         let (installed, failed) =
             install_apps(&mut state, &fetcher, &apps, user_mode, &state_path, None).await?;
+        let outcome = if failed > 0 {
+            RunOutcome::Failed
+        } else {
+            RunOutcome::Installed
+        };
+        state.record_run(run_record(
+            now_unix,
+            outcome,
+            installed,
+            failed,
+            Some("no console user".into()),
+        ));
         println!("{installed} installed, {failed} failed");
         state.save(&state_path)?;
         return Ok(());
@@ -148,6 +179,13 @@ async fn run_macos(
     }
 
     if due_ids.is_empty() {
+        state.record_run(run_record(
+            now_unix,
+            RunOutcome::Deferred,
+            0,
+            0,
+            Some("all pending updates deferred".into()),
+        ));
         state.save(&state_path)?;
         println!("all pending updates are deferred until later");
         return Ok(());
@@ -172,6 +210,18 @@ async fn run_macos(
                 &format!("{installed} app(s) updated, {failed} failed"),
             );
         }
+        let outcome = if failed > 0 {
+            RunOutcome::Failed
+        } else {
+            RunOutcome::Installed
+        };
+        state.record_run(run_record(
+            now_unix,
+            outcome,
+            installed,
+            failed,
+            Some("installed silently".into()),
+        ));
         state.save(&state_path)?;
         return Ok(());
     }
@@ -181,12 +231,26 @@ async fn run_macos(
             "quiet hours active ({}:00-{}:00); skipping this run",
             config.quiet_start_hour, config.quiet_end_hour
         );
+        state.record_run(run_record(
+            now_unix,
+            RunOutcome::Skipped,
+            0,
+            0,
+            Some("quiet hours".into()),
+        ));
         state.save(&state_path)?;
         return Ok(());
     }
 
     if let Some(reason) = patch_engine_macos::prompt_suppression()? {
         println!("prompt skipped during {reason}; trying again next run");
+        state.record_run(run_record(
+            now_unix,
+            RunOutcome::Skipped,
+            0,
+            0,
+            Some(reason.to_string()),
+        ));
         state.save(&state_path)?;
         return Ok(());
     }
@@ -194,8 +258,10 @@ async fn run_macos(
     let (countdown_ids, prompt_ids) =
         split_countdown(&due_ids, &state, now.timestamp().as_second(), &config);
 
+    let mut installed = 0;
+    let mut failed = 0;
     if !countdown_ids.is_empty() {
-        prompt_and_install(
+        let (done, errors) = prompt_and_install(
             &mut state,
             &fetcher,
             &manifest.apps,
@@ -208,9 +274,11 @@ async fn run_macos(
             &state_path,
         )
         .await?;
+        installed += done;
+        failed += errors;
     }
     if !prompt_ids.is_empty() {
-        prompt_and_install(
+        let (done, errors) = prompt_and_install(
             &mut state,
             &fetcher,
             &manifest.apps,
@@ -223,10 +291,37 @@ async fn run_macos(
             &state_path,
         )
         .await?;
+        installed += done;
+        failed += errors;
     }
 
+    let (outcome, detail) = if failed > 0 {
+        (RunOutcome::Failed, Some("some updates failed".into()))
+    } else if installed > 0 {
+        (RunOutcome::Installed, Some("prompted".into()))
+    } else {
+        (RunOutcome::Deferred, Some("deferred or cancelled".into()))
+    };
+    state.record_run(run_record(now_unix, outcome, installed, failed, detail));
     state.save(&state_path)?;
     Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn run_record(
+    at: i64,
+    outcome: RunOutcome,
+    installed: usize,
+    failed: usize,
+    detail: Option<String>,
+) -> RunRecord {
+    RunRecord {
+        at,
+        outcome,
+        installed: installed as u32,
+        failed: failed as u32,
+        detail,
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -331,7 +426,7 @@ async fn prompt_and_install(
     config: &PolicyConfig,
     user_mode: bool,
     state_path: &Path,
-) -> Result<()> {
+) -> Result<(usize, usize)> {
     let prompt_apps = prompt_apps(rows, ids);
     let selected = apps_for_ids(apps, ids)?;
 
@@ -361,17 +456,17 @@ async fn prompt_and_install(
                     defer_due(state, ids, now, choice, config)?;
                     state.save(state_path)?;
                 }
-                return Ok(());
+                return Ok((0, 0));
             }
             PromptChoice::DeferHour => {
                 defer_due(state, ids, now, DeferChoice::Hour, config)?;
                 state.save(state_path)?;
-                return Ok(());
+                return Ok((0, 0));
             }
             PromptChoice::Cancelled => {
                 println!("update prompt was cancelled");
                 state.save(state_path)?;
-                return Ok(());
+                return Ok((0, 0));
             }
         }
     }
@@ -389,7 +484,7 @@ async fn prompt_and_install(
         install_apps(state, fetcher, &selected, user_mode, state_path, progress).await?;
     println!("{installed} installed, {failed} failed");
     state.save(state_path)?;
-    Ok(())
+    Ok((installed, failed))
 }
 
 #[cfg(target_os = "macos")]
@@ -472,75 +567,158 @@ async fn install_apps(
 }
 
 #[cfg(target_os = "macos")]
-fn print_plan(
+#[derive(serde::Serialize)]
+struct PlanReport {
+    state: String,
+    user_mode: bool,
+    policy: PlanPolicy,
+    console: Option<String>,
+    prompt_suppression: Option<String>,
+    quiet_hours: bool,
+    apps: Vec<PlanApp>,
+}
+
+#[cfg(target_os = "macos")]
+#[derive(serde::Serialize)]
+struct PlanPolicy {
+    deferrals: u32,
+    deadline_days: i64,
+    countdown_seconds: u64,
+    quiet_start_hour: u32,
+    quiet_end_hour: u32,
+}
+
+#[cfg(target_os = "macos")]
+#[derive(serde::Serialize)]
+struct PlanApp {
+    app_id: String,
+    app_name: String,
+    installed: Option<String>,
+    latest: Option<String>,
+    action: PlanAction,
+    detail: String,
+    defer_until: Option<i64>,
+}
+
+#[cfg(target_os = "macos")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+enum PlanAction {
+    InstallSilently,
+    SkipQuietHours,
+    SkipFocus,
+    Deferred,
+    Countdown,
+    Prompt,
+}
+
+#[cfg(target_os = "macos")]
+fn build_plan(
     apps: &[App],
     rows: &[CheckRow],
     state: &State,
     now: &ZonedDateTime,
     config: &PolicyConfig,
     state_path: &Path,
-) -> Result<()> {
+    user_mode: bool,
+) -> Result<PlanReport> {
     let console = patch_engine_macos::console_user()?;
     let suppression = patch_engine_macos::prompt_suppression()?;
-    println!("state: {}", state_path.display());
-    println!(
-        "policy: {} deferrals, {} day deadline, {}s countdown, quiet {}:00-{}:00",
-        config.max_deferrals,
-        config.deadline_days,
-        config.countdown_seconds,
-        config.quiet_start_hour,
-        config.quiet_end_hour
-    );
-    println!(
-        "console: {}",
-        console
-            .as_ref()
-            .map(|user| user.name.as_str())
-            .unwrap_or("none")
-    );
-    if let Some(reason) = suppression {
-        println!("prompt suppression: {reason}");
-    }
-    if policy::is_quiet_hours(now, config) {
-        println!("quiet hours: active");
-    }
-    println!();
-
-    let pending: Vec<&CheckRow> = rows.iter().filter(|row| row.needs_update()).collect();
-    if pending.is_empty() {
-        println!("nothing to update");
-        return Ok(());
-    }
-
-    let name_width = pending
-        .iter()
-        .map(|row| row.app_name.chars().count())
-        .max()
-        .unwrap_or(0)
-        .max("APP".len());
-    for row in pending {
+    let mut entries = Vec::new();
+    for row in rows.iter().filter(|row| row.needs_update()) {
+        let app_state = state.apps.get(&row.app_id);
         let running = match apps.iter().find(|app| app.id == row.app_id) {
             Some(app) => !patch_engine_macos::blocking_running(app)?.is_empty(),
             None => false,
         };
-        let action = plan_action(
-            state.apps.get(&row.app_id),
+        let (action, detail) = plan_action(
+            app_state,
             now,
             config,
             console.is_some(),
             suppression.is_some(),
             running,
         );
+        entries.push(PlanApp {
+            app_id: row.app_id.clone(),
+            app_name: row.app_name.clone(),
+            installed: row.installed.clone(),
+            latest: row.latest.clone(),
+            action,
+            detail,
+            defer_until: app_state.and_then(|app| app.defer_until),
+        });
+    }
+    Ok(PlanReport {
+        state: state_path.display().to_string(),
+        user_mode,
+        policy: PlanPolicy {
+            deferrals: config.max_deferrals,
+            deadline_days: config.deadline_days,
+            countdown_seconds: config.countdown_seconds,
+            quiet_start_hour: config.quiet_start_hour,
+            quiet_end_hour: config.quiet_end_hour,
+        },
+        console: console.map(|user| user.name),
+        prompt_suppression: suppression.map(str::to_string),
+        quiet_hours: policy::is_quiet_hours(now, config),
+        apps: entries,
+    })
+}
+
+#[cfg(target_os = "macos")]
+fn print_plan_human(report: &PlanReport) {
+    println!("state: {}", report.state);
+    println!(
+        "policy: {} deferrals, {} day deadline, {}s countdown, quiet {}:00-{}:00",
+        report.policy.deferrals,
+        report.policy.deadline_days,
+        report.policy.countdown_seconds,
+        report.policy.quiet_start_hour,
+        report.policy.quiet_end_hour
+    );
+    println!("console: {}", report.console.as_deref().unwrap_or("none"));
+    if let Some(reason) = &report.prompt_suppression {
+        println!("prompt suppression: {reason}");
+    }
+    if report.quiet_hours {
+        println!("quiet hours: active");
+    }
+    println!();
+
+    if report.apps.is_empty() {
+        println!("nothing to update");
+        return;
+    }
+
+    let name_width = report
+        .apps
+        .iter()
+        .map(|app| app.app_name.chars().count())
+        .max()
+        .unwrap_or(0)
+        .max("APP".len());
+    for app in &report.apps {
         println!(
             "{:<name_width$}  {} -> {}  {}",
-            row.app_name,
-            row.installed.as_deref().unwrap_or("not installed"),
-            row.latest.as_deref().unwrap_or("unknown"),
-            action,
+            app.app_name,
+            app.installed.as_deref().unwrap_or("not installed"),
+            app.latest.as_deref().unwrap_or("unknown"),
+            human_action(app),
             name_width = name_width
         );
     }
-    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn human_action(app: &PlanApp) -> String {
+    match app.action {
+        PlanAction::InstallSilently => format!("install silently ({})", app.detail),
+        PlanAction::SkipQuietHours | PlanAction::SkipFocus => format!("skip: {}", app.detail),
+        PlanAction::Deferred => format!("deferred {}", app.detail),
+        PlanAction::Countdown => "countdown".into(),
+        PlanAction::Prompt => format!("prompt ({})", app.detail),
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -551,37 +729,46 @@ fn plan_action(
     has_console: bool,
     suppressed: bool,
     running: bool,
-) -> String {
+) -> (PlanAction, String) {
     if !has_console {
-        return "install silently (no console user)".into();
+        return (PlanAction::InstallSilently, "no console user".into());
     }
     if let Some(app) = app {
         if !policy::is_due(app, now.timestamp().as_second(), config) {
             let until = app.defer_until.unwrap_or(0);
-            return format!("deferred until {}", policy::display_time(until));
+            return (
+                PlanAction::Deferred,
+                format!("until {}", policy::display_time(until)),
+            );
         }
     }
     if !running {
-        return "install silently (not running)".into();
+        return (PlanAction::InstallSilently, "not running".into());
     }
     if policy::is_quiet_hours(now, config) {
-        return "skip: quiet hours".into();
+        return (PlanAction::SkipQuietHours, "quiet hours".into());
     }
     if suppressed {
-        return "skip: Focus or presentation".into();
+        return (PlanAction::SkipFocus, "Focus or presentation".into());
     }
     let Some(app) = app else {
-        return format!("prompt ({} deferrals left)", config.max_deferrals);
+        return (
+            PlanAction::Prompt,
+            format!("{} deferrals left", config.max_deferrals),
+        );
     };
     if policy::countdown_due(app, now.timestamp().as_second(), config) {
-        return "countdown".into();
+        return (PlanAction::Countdown, String::new());
     }
     let remaining = policy::remaining_deferrals(app, config);
     let deadline = app
         .first_prompt_at
         .map(|first| policy::display_time(policy::deadline_at(first, config)))
         .unwrap_or_else(|| "not started".into());
-    format!("prompt ({remaining} deferrals left, deadline {deadline})")
+    (
+        PlanAction::Prompt,
+        format!("{remaining} deferrals left, deadline {deadline}"),
+    )
 }
 
 #[cfg(all(test, target_os = "macos"))]
@@ -670,7 +857,7 @@ mod tests {
 
     #[test]
     fn no_console_user_means_a_silent_install() {
-        let action = plan_action(
+        let (action, detail) = plan_action(
             None,
             &at(12, 0),
             &PolicyConfig::default(),
@@ -678,12 +865,13 @@ mod tests {
             false,
             false,
         );
-        assert!(action.contains("no console user"));
+        assert_eq!(action, PlanAction::InstallSilently);
+        assert_eq!(detail, "no console user");
     }
 
     #[test]
     fn a_closed_app_is_updated_silently() {
-        let action = plan_action(
+        let (action, detail) = plan_action(
             None,
             &at(12, 0),
             &PolicyConfig::default(),
@@ -691,12 +879,13 @@ mod tests {
             false,
             false,
         );
-        assert!(action.contains("not running"));
+        assert_eq!(action, PlanAction::InstallSilently);
+        assert_eq!(detail, "not running");
     }
 
     #[test]
     fn quiet_hours_and_focus_skip_the_prompt() {
-        let quiet = plan_action(
+        let (quiet, quiet_detail) = plan_action(
             None,
             &at(20, 0),
             &PolicyConfig::default(),
@@ -704,9 +893,12 @@ mod tests {
             false,
             true,
         );
-        assert_eq!(quiet, "skip: quiet hours");
-        let focused = plan_action(None, &at(12, 0), &PolicyConfig::default(), true, true, true);
-        assert_eq!(focused, "skip: Focus or presentation");
+        assert_eq!(quiet, PlanAction::SkipQuietHours);
+        assert_eq!(quiet_detail, "quiet hours");
+        let (focused, focus_detail) =
+            plan_action(None, &at(12, 0), &PolicyConfig::default(), true, true, true);
+        assert_eq!(focused, PlanAction::SkipFocus);
+        assert_eq!(focus_detail, "Focus or presentation");
     }
 
     #[test]
@@ -717,17 +909,15 @@ mod tests {
             deferrals: 3,
             ..AppState::default()
         };
-        assert_eq!(
-            plan_action(
-                Some(&app),
-                &now,
-                &PolicyConfig::default(),
-                true,
-                false,
-                true
-            ),
-            "countdown"
+        let (action, _) = plan_action(
+            Some(&app),
+            &now,
+            &PolicyConfig::default(),
+            true,
+            false,
+            true,
         );
+        assert_eq!(action, PlanAction::Countdown);
     }
 
     #[test]
@@ -738,10 +928,8 @@ mod tests {
             first_prompt_at: Some(now.timestamp().as_second() - 5 * 86_400),
             ..AppState::default()
         };
-        assert_eq!(
-            plan_action(Some(&app), &now, &config, true, false, true),
-            "countdown"
-        );
+        let (action, _) = plan_action(Some(&app), &now, &config, true, false, true);
+        assert_eq!(action, PlanAction::Countdown);
     }
 
     #[test]
@@ -753,7 +941,7 @@ mod tests {
             defer_until: Some(now.timestamp().as_second() + 3_600),
             ..AppState::default()
         };
-        let action = plan_action(
+        let (action, detail) = plan_action(
             Some(&app),
             &now,
             &PolicyConfig::default(),
@@ -761,7 +949,8 @@ mod tests {
             false,
             true,
         );
-        assert!(action.starts_with("deferred until"));
+        assert_eq!(action, PlanAction::Deferred);
+        assert!(detail.starts_with("until "));
     }
 
     #[test]
@@ -773,7 +962,7 @@ mod tests {
             defer_until: Some(now.timestamp().as_second() + 3_600),
             ..AppState::default()
         };
-        let action = plan_action(
+        let (action, detail) = plan_action(
             Some(&app),
             &now,
             &PolicyConfig::default(),
@@ -781,7 +970,8 @@ mod tests {
             false,
             false,
         );
-        assert!(action.starts_with("deferred until"));
+        assert_eq!(action, PlanAction::Deferred);
+        assert!(detail.starts_with("until "));
     }
 
     #[test]
@@ -793,17 +983,15 @@ mod tests {
             defer_until: Some(now.timestamp().as_second() + 86_400),
             ..AppState::default()
         };
-        assert_eq!(
-            plan_action(
-                Some(&app),
-                &now,
-                &PolicyConfig::default(),
-                true,
-                false,
-                true
-            ),
-            "countdown"
+        let (action, _) = plan_action(
+            Some(&app),
+            &now,
+            &PolicyConfig::default(),
+            true,
+            false,
+            true,
         );
+        assert_eq!(action, PlanAction::Countdown);
     }
 
     #[test]
@@ -873,7 +1061,7 @@ mod tests {
             first_prompt_at: Some(now.timestamp().as_second()),
             ..AppState::default()
         };
-        let action = plan_action(
+        let (action, detail) = plan_action(
             Some(&app),
             &now,
             &PolicyConfig::default(),
@@ -881,7 +1069,8 @@ mod tests {
             false,
             true,
         );
-        assert!(action.contains("3 deferrals left"));
-        assert!(action.contains("deadline"));
+        assert_eq!(action, PlanAction::Prompt);
+        assert!(detail.contains("3 deferrals left"));
+        assert!(detail.contains("deadline"));
     }
 }

@@ -3,6 +3,7 @@ mod catalog_load;
 mod check_cmd;
 mod doctor_cmd;
 mod install_cmd;
+mod logging;
 #[cfg(target_os = "macos")]
 mod profile;
 mod run_cmd;
@@ -11,7 +12,6 @@ mod status_cmd;
 
 use clap::{Parser, Subcommand};
 use patch_engine_core::Result;
-use tracing::Level;
 
 #[derive(Parser)]
 #[command(version, about)]
@@ -44,12 +44,19 @@ struct Cli {
 #[derive(Subcommand)]
 enum Command {
     /// Check installed apps against the latest catalog versions
-    Check,
+    Check {
+        /// Print the rows as JSON
+        #[arg(long)]
+        json: bool,
+    },
     /// Show what run would do without prompting or installing
     Plan {
         /// Only consider this app id or name; repeatable
         #[arg(long = "app", value_name = "ID")]
         app: Vec<String>,
+        /// Print the plan as JSON
+        #[arg(long)]
+        json: bool,
     },
     /// Prompt for and install all pending updates
     Run {
@@ -84,7 +91,8 @@ enum Command {
 #[tokio::main]
 async fn main() {
     let cli = Cli::parse();
-    init_tracing(cli.verbose);
+    logging::init(cli.verbose);
+    tracing::info!(version = env!("CARGO_PKG_VERSION"), "patch-engine starting");
 
     if let Err(error) = run(cli).await {
         eprintln!("error: {error}");
@@ -94,7 +102,7 @@ async fn main() {
 
 async fn run(cli: Cli) -> Result<()> {
     match cli.command {
-        Command::Check => {
+        Command::Check { json } => {
             if cli.dry_run {
                 tracing::debug!("dry run: check is read-only");
             }
@@ -108,6 +116,7 @@ async fn run(cli: Cli) -> Result<()> {
                 cli.catalog.as_deref().unwrap_or("catalog"),
                 cli.user_mode,
                 catalog_key,
+                json,
             )
             .await
         }
@@ -126,13 +135,20 @@ async fn run(cli: Cli) -> Result<()> {
             )
             .await
         }
-        Command::Plan { app } => {
+        Command::Plan { app, json } => {
             #[cfg(debug_assertions)]
             let catalog_key = cli.catalog_key.as_deref();
             #[cfg(not(debug_assertions))]
             let catalog_key: Option<&std::path::Path> = None;
 
-            run_cmd::plan(cli.catalog.as_deref(), cli.user_mode, catalog_key, &app).await
+            run_cmd::plan(
+                cli.catalog.as_deref(),
+                cli.user_mode,
+                catalog_key,
+                &app,
+                json,
+            )
+            .await
         }
         Command::Run { app } => {
             #[cfg(debug_assertions)]
@@ -146,6 +162,7 @@ async fn run(cli: Cli) -> Result<()> {
                 cli.dry_run,
                 catalog_key,
                 &app,
+                false,
             )
             .await
         }
@@ -175,14 +192,4 @@ async fn run(cli: Cli) -> Result<()> {
             Ok(())
         }
     }
-}
-
-fn init_tracing(verbose: bool) {
-    let level = if verbose { Level::DEBUG } else { Level::WARN };
-    let _ = tracing_subscriber::fmt()
-        .with_max_level(level)
-        .with_target(false)
-        .with_ansi(false)
-        .with_writer(std::io::stderr)
-        .try_init();
 }

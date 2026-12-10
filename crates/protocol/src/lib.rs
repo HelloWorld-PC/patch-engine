@@ -36,6 +36,19 @@ pub struct PendingUpdate {
     pub defer_until: Option<i64>,
 }
 
+/// One completed run in the bounded history.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RunSummary {
+    pub at: i64,
+    pub outcome: String,
+    #[serde(default)]
+    pub installed: u32,
+    #[serde(default)]
+    pub failed: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+}
+
 /// Snapshot read by the Jamf Extension Attributes.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StatusReport {
@@ -45,6 +58,8 @@ pub struct StatusReport {
     pub pending_count: u32,
     pub deferrals_left: u32,
     pub last_error: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub recent_runs: Vec<RunSummary>,
 }
 
 #[cfg(test)]
@@ -80,6 +95,7 @@ mod tests {
             pending_count: 1,
             deferrals_left: 2,
             last_error: None,
+            recent_runs: Vec::new(),
         };
         let json = serde_json::to_string(&report).unwrap();
         assert_eq!(serde_json::from_str::<StatusReport>(&json).unwrap(), report);

@@ -8,8 +8,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `check --json` and `plan --json` machine-readable output for automation.
 - `run --app` and `plan --app` (repeatable) for pilot-sized runs; an app that is not in the catalog or is filtered out by the profile is rejected.
 - `patch-engine doctor` (with `--json`): environment, catalog, dialog, console-user, helper, state, profile and code-signature diagnostics.
+- `scripts/release-keygen.sh`, `scripts/release-catalog-sign.sh` and the release-key ceremony guide.
+- `packaging/uninstall.sh` with `--dry-run` and `--keep-state` / `--keep-logs` / `--keep-profile`, plus the documented in-place upgrade path.
+- File logging to `~/Library/Logs/patch-engine/` with daily rotation and seven files kept, plus a bounded 20-run history in the state file and the last five runs in `status --json`.
 
 ### Changed
 

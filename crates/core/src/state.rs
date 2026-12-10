@@ -35,6 +35,46 @@ pub struct AppState {
     pub last_error: Option<String>,
 }
 
+/// How a completed `run` ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RunOutcome {
+    UpToDate,
+    Installed,
+    Deferred,
+    Skipped,
+    Failed,
+}
+
+impl RunOutcome {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::UpToDate => "up_to_date",
+            Self::Installed => "installed",
+            Self::Deferred => "deferred",
+            Self::Skipped => "skipped",
+            Self::Failed => "failed",
+        }
+    }
+}
+
+/// One bounded history entry for a completed `run`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RunRecord {
+    /// Unix time when the run finished.
+    pub at: i64,
+    pub outcome: RunOutcome,
+    #[serde(default)]
+    pub installed: u32,
+    #[serde(default)]
+    pub failed: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+}
+
+/// How many run records are kept.
+pub const HISTORY_LIMIT: usize = 20;
+
 /// The complete state file.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct State {
@@ -47,6 +87,9 @@ pub struct State {
     /// State per app id.
     #[serde(default)]
     pub apps: BTreeMap<String, AppState>,
+    /// The bounded history of completed runs, oldest first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub history: Vec<RunRecord>,
 }
 
 impl State {
@@ -102,6 +145,15 @@ impl State {
     pub fn fail(&mut self, error: impl Into<String>) {
         self.last_error = Some(error.into());
     }
+
+    /// Append a run record, dropping the oldest entries past the limit.
+    pub fn record_run(&mut self, record: RunRecord) {
+        self.history.push(record);
+        if self.history.len() > HISTORY_LIMIT {
+            let excess = self.history.len() - HISTORY_LIMIT;
+            self.history.drain(0..excess);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -120,6 +172,26 @@ mod tests {
             "patch-engine-state-{name}-{}-{stamp}.json",
             std::process::id()
         ))
+    }
+
+    #[test]
+    fn history_is_bounded() {
+        let mut state = State::default();
+        for at in 0..(HISTORY_LIMIT as i64 + 5) {
+            state.record_run(RunRecord {
+                at,
+                outcome: RunOutcome::UpToDate,
+                installed: 0,
+                failed: 0,
+                detail: None,
+            });
+        }
+        assert_eq!(state.history.len(), HISTORY_LIMIT);
+        assert_eq!(state.history.first().map(|run| run.at), Some(5));
+        assert_eq!(
+            state.history.last().map(|run| run.at),
+            Some(HISTORY_LIMIT as i64 + 4)
+        );
     }
 
     #[test]

@@ -1,7 +1,7 @@
 //! `status --json` for Jamf Extension Attributes.
 
 use patch_engine_core::{policy, PolicyConfig, Result, State};
-use patch_engine_protocol::{PendingUpdate, StatusReport};
+use patch_engine_protocol::{PendingUpdate, RunSummary, StatusReport};
 
 #[cfg(target_os = "macos")]
 use crate::profile;
@@ -62,6 +62,18 @@ fn run_macos(json: bool) -> Result<()> {
             "last error: {}",
             report.last_error.as_deref().unwrap_or("none")
         );
+        if !report.recent_runs.is_empty() {
+            println!("recent runs:");
+            for run in &report.recent_runs {
+                println!(
+                    "  {} {} ({} installed, {} failed)",
+                    policy::display_time(run.at),
+                    run.outcome,
+                    run.installed,
+                    run.failed
+                );
+            }
+        }
     }
     Ok(())
 }
@@ -86,6 +98,21 @@ pub fn build_report(state: &State, config: &PolicyConfig, version: &str) -> Stat
         .min()
         .unwrap_or(0);
 
+    let recent_runs = state
+        .history
+        .iter()
+        .rev()
+        .take(5)
+        .rev()
+        .map(|run| RunSummary {
+            at: run.at,
+            outcome: run.outcome.as_str().to_string(),
+            installed: run.installed,
+            failed: run.failed,
+            detail: run.detail.clone(),
+        })
+        .collect();
+
     StatusReport {
         engine_version: version.to_string(),
         last_run: state.last_run,
@@ -93,6 +120,7 @@ pub fn build_report(state: &State, config: &PolicyConfig, version: &str) -> Stat
         pending_updates: pending,
         deferrals_left,
         last_error: state.last_error.clone(),
+        recent_runs,
     }
 }
 

@@ -7,13 +7,56 @@ use patch_engine_core::{
 
 use crate::catalog_load;
 
-pub async fn run(source: &str, user_mode: bool, catalog_key: Option<&Path>) -> Result<()> {
+pub async fn run(
+    source: &str,
+    user_mode: bool,
+    catalog_key: Option<&Path>,
+    json: bool,
+) -> Result<()> {
     let (manifest, fetcher) = catalog_load::load(source, catalog_key).await?;
     let rows = check_apps(&manifest.apps, &fetcher, |app| {
         installed_version(app, user_mode)
     })
     .await;
-    print_rows(&rows);
+    if json {
+        print_json(&rows)?;
+    } else {
+        print_rows(&rows);
+    }
+    Ok(())
+}
+
+fn print_json(rows: &[CheckRow]) -> Result<()> {
+    let mut rows: Vec<&CheckRow> = rows.iter().collect();
+    rows.sort_by(|a, b| {
+        a.app_name
+            .cmp(&b.app_name)
+            .then_with(|| a.app_id.cmp(&b.app_id))
+    });
+    let apps = rows
+        .iter()
+        .map(|row| {
+            serde_json::json!({
+                "app_id": row.app_id,
+                "app_name": row.app_name,
+                "installed": row.installed,
+                "latest": row.latest,
+                "status": row.status.to_string(),
+                "error": row.error,
+            })
+        })
+        .collect::<Vec<_>>();
+    let count = |status: CheckStatus| rows.iter().filter(|row| row.status == status).count();
+    let value = serde_json::json!({
+        "apps": apps,
+        "summary": {
+            "update": count(CheckStatus::Update),
+            "not_installed": count(CheckStatus::NotInstalled),
+            "up_to_date": count(CheckStatus::UpToDate),
+            "error": count(CheckStatus::Error),
+        }
+    });
+    println!("{}", serde_json::to_string_pretty(&value)?);
     Ok(())
 }
 

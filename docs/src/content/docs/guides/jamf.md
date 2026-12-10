@@ -91,6 +91,43 @@ The script calls `productsign`, `notarytool submit --wait` and `stapler staple`.
 The release workflow publishes signed, checksummed archives, but it does not run `packaging/build-pkg.sh` with a notarized pkg. The pkg signing path is documented and supported locally; the CI pkg is still on the roadmap.
 :::
 
+## Upgrade
+
+The pkg is an in-place upgrade. It replaces the binaries and plists, and the postinstall boots the helper out before bootstrapping it again, so there is no double-load. State and logs are untouched.
+
+1. Build and sign the new pkg.
+2. Upload it to Jamf and point the policy at the new version.
+3. Run the policy on a test Mac.
+4. Confirm the version, the daemon and the preserved deferrals:
+
+```sh
+/usr/local/bin/patch-engine --version
+launchctl print system/com.helloworldpc.patch-engine.helper
+/usr/local/bin/patch-engine status --json
+```
+
+## Uninstall
+
+`packaging/uninstall.sh` returns a Mac to its pre-install state. It must run as root; `--dry-run` works without root.
+
+```sh
+sudo packaging/uninstall.sh --dry-run
+sudo packaging/uninstall.sh
+sudo packaging/uninstall.sh --keep-state --keep-logs --keep-profile
+```
+
+It boots out the helper daemon and the console user's agent, removes `/usr/local/bin/patch-engine`, `/usr/local/libexec/patch-engine-helper` and both plists, and removes the console user's state, logs and the local managed profile unless the matching `--keep-*` flag is set.
+
+| Data | Default | Keep with |
+| --- | --- | --- |
+| `~/Library/Application Support/patch-engine/` | removed | `--keep-state` |
+| `~/Library/Logs/patch-engine/` | removed | `--keep-logs` |
+| `/Library/Managed Preferences/com.helloworldpc.patch-engine.plist` | removed | `--keep-profile` |
+
+For a Jamf uninstall policy, upload the script and run it from **Files and Processes > Execute Command** as root. If the profile is still scoped to the Mac, Jamf delivers it again; remove it from the configuration profile scope separately.
+
+The script removes user data for the user at the console. If nobody is logged in it cannot resolve a home directory and leaves state and logs in place; log in as the user and run it again, or remove those directories manually.
+
 ## Trying it from Jamf Pro
 
 1. Upload the signed pkg under **Settings > Computer management > Packages**.

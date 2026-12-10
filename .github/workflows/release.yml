@@ -47,6 +47,13 @@ jobs:
         with:
           toolchain: stable
           targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - name: Check the release catalog key
+        env:
+          KEY: ${{ vars.PATCH_ENGINE_CATALOG_PUBKEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::warning::PATCH_ENGINE_CATALOG_PUBKEY is not set; this release embeds the development catalog key. See the release key ceremony."
+          fi
       - name: Build
         env:
           # Use the protected release key when the repository variable is set;

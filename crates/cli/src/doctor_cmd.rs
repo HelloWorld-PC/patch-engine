@@ -68,7 +68,7 @@ pub async fn run(
     catalog_key: Option<&Path>,
     json: bool,
 ) -> Result<bool> {
-    let mut checks = vec![
+    let checks = vec![
         platform_check(),
         catalog_key_check(catalog_key),
         catalog_check(catalog, catalog_key).await,
@@ -78,9 +78,8 @@ pub async fn run(
         state_check(),
         profile_check(),
         home_check(),
+        signature_check(),
     ];
-    #[cfg(target_os = "macos")]
-    checks.push(signature_check());
 
     let counts = summary(&checks);
     if json {
@@ -439,6 +438,11 @@ fn codesign_identifier(output: &str) -> Option<&str> {
         .find_map(|line| line.trim().strip_prefix("Identifier="))
         .map(str::trim)
         .filter(|value| !value.is_empty())
+}
+
+#[cfg(not(target_os = "macos"))]
+fn signature_check() -> Check {
+    Check::warn("signature", "macOS only")
 }
 
 #[cfg(test)]

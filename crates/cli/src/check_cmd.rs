@@ -27,6 +27,12 @@ pub async fn run(
 }
 
 fn print_json(rows: &[CheckRow]) -> Result<()> {
+    let value = json_report(rows);
+    println!("{}", serde_json::to_string_pretty(&value)?);
+    Ok(())
+}
+
+fn json_report(rows: &[CheckRow]) -> serde_json::Value {
     let mut rows: Vec<&CheckRow> = rows.iter().collect();
     rows.sort_by(|a, b| {
         a.app_name
@@ -42,22 +48,26 @@ fn print_json(rows: &[CheckRow]) -> Result<()> {
                 "installed": row.installed,
                 "latest": row.latest,
                 "status": row.status.to_string(),
+                "install_mode": row.install_mode.as_str(),
                 "error": row.error,
             })
         })
         .collect::<Vec<_>>();
     let count = |status: CheckStatus| rows.iter().filter(|row| row.status == status).count();
-    let value = serde_json::json!({
+    let update_only_absent = rows
+        .iter()
+        .filter(|row| row.is_update_only_absent())
+        .count();
+    serde_json::json!({
         "apps": apps,
         "summary": {
             "update": count(CheckStatus::Update),
-            "not_installed": count(CheckStatus::NotInstalled),
+            "not_installed": count(CheckStatus::NotInstalled) - update_only_absent,
+            "update_only_not_installed": update_only_absent,
             "up_to_date": count(CheckStatus::UpToDate),
             "error": count(CheckStatus::Error),
         }
-    });
-    println!("{}", serde_json::to_string_pretty(&value)?);
-    Ok(())
+    })
 }
 
 fn installed_version(app: &App, user_mode: bool) -> Result<Option<String>> {
@@ -124,7 +134,7 @@ fn print_rows(rows: &[CheckRow]) {
             row.app_name,
             display_version(&row.installed),
             display_version(&row.latest),
-            row.status,
+            display_status(row),
             name_width = name_width,
             installed_width = installed_width,
             latest_width = latest_width
@@ -143,7 +153,7 @@ fn print_rows(rows: &[CheckRow]) {
         .count();
     let not_installed = rows
         .iter()
-        .filter(|row| row.status == CheckStatus::NotInstalled)
+        .filter(|row| row.status == CheckStatus::NotInstalled && !row.is_update_only_absent())
         .count();
     let up_to_date = rows
         .iter()
@@ -162,6 +172,14 @@ fn print_rows(rows: &[CheckRow]) {
 
 fn display_version(value: &Option<String>) -> &str {
     value.as_deref().unwrap_or("-")
+}
+
+fn display_status(row: &CheckRow) -> String {
+    if row.is_update_only_absent() {
+        "not installed (update only)".into()
+    } else {
+        row.status.to_string()
+    }
 }
 
 #[cfg(all(test, target_os = "macos"))]
@@ -189,5 +207,46 @@ mod tests {
     fn user_mode_skips_paths_outside_applications() {
         let app = app("/usr/local");
         assert_eq!(installed_version(&app, true).unwrap(), None);
+    }
+}
+
+#[cfg(test)]
+mod output_tests {
+    use super::*;
+    use patch_engine_core::InstallMode;
+
+    fn row(id: &str, status: CheckStatus, install_mode: InstallMode) -> CheckRow {
+        CheckRow {
+            app_id: id.into(),
+            app_name: id.into(),
+            installed: None,
+            latest: Some("2.0".into()),
+            status,
+            install_mode,
+            error: None,
+        }
+    }
+
+    #[test]
+    fn update_only_absent_has_its_own_display_status() {
+        let absent_update_only = row("office", CheckStatus::NotInstalled, InstallMode::UpdateOnly);
+        assert_eq!(
+            display_status(&absent_update_only),
+            "not installed (update only)"
+        );
+        let absent_install = row("slack", CheckStatus::NotInstalled, InstallMode::Install);
+        assert_eq!(display_status(&absent_install), "not installed");
+    }
+
+    #[test]
+    fn json_summary_separates_update_only_absent_apps() {
+        let rows = [
+            row("office", CheckStatus::NotInstalled, InstallMode::UpdateOnly),
+            row("slack", CheckStatus::NotInstalled, InstallMode::Install),
+        ];
+        let report = json_report(&rows);
+        assert_eq!(report["summary"]["not_installed"], 1);
+        assert_eq!(report["summary"]["update_only_not_installed"], 1);
+        assert_eq!(report["apps"][0]["install_mode"], "update_only");
     }
 }

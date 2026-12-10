@@ -3,7 +3,7 @@ use std::path::Path;
 use patch_engine_core::Result;
 
 #[cfg(target_os = "macos")]
-use patch_engine_core::{App, Fetcher, InstallerType};
+use patch_engine_core::{App, Fetcher, InstallMode, InstallerType};
 #[cfg(target_os = "macos")]
 use patch_engine_macos::InstallSpec;
 #[cfg(target_os = "macos")]
@@ -49,6 +49,8 @@ async fn run_macos(
 ) -> Result<()> {
     let (manifest, fetcher) = catalog_load::load(source, catalog_key).await?;
     let app = find_app(&manifest.apps, query)?;
+    let installed = patch_engine_macos::installed_version(app, user_mode)?;
+    refuse_update_only_absent(app, installed.as_deref())?;
     let arch = std::env::consts::ARCH;
     let url = app
         .download_url
@@ -167,6 +169,18 @@ fn request_id() -> String {
 }
 
 #[cfg(target_os = "macos")]
+fn refuse_update_only_absent(app: &App, installed: Option<&str>) -> Result<()> {
+    if app.install_mode == InstallMode::UpdateOnly && installed.is_none() {
+        return Err(format!(
+            "{} ({}): update-only app is not installed; refusing to install",
+            app.name, app.id
+        )
+        .into());
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
 fn find_app<'a>(apps: &'a [App], query: &str) -> Result<&'a App> {
     let mut matches = apps
         .iter()
@@ -208,4 +222,42 @@ fn print_plan(app: &App, url: &str, artifact: &Path, user_mode: bool) -> Result<
 fn cleanup(staging: &Path, artifact: &Path) {
     let _ = std::fs::remove_file(artifact);
     let _ = std::fs::remove_dir(staging);
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use super::*;
+
+    fn app(install_mode: &str) -> App {
+        serde_json::from_str(&format!(
+            r#"{{
+              "id": "slack",
+              "name": "Slack",
+              "bundle_id": "com.tinyspeck.slackmacgap",
+              "install_path": "/Applications/Slack.app",
+              "installer_type": "pkg",
+              "install_mode": "{install_mode}",
+              "expected_team_id": "BQR82RBBHL",
+              "download_url": {{ "universal": "https://example.com/slack.pkg" }},
+              "version_source": {{ "type": "fixed_url", "url": "https://example.com/slack-1.pkg" }}
+            }}"#
+        ))
+        .unwrap()
+    }
+
+    #[test]
+    fn refuses_an_absent_update_only_app() {
+        let error = refuse_update_only_absent(&app("update_only"), None).unwrap_err();
+        assert!(error.to_string().contains("refusing to install"));
+    }
+
+    #[test]
+    fn allows_a_present_update_only_app() {
+        refuse_update_only_absent(&app("update_only"), Some("1.2.3")).unwrap();
+    }
+
+    #[test]
+    fn allows_an_absent_normal_app() {
+        refuse_update_only_absent(&app("install"), None).unwrap();
+    }
 }

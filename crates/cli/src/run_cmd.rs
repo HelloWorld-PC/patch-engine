@@ -14,7 +14,9 @@ use patch_engine_core::check::{check_apps, CheckRow, CheckStatus};
 #[cfg(target_os = "macos")]
 use patch_engine_core::{clock, policy, State};
 #[cfg(target_os = "macos")]
-use patch_engine_core::{App, AppState, DeferChoice, PolicyConfig, RunOutcome, RunRecord};
+use patch_engine_core::{
+    App, AppState, DeferChoice, InstallMode, PolicyConfig, RunOutcome, RunRecord,
+};
 #[cfg(target_os = "macos")]
 use patch_engine_macos::{DialogSession, PromptApp, PromptChoice};
 
@@ -131,6 +133,10 @@ async fn run_macos(
     state.last_run = Some(now.timestamp().as_second());
     state.last_error = None;
     prune_state(&mut state, &rows);
+
+    for row in update_only_skips(&rows) {
+        println!("{}: update-only and not installed; skipping", row.app_name);
+    }
 
     let now_unix = now.timestamp().as_second();
     let pending: Vec<&CheckRow> = rows.iter().filter(|row| row.needs_update()).collect();
@@ -358,6 +364,11 @@ fn prune_state(state: &mut State, rows: &[CheckRow]) {
     {
         state.completed(&row.app_id);
     }
+}
+
+#[cfg(target_os = "macos")]
+fn update_only_skips(rows: &[CheckRow]) -> impl Iterator<Item = &CheckRow> {
+    rows.iter().filter(|row| row.is_update_only_absent())
 }
 
 #[cfg(target_os = "macos")]
@@ -595,6 +606,7 @@ struct PlanApp {
     app_name: String,
     installed: Option<String>,
     latest: Option<String>,
+    install_mode: InstallMode,
     action: PlanAction,
     detail: String,
     defer_until: Option<i64>,
@@ -607,9 +619,54 @@ enum PlanAction {
     InstallSilently,
     SkipQuietHours,
     SkipFocus,
+    SkipUpdateOnly,
     Deferred,
     Countdown,
     Prompt,
+}
+
+#[cfg(target_os = "macos")]
+fn plan_entries(
+    apps: &[App],
+    rows: &[CheckRow],
+    state: &State,
+    now: &ZonedDateTime,
+    config: &PolicyConfig,
+    has_console: bool,
+    suppressed: bool,
+) -> Result<Vec<PlanApp>> {
+    let mut entries = Vec::new();
+    for row in rows
+        .iter()
+        .filter(|row| row.needs_update() || row.is_update_only_absent())
+    {
+        let app_state = state.apps.get(&row.app_id);
+        let update_only_absent = row.is_update_only_absent();
+        let running = if update_only_absent {
+            false
+        } else {
+            match apps.iter().find(|app| app.id == row.app_id) {
+                Some(app) => !patch_engine_macos::blocking_running(app)?.is_empty(),
+                None => false,
+            }
+        };
+        let (action, detail) = if update_only_absent {
+            (PlanAction::SkipUpdateOnly, "not installed".into())
+        } else {
+            plan_action(app_state, now, config, has_console, suppressed, running)
+        };
+        entries.push(PlanApp {
+            app_id: row.app_id.clone(),
+            app_name: row.app_name.clone(),
+            installed: row.installed.clone(),
+            latest: row.latest.clone(),
+            install_mode: row.install_mode,
+            action,
+            detail,
+            defer_until: app_state.and_then(|app| app.defer_until),
+        });
+    }
+    Ok(entries)
 }
 
 #[cfg(target_os = "macos")]
@@ -624,31 +681,15 @@ fn build_plan(
 ) -> Result<PlanReport> {
     let console = patch_engine_macos::console_user()?;
     let suppression = patch_engine_macos::prompt_suppression()?;
-    let mut entries = Vec::new();
-    for row in rows.iter().filter(|row| row.needs_update()) {
-        let app_state = state.apps.get(&row.app_id);
-        let running = match apps.iter().find(|app| app.id == row.app_id) {
-            Some(app) => !patch_engine_macos::blocking_running(app)?.is_empty(),
-            None => false,
-        };
-        let (action, detail) = plan_action(
-            app_state,
-            now,
-            config,
-            console.is_some(),
-            suppression.is_some(),
-            running,
-        );
-        entries.push(PlanApp {
-            app_id: row.app_id.clone(),
-            app_name: row.app_name.clone(),
-            installed: row.installed.clone(),
-            latest: row.latest.clone(),
-            action,
-            detail,
-            defer_until: app_state.and_then(|app| app.defer_until),
-        });
-    }
+    let entries = plan_entries(
+        apps,
+        rows,
+        state,
+        now,
+        config,
+        console.is_some(),
+        suppression.is_some(),
+    )?;
     Ok(PlanReport {
         state: state_path.display().to_string(),
         user_mode,
@@ -715,6 +756,7 @@ fn human_action(app: &PlanApp) -> String {
     match app.action {
         PlanAction::InstallSilently => format!("install silently ({})", app.detail),
         PlanAction::SkipQuietHours | PlanAction::SkipFocus => format!("skip: {}", app.detail),
+        PlanAction::SkipUpdateOnly => "skip: update only, not installed".into(),
         PlanAction::Deferred => format!("deferred {}", app.detail),
         PlanAction::Countdown => "countdown".into(),
         PlanAction::Prompt => format!("prompt ({})", app.detail),
@@ -1037,6 +1079,7 @@ mod tests {
                 installed: Some("1.0".into()),
                 latest: Some("1.0".into()),
                 status: CheckStatus::UpToDate,
+                install_mode: InstallMode::Install,
                 error: None,
             },
             CheckRow {
@@ -1045,6 +1088,7 @@ mod tests {
                 installed: Some("1.0".into()),
                 latest: Some("2.0".into()),
                 status: CheckStatus::Update,
+                install_mode: InstallMode::Install,
                 error: None,
             },
         ];
@@ -1072,5 +1116,52 @@ mod tests {
         assert_eq!(action, PlanAction::Prompt);
         assert!(detail.contains("3 deferrals left"));
         assert!(detail.contains("deadline"));
+    }
+
+    fn row(id: &str, status: CheckStatus, install_mode: InstallMode) -> CheckRow {
+        CheckRow {
+            app_id: id.into(),
+            app_name: id.into(),
+            installed: None,
+            latest: Some("2.0".into()),
+            status,
+            install_mode,
+            error: None,
+        }
+    }
+
+    #[test]
+    fn an_absent_update_only_app_is_skipped_in_the_plan() {
+        let now = at(12, 0);
+        let rows = vec![
+            row("office", CheckStatus::NotInstalled, InstallMode::UpdateOnly),
+            row("slack", CheckStatus::UpToDate, InstallMode::Install),
+        ];
+        let entries = plan_entries(
+            &[],
+            &rows,
+            &State::default(),
+            &now,
+            &PolicyConfig::default(),
+            true,
+            false,
+        )
+        .unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].app_id, "office");
+        assert_eq!(entries[0].action, PlanAction::SkipUpdateOnly);
+    }
+
+    #[test]
+    fn run_skips_only_absent_update_only_rows() {
+        let rows = vec![
+            row("office", CheckStatus::NotInstalled, InstallMode::UpdateOnly),
+            row("slack", CheckStatus::NotInstalled, InstallMode::Install),
+            row("docker", CheckStatus::Update, InstallMode::UpdateOnly),
+        ];
+        let skipped: Vec<&str> = update_only_skips(&rows)
+            .map(|row| row.app_id.as_str())
+            .collect();
+        assert_eq!(skipped, vec!["office"]);
     }
 }

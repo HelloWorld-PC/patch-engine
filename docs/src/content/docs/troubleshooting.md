@@ -3,7 +3,7 @@ title: Troubleshooting
 description: "Fix the signature, swiftDialog, console-user, helper and state problems that cause most first-day failures."
 ---
 
-Start with `patch-engine plan --verbose` and `patch-engine status --json`. Most first-day failures are a missing catalog key, a missing swiftDialog or the helper not running.
+Start with `patch-engine doctor`, then `patch-engine plan --verbose` and `patch-engine status --json`. Most first-day failures are a missing catalog key, a missing swiftDialog or the helper not running.
 
 ## Catalog signature
 

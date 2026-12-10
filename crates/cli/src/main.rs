@@ -1,6 +1,7 @@
 mod catalog_cmd;
 mod catalog_load;
 mod check_cmd;
+mod doctor_cmd;
 mod install_cmd;
 #[cfg(target_os = "macos")]
 mod profile;
@@ -51,6 +52,12 @@ enum Command {
     /// Report the last run as JSON for Jamf Extension Attributes
     Status {
         /// Print the protocol JSON
+        #[arg(long)]
+        json: bool,
+    },
+    /// Diagnose the engine, helper, catalog, dialog and profile
+    Doctor {
+        /// Print the diagnostics as JSON
         #[arg(long)]
         json: bool,
     },
@@ -145,6 +152,19 @@ async fn run(cli: Cli) -> Result<()> {
             }
         }
         Command::Catalog { command } => catalog_cmd::run(command),
+        Command::Doctor { json } => {
+            #[cfg(debug_assertions)]
+            let catalog_key = cli.catalog_key.as_deref();
+            #[cfg(not(debug_assertions))]
+            let catalog_key: Option<&std::path::Path> = None;
+
+            let healthy =
+                doctor_cmd::run(cli.catalog.as_deref(), cli.user_mode, catalog_key, json).await?;
+            if !healthy {
+                std::process::exit(1);
+            }
+            Ok(())
+        }
     }
 }
 

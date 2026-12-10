@@ -7,6 +7,10 @@ Jamf Now is the small-business MDM, not Jamf Pro. It has **Blueprints** instead 
 
 This page is the Jamf Now path from an empty account to a Mac running `patch-engine plan`.
 
+:::tip[Verified]
+The APNs → enrollment → Default blueprint → profile path was verified on macOS: `doctor` reported 7 ok / 0 fail and `plan` loaded the release catalog from `catalog_url` with no flags.
+:::
+
 :::note[Free Apple ID vs paid Developer Program]
 APNs and device enrollment need only a **free Apple ID**. The paid Apple Developer Program is needed for Developer ID signing and notarization (`#33`), not for Jamf Now itself. An expired Developer Program does not block the steps on this page.
 :::

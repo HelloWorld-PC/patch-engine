@@ -40,6 +40,7 @@ export default defineConfig({
           items: [
             { label: 'How it works', slug: 'concepts/how-it-works' },
             { label: 'Security model', slug: 'concepts/security-model' },
+            { label: 'Data boundary', slug: 'concepts/data-boundary' },
             { label: 'Deferrals and policy', slug: 'concepts/policy' },
             { label: 'Catalog trust', slug: 'concepts/catalog-trust' },
           ],
@@ -52,9 +53,11 @@ export default defineConfig({
             { label: 'Managed profile', slug: 'guides/profile' },
             { label: 'No-root mode', slug: 'guides/no-root' },
             { label: 'Catalog signing', slug: 'guides/signing' },
+            { label: 'Private catalog', slug: 'guides/private-catalog' },
             { label: 'Release key ceremony', slug: 'guides/release-key' },
             { label: 'Catalog refresh', slug: 'guides/catalog-refresh' },
             { label: 'Local development', slug: 'guides/development' },
+            { label: 'Pilot demo', slug: 'guides/pilot-demo' },
           ],
         },
         {

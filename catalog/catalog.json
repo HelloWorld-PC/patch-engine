@@ -90,7 +90,7 @@
           "json_pointer": "/version"
         },
         "download_url": {
-          "universal": "https://downloads.cursor.com/production/a8bfc87b85413db79ee7568771c0de26b85f5150/darwin/universal/GrokBuild-darwin-universal.dmg"
+          "universal": "https://downloads.cursor.com/production/10b615d7de9ede7eac520f24017dcc3f9ac8cdbc/darwin/universal/GrokBuild-darwin-universal.dmg"
         },
         "installer_type": "dmg",
         "expected_team_id": "VDXQ22DGB9",
@@ -303,5 +303,5 @@
       }
     ]
   },
-  "signature": "b8d6b6aaee020b4f1fc1ea48de51b43876bd1377a55318912f14ca81bce9192d52972f5670fb4a0a183892c173f2859dfd64ce14226f1d4eb2b343ab7366a204"
+  "signature": "da738bdb577dfcdd509457af011c34a528fa2c63add36e0f722337ea4fd6b347afad3b41db721969f4e246a6e57f1beb0e9cfb987e9b081d544b089f3032b502"
 }

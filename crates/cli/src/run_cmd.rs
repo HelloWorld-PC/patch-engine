@@ -2,7 +2,10 @@
 
 use std::path::Path;
 
-use patch_engine_core::{Manifest, Result};
+use patch_engine_core::Result;
+
+#[cfg(target_os = "macos")]
+use patch_engine_core::Manifest;
 
 #[cfg(target_os = "macos")]
 use jiff::ZonedDateTime;
@@ -50,6 +53,7 @@ pub async fn plan(
 ///
 /// The profile `allowed_apps` filter runs first, so a requested app that the
 /// profile excludes is reported rather than silently ignored.
+#[cfg(target_os = "macos")]
 fn retain_apps(manifest: &mut Manifest, apps: &[String]) -> Result<()> {
     if apps.is_empty() {
         return Ok(());
@@ -67,6 +71,7 @@ fn retain_apps(manifest: &mut Manifest, apps: &[String]) -> Result<()> {
     Ok(())
 }
 
+#[cfg(target_os = "macos")]
 fn matches_app(app: &patch_engine_core::App, wanted: &str) -> bool {
     app.id.eq_ignore_ascii_case(wanted) || app.name.eq_ignore_ascii_case(wanted)
 }
@@ -579,7 +584,7 @@ fn plan_action(
     format!("prompt ({remaining} deferrals left, deadline {deadline})")
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "macos"))]
 mod app_filter_tests {
     use super::*;
 

@@ -3,6 +3,11 @@ title: Jamf deployment
 description: "Build the pkg, load the launchd jobs, deliver the managed profile and collect Extension Attributes."
 ---
 
+:::note[Using Jamf Now?]
+Jamf Now uses **Blueprints** and custom profiles, not Jamf Pro's Configuration Profiles. See [Jamf Now setup](/patch-engine/guides/jamf-now/).
+:::
+
+
 This page covers the packaging path: pkg layout, launchd jobs, the managed profile, Extension Attributes and signing.
 
 ## Build the pkg

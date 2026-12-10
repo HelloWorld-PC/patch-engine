@@ -48,6 +48,7 @@ export default defineConfig({
           label: 'Guides',
           items: [
             { label: 'Jamf deployment', slug: 'guides/jamf' },
+            { label: 'Jamf Now setup', slug: 'guides/jamf-now' },
             { label: 'Managed profile', slug: 'guides/profile' },
             { label: 'No-root mode', slug: 'guides/no-root' },
             { label: 'Catalog signing', slug: 'guides/signing' },

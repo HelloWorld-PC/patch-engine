@@ -17,6 +17,7 @@ A release build fails if `PATCH_ENGINE_CATALOG_PUBKEY` is unset. `scripts/releas
 | Variable | Used by | Effect |
 | --- | --- | --- |
 | `HOME` | `--user-mode` | Required for user-mode installs; the command fails closed without it |
+| `PATCH_ENGINE_LOG_DIR` | file logging | Override the log directory (macOS default `~/Library/Logs/patch-engine/`) |
 | `PATCH_ENGINE_CATALOG_KEY` | `scripts/resign-catalog.sh` | Overrides the development private-key path |
 | `CATALOG_SIGNING_KEY` | catalog refresh workflow | The private key used to sign the refreshed catalog (a repository secret) |
 | `CATALOG_REFRESH_TOKEN` | catalog refresh workflow | Optional token for pushing the refresh branch; falls back to `GITHUB_TOKEN` |

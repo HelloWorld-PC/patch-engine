@@ -23,3 +23,4 @@ jiff.workspace = true
 patch-engine-macos.workspace = true
 patch-engine-protocol.workspace = true
 plist.workspace = true
+tracing-appender.workspace = true

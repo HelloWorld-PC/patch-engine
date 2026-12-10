@@ -14,7 +14,7 @@ use patch_engine_core::check::{check_apps, CheckRow, CheckStatus};
 #[cfg(target_os = "macos")]
 use patch_engine_core::{clock, policy, State};
 #[cfg(target_os = "macos")]
-use patch_engine_core::{App, AppState, DeferChoice, PolicyConfig};
+use patch_engine_core::{App, AppState, DeferChoice, PolicyConfig, RunOutcome, RunRecord};
 #[cfg(target_os = "macos")]
 use patch_engine_macos::{DialogSession, PromptApp, PromptChoice};
 
@@ -132,8 +132,10 @@ async fn run_macos(
     state.last_error = None;
     prune_state(&mut state, &rows);
 
+    let now_unix = now.timestamp().as_second();
     let pending: Vec<&CheckRow> = rows.iter().filter(|row| row.needs_update()).collect();
     if pending.is_empty() {
+        state.record_run(run_record(now_unix, RunOutcome::UpToDate, 0, 0, None));
         state.save(&state_path)?;
         println!("nothing to update");
         return Ok(());
@@ -148,6 +150,18 @@ async fn run_macos(
         let apps = apps_for_rows(&manifest.apps, &pending)?;
         let (installed, failed) =
             install_apps(&mut state, &fetcher, &apps, user_mode, &state_path, None).await?;
+        let outcome = if failed > 0 {
+            RunOutcome::Failed
+        } else {
+            RunOutcome::Installed
+        };
+        state.record_run(run_record(
+            now_unix,
+            outcome,
+            installed,
+            failed,
+            Some("no console user".into()),
+        ));
         println!("{installed} installed, {failed} failed");
         state.save(&state_path)?;
         return Ok(());
@@ -165,6 +179,13 @@ async fn run_macos(
     }
 
     if due_ids.is_empty() {
+        state.record_run(run_record(
+            now_unix,
+            RunOutcome::Deferred,
+            0,
+            0,
+            Some("all pending updates deferred".into()),
+        ));
         state.save(&state_path)?;
         println!("all pending updates are deferred until later");
         return Ok(());
@@ -189,6 +210,18 @@ async fn run_macos(
                 &format!("{installed} app(s) updated, {failed} failed"),
             );
         }
+        let outcome = if failed > 0 {
+            RunOutcome::Failed
+        } else {
+            RunOutcome::Installed
+        };
+        state.record_run(run_record(
+            now_unix,
+            outcome,
+            installed,
+            failed,
+            Some("installed silently".into()),
+        ));
         state.save(&state_path)?;
         return Ok(());
     }
@@ -198,12 +231,26 @@ async fn run_macos(
             "quiet hours active ({}:00-{}:00); skipping this run",
             config.quiet_start_hour, config.quiet_end_hour
         );
+        state.record_run(run_record(
+            now_unix,
+            RunOutcome::Skipped,
+            0,
+            0,
+            Some("quiet hours".into()),
+        ));
         state.save(&state_path)?;
         return Ok(());
     }
 
     if let Some(reason) = patch_engine_macos::prompt_suppression()? {
         println!("prompt skipped during {reason}; trying again next run");
+        state.record_run(run_record(
+            now_unix,
+            RunOutcome::Skipped,
+            0,
+            0,
+            Some(reason.to_string()),
+        ));
         state.save(&state_path)?;
         return Ok(());
     }
@@ -211,8 +258,10 @@ async fn run_macos(
     let (countdown_ids, prompt_ids) =
         split_countdown(&due_ids, &state, now.timestamp().as_second(), &config);
 
+    let mut installed = 0;
+    let mut failed = 0;
     if !countdown_ids.is_empty() {
-        prompt_and_install(
+        let (done, errors) = prompt_and_install(
             &mut state,
             &fetcher,
             &manifest.apps,
@@ -225,9 +274,11 @@ async fn run_macos(
             &state_path,
         )
         .await?;
+        installed += done;
+        failed += errors;
     }
     if !prompt_ids.is_empty() {
-        prompt_and_install(
+        let (done, errors) = prompt_and_install(
             &mut state,
             &fetcher,
             &manifest.apps,
@@ -240,10 +291,37 @@ async fn run_macos(
             &state_path,
         )
         .await?;
+        installed += done;
+        failed += errors;
     }
 
+    let (outcome, detail) = if failed > 0 {
+        (RunOutcome::Failed, Some("some updates failed".into()))
+    } else if installed > 0 {
+        (RunOutcome::Installed, Some("prompted".into()))
+    } else {
+        (RunOutcome::Deferred, Some("deferred or cancelled".into()))
+    };
+    state.record_run(run_record(now_unix, outcome, installed, failed, detail));
     state.save(&state_path)?;
     Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn run_record(
+    at: i64,
+    outcome: RunOutcome,
+    installed: usize,
+    failed: usize,
+    detail: Option<String>,
+) -> RunRecord {
+    RunRecord {
+        at,
+        outcome,
+        installed: installed as u32,
+        failed: failed as u32,
+        detail,
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -348,7 +426,7 @@ async fn prompt_and_install(
     config: &PolicyConfig,
     user_mode: bool,
     state_path: &Path,
-) -> Result<()> {
+) -> Result<(usize, usize)> {
     let prompt_apps = prompt_apps(rows, ids);
     let selected = apps_for_ids(apps, ids)?;
 
@@ -378,17 +456,17 @@ async fn prompt_and_install(
                     defer_due(state, ids, now, choice, config)?;
                     state.save(state_path)?;
                 }
-                return Ok(());
+                return Ok((0, 0));
             }
             PromptChoice::DeferHour => {
                 defer_due(state, ids, now, DeferChoice::Hour, config)?;
                 state.save(state_path)?;
-                return Ok(());
+                return Ok((0, 0));
             }
             PromptChoice::Cancelled => {
                 println!("update prompt was cancelled");
                 state.save(state_path)?;
-                return Ok(());
+                return Ok((0, 0));
             }
         }
     }
@@ -406,7 +484,7 @@ async fn prompt_and_install(
         install_apps(state, fetcher, &selected, user_mode, state_path, progress).await?;
     println!("{installed} installed, {failed} failed");
     state.save(state_path)?;
-    Ok(())
+    Ok((installed, failed))
 }
 
 #[cfg(target_os = "macos")]

@@ -11,6 +11,7 @@ All notable changes to this project are documented here. The format follows
 - `check --json` and `plan --json` machine-readable output for automation.
 - `run --app` and `plan --app` (repeatable) for pilot-sized runs; an app that is not in the catalog or is filtered out by the profile is rejected.
 - `patch-engine doctor` (with `--json`): environment, catalog, dialog, console-user, helper, state, profile and code-signature diagnostics.
+- File logging to `~/Library/Logs/patch-engine/` with daily rotation and seven files kept, plus a bounded 20-run history in the state file and the last five runs in `status --json`.
 
 ### Changed
 

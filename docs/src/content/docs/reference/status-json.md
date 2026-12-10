@@ -15,6 +15,7 @@ description: "The StatusReport shape printed by patch-engine status --json and r
 | `pending_count` | integer | Length of `pending_updates` |
 | `deferrals_left` | integer | Fewest deferrals left across pending apps |
 | `last_error` | string or `null` | Last run error, if any |
+| `recent_runs` | array | The last five completed runs, oldest first (omitted when empty) |
 
 Each `pending_updates` object:
 
@@ -45,9 +46,20 @@ Each `pending_updates` object:
   ],
   "pending_count": 1,
   "deferrals_left": 2,
-  "last_error": null
+  "last_error": null,
+  "recent_runs": [
+    {
+      "at": 1700000000,
+      "outcome": "installed",
+      "installed": 1,
+      "failed": 0,
+      "detail": "installed silently"
+    }
+  ]
 }
 ```
+
+Each `recent_runs` entry has `at`, `outcome` (`up_to_date`, `installed`, `deferred`, `skipped` or `failed`), `installed`, `failed` and an optional `detail`.
 
 ## Extension Attributes
 

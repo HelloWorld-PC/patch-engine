@@ -62,7 +62,7 @@ The state stores, per app:
 - the deferral count and `defer_until`,
 - the first prompt time and the last error.
 
-`status --json` reads this file only. It never contacts a vendor.
+The last 20 completed runs are kept in the state's `history` array for diagnostics; `status` shows the last five. `status --json` reads this file only and never contacts a vendor.
 
 ## Testing overrides
 

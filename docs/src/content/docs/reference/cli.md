@@ -304,12 +304,13 @@ Exits non-zero if the signature is missing or does not match.
 | `~/Library/Application Support/patch-engine/state.json` | State |
 | `/var/run/patch-engine/helper.sock` | Helper socket |
 | `/var/run/patch-engine/staging/` | Helper staging |
+| `~/Library/Logs/patch-engine/` | Engine logs (daily rotation, 7 files) |
 | `/var/log/patch-engine-helper.log` | Helper log |
 | `/Library/Managed Preferences/com.helloworldpc.patch-engine.plist` | Managed profile |
 
 ## Not implemented yet
 
-File logging to `~/Library/Logs/patch-engine/` and per-app run history are later polish. The helper still needs the `#16` end-to-end validation.
+Per-app run history is later polish. The helper still needs the `#16` end-to-end validation.
 
 ## Next
 

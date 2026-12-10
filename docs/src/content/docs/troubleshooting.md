@@ -72,7 +72,7 @@ If the deadline passed, `run` should be in `countdown`. If a blocking process ke
 
 ## Debug logging
 
-`--verbose` logs to stderr. File logging in `~/Library/Logs/patch-engine/` is planned; launchd also keeps the agent's stderr in the unified log.
+`--verbose` logs to stderr. The engine also appends to `~/Library/Logs/patch-engine/patch-engine.log.<date>`, with daily rotation and seven files kept; `PATCH_ENGINE_LOG_DIR` overrides the directory. launchd also keeps the agent's stderr in the unified log.
 
 ## Docs or release verification
 

@@ -3,6 +3,7 @@ mod catalog_load;
 mod check_cmd;
 mod doctor_cmd;
 mod install_cmd;
+mod logging;
 #[cfg(target_os = "macos")]
 mod profile;
 mod run_cmd;
@@ -11,7 +12,6 @@ mod status_cmd;
 
 use clap::{Parser, Subcommand};
 use patch_engine_core::Result;
-use tracing::Level;
 
 #[derive(Parser)]
 #[command(version, about)]
@@ -91,7 +91,8 @@ enum Command {
 #[tokio::main]
 async fn main() {
     let cli = Cli::parse();
-    init_tracing(cli.verbose);
+    logging::init(cli.verbose);
+    tracing::info!(version = env!("CARGO_PKG_VERSION"), "patch-engine starting");
 
     if let Err(error) = run(cli).await {
         eprintln!("error: {error}");
@@ -191,14 +192,4 @@ async fn run(cli: Cli) -> Result<()> {
             Ok(())
         }
     }
-}
-
-fn init_tracing(verbose: bool) {
-    let level = if verbose { Level::DEBUG } else { Level::WARN };
-    let _ = tracing_subscriber::fmt()
-        .with_max_level(level)
-        .with_target(false)
-        .with_ansi(false)
-        .with_writer(std::io::stderr)
-        .try_init();
 }

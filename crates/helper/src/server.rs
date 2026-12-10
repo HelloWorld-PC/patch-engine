@@ -37,6 +37,10 @@ pub async fn run() -> Result<()> {
     }
     std::fs::create_dir_all(&staging).map_err(|e| format!("{}: {e}", staging.display()))?;
     set_mode(&staging, 0o700)?;
+    let cache = staging.join("cache");
+    std::fs::create_dir_all(&cache).map_err(|e| format!("{}: {e}", cache.display()))?;
+    set_mode(&cache, 0o700)?;
+    std::env::set_var("PATCH_ENGINE_CACHE_DIR", &cache);
 
     let _ = std::fs::remove_file(&socket);
     let listener = UnixListener::bind(&socket).map_err(|e| format!("{}: {e}", socket.display()))?;
@@ -132,7 +136,7 @@ fn process_request(request: &InstallRequest, staging: &Path) -> Result<(String, 
     let _ = std::fs::remove_dir_all(&request_dir);
     std::fs::create_dir_all(&request_dir).map_err(|e| format!("{}: {e}", request_dir.display()))?;
     set_mode(&request_dir, 0o700)?;
-    let staged = request_dir.join("artifact");
+    let staged = request_dir.join(staged_name(installer_type));
 
     let result = (|| -> Result<(String, Option<String>)> {
         copy_nofollow(Path::new(&request.artifact_path), &staged)?;
@@ -155,6 +159,14 @@ fn process_request(request: &InstallRequest, staging: &Path) -> Result<(String, 
 
     let _ = std::fs::remove_dir_all(&request_dir);
     result
+}
+
+fn staged_name(installer_type: InstallerType) -> &'static str {
+    match installer_type {
+        InstallerType::Pkg => "artifact.pkg",
+        InstallerType::Dmg | InstallerType::PkgInDmg => "artifact.dmg",
+        InstallerType::Zip => "artifact.zip",
+    }
 }
 
 fn parse_installer_type(value: &str) -> Result<InstallerType> {
@@ -289,6 +301,14 @@ mod tests {
         assert!(!dest.exists());
 
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn staging_name_preserves_the_installer_extension() {
+        assert_eq!(staged_name(InstallerType::Pkg), "artifact.pkg");
+        assert_eq!(staged_name(InstallerType::Dmg), "artifact.dmg");
+        assert_eq!(staged_name(InstallerType::PkgInDmg), "artifact.dmg");
+        assert_eq!(staged_name(InstallerType::Zip), "artifact.zip");
     }
 
     #[test]

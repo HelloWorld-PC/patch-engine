@@ -64,6 +64,11 @@ impl InstallSpec {
 
 /// Download cache for the user-mode engine. Fails closed without `HOME`.
 pub fn cache_dir() -> Result<PathBuf> {
+    if let Some(dir) = std::env::var_os("PATCH_ENGINE_CACHE_DIR") {
+        if !dir.is_empty() {
+            return Ok(PathBuf::from(dir));
+        }
+    }
     cache_dir_with_home(std::env::var_os("HOME").map(PathBuf::from))
 }
 
@@ -380,6 +385,9 @@ fn collect_paths(dir: &Path, extension: &str, depth: usize, out: &mut Vec<PathBu
     for entry in std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))? {
         let entry = entry?;
         let path = entry.path();
+        if entry.file_name().to_string_lossy().starts_with('.') {
+            continue;
+        }
         let file_type = entry.file_type()?;
         if file_type.is_symlink() {
             continue;
@@ -548,6 +556,7 @@ fn run(command: &mut Command, label: &str) -> Result<Output> {
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::os::unix::fs::PermissionsExt;
     use std::time::{SystemTime, UNIX_EPOCH};
 
     use super::*;
@@ -634,6 +643,23 @@ mod tests {
             .join("Applications/.Dest.app.patch-engine-old")
             .exists());
 
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn collect_paths_skips_hidden_mount_metadata() {
+        let root = temp_dir("hidden");
+        fs::create_dir_all(root.join("Good.app")).unwrap();
+        let hidden = root.join(".TemporaryItems");
+        fs::create_dir_all(&hidden).unwrap();
+        fs::set_permissions(&hidden, PermissionsExt::from_mode(0o000)).unwrap();
+
+        let mut apps = Vec::new();
+        collect_paths(&root, "app", 0, &mut apps).unwrap();
+        assert_eq!(apps.len(), 1);
+        assert!(apps[0].ends_with("Good.app"));
+
+        fs::set_permissions(&hidden, PermissionsExt::from_mode(0o700)).unwrap();
         fs::remove_dir_all(root).unwrap();
     }
 

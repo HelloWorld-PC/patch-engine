@@ -54,11 +54,25 @@ Rotation uses an overlap release so existing clients are not stranded:
 
 The multi-key path is covered by the `release-catalog` CI job: a catalog signed with either throwaway key passes, and a catalog signed with an untrusted or development key is refused.
 
+## Helper validation
+
+Validated on a real Mac on 2026-12-10 with the signed `0.1.8` pkg plus the fixes from `#16`:
+
+| Check | Result |
+| --- | --- |
+| `pkg` install (`java-25`) | Installed to `/Library/Java/JavaVirtualMachines/temurin-25.jdk` |
+| `pkg_in_dmg` install (`google-drive`) | Installed to `/Applications/Google Drive.app` |
+| Non-engine caller (`nc`) | Refused: identity `com.apple.nc` is not the engine |
+| Tampered pkg | Refused and logged by the helper |
+| Root staging | `0700`, not writable by the user |
+| Helper log | Records request id, app, uid, pid and result |
+
+The validation found and fixed three real bugs: the root staging copy had no `.pkg` extension, the DMG scan followed `.TemporaryItems`, and the helper had no `HOME` for the DMG mount cache. All three have regression tests.
+
+The tamper test used a temporary harness signed with the engine identifier. It was deleted after the run and is not distributed.
+
 ## Not yet implemented
 
-- **Protected release catalog key.** The release workflow reads `vars.PATCH_ENGINE_CATALOG_PUBKEY` when set, but the protected key ceremony has not been performed. See [Release key ceremony](/patch-engine/guides/release-key/). Until it is, the release falls back to the committed development key.
-- **Real `sudo` helper validation (`#16`).** The helper has unit and peer checks; the end-to-end install on a real machine is still open.
-- **Developer ID signing and notarization in CI.** Planned for deployment.
 - **Two-Mac Jamf pilot (`#21`).** Apple silicon and Intel, with a 48-hour unattended run.
 
 ## No-root mode

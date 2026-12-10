@@ -12,6 +12,23 @@ cargo install patch-engine-helper   # the root helper
 
 Needs Rust 1.88 or newer. The helper is installed separately because it is the only component designed to run as root.
 
+:::note[Catalogs need a key]
+A plain `cargo install` has no embedded catalog key. Pass the published release key at runtime:
+
+```sh
+curl -LO https://github.com/HelloWorld-PC/patch-engine/releases/latest/download/catalog.pub
+patch-engine check --catalog <catalog-url> --catalog-key catalog.pub
+```
+
+Or embed it at install time:
+
+```sh
+PATCH_ENGINE_CATALOG_PUBKEY="$(cat catalog.pub)" cargo install patch-engine --locked
+```
+
+A GitHub release binary already embeds the release key and does not need the flag.
+:::
+
 ## Release binaries
 
 Every tagged release on [GitHub](https://github.com/HelloWorld-PC/patch-engine/releases) ships a macOS universal archive with both binaries:

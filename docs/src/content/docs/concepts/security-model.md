@@ -27,7 +27,7 @@ Keeping the root side tiny keeps the code that can harm the machine small and ea
 
 The catalog is compiled to JSON and signed with Ed25519. The repo commits the signed `catalog/catalog.json` and the public `catalog/catalog.pub`; the development private key stays outside the repo at `~/.config/patch-engine/catalog/catalog.key`.
 
-A release build embeds the public key with `PATCH_ENGINE_CATALOG_PUBKEY`. An unsigned or tampered manifest is refused. A directory of TOML files is accepted only in debug builds.
+A release build embeds the public key with `PATCH_ENGINE_CATALOG_PUBKEY`. An unsigned or tampered manifest is refused. A directory of TOML files is accepted only in debug builds. A runtime `--catalog-key` is accepted only when the build has no embedded key, so a GitHub release binary cannot be redirected; a `cargo install` build can be given the published key.
 
 :::caution[The committed key is a development key]
 The committed key and manifest are the development trust root. CI verifies the committed catalog for drift; it cannot detect rotation of the committed key. Production releases must embed the release public key from a protected variable or secret, never read `catalog/catalog.pub` as the trust root.

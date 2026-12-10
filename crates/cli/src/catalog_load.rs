@@ -5,19 +5,23 @@ use patch_engine_core::{manifest, Fetcher, Manifest, Result};
 /// Load and, when signed, verify the catalog used by the CLI commands.
 pub async fn load(source: &str, catalog_key: Option<&Path>) -> Result<(Manifest, Fetcher)> {
     let fetcher = Fetcher::new()?;
-
+    let embedded = manifest::embedded_public_keys()?;
     let keys = match catalog_key {
         Some(path) => {
+            if !allow_override(embedded.len(), cfg!(debug_assertions)) {
+                return Err(
+                    "this build embeds a catalog key; --catalog-key is only allowed when the build has no embedded key".into(),
+                );
+            }
             tracing::debug!("using catalog key {}", path.display());
             vec![manifest::read_verifying_key(path)?]
         }
-        None => manifest::embedded_public_keys()?,
+        None => embedded,
     };
 
-    if cfg!(not(debug_assertions)) && keys.is_empty() {
+    if keys.is_empty() {
         return Err(
-            "release build has no catalog public key; rebuild with PATCH_ENGINE_CATALOG_PUBKEY"
-                .into(),
+            "this build has no catalog public key; pass --catalog-key <public-key> or rebuild with PATCH_ENGINE_CATALOG_PUBKEY".into(),
         );
     }
 
@@ -26,4 +30,34 @@ pub async fn load(source: &str, catalog_key: Option<&Path>) -> Result<(Manifest,
         tracing::warn!("unsigned catalog directory; release builds only accept a signed manifest");
     }
     Ok((manifest, fetcher))
+}
+
+/// A runtime key may override only a build with no embedded key.
+///
+/// Debug builds are allowed to override an embedded key for development. A
+/// release binary that embeds a key (the GitHub release) is locked to it, so a
+/// user cannot be redirected to another trust root. A release binary with no
+/// embedded key (for example `cargo install`) can be given the published key.
+pub(crate) fn allow_override(embedded_keys: usize, debug_build: bool) -> bool {
+    debug_build || embedded_keys == 0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::allow_override;
+
+    #[test]
+    fn debug_builds_may_override_an_embedded_key() {
+        assert!(allow_override(1, true));
+    }
+
+    #[test]
+    fn a_release_with_an_embedded_key_cannot_be_redirected() {
+        assert!(!allow_override(1, false));
+    }
+
+    #[test]
+    fn a_release_without_an_embedded_key_may_use_a_path() {
+        assert!(allow_override(0, false));
+    }
 }

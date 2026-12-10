@@ -32,8 +32,7 @@ struct Cli {
     #[arg(long, global = true)]
     verbose: bool,
 
-    /// Public key for signed catalogs (debug builds only)
-    #[cfg(debug_assertions)]
+    /// Public key for signed catalogs when the build has no embedded key
     #[arg(long, global = true, value_name = "PATH")]
     catalog_key: Option<std::path::PathBuf>,
 
@@ -101,16 +100,12 @@ async fn main() {
 }
 
 async fn run(cli: Cli) -> Result<()> {
+    let catalog_key = cli.catalog_key.as_deref();
     match cli.command {
         Command::Check { json } => {
             if cli.dry_run {
                 tracing::debug!("dry run: check is read-only");
             }
-
-            #[cfg(debug_assertions)]
-            let catalog_key = cli.catalog_key.as_deref();
-            #[cfg(not(debug_assertions))]
-            let catalog_key: Option<&std::path::Path> = None;
 
             check_cmd::run(
                 cli.catalog.as_deref().unwrap_or("catalog"),
@@ -121,11 +116,6 @@ async fn run(cli: Cli) -> Result<()> {
             .await
         }
         Command::Install { app } => {
-            #[cfg(debug_assertions)]
-            let catalog_key = cli.catalog_key.as_deref();
-            #[cfg(not(debug_assertions))]
-            let catalog_key: Option<&std::path::Path> = None;
-
             install_cmd::run(
                 cli.catalog.as_deref().unwrap_or("catalog"),
                 &app,
@@ -136,11 +126,6 @@ async fn run(cli: Cli) -> Result<()> {
             .await
         }
         Command::Plan { app, json } => {
-            #[cfg(debug_assertions)]
-            let catalog_key = cli.catalog_key.as_deref();
-            #[cfg(not(debug_assertions))]
-            let catalog_key: Option<&std::path::Path> = None;
-
             run_cmd::plan(
                 cli.catalog.as_deref(),
                 cli.user_mode,
@@ -151,11 +136,6 @@ async fn run(cli: Cli) -> Result<()> {
             .await
         }
         Command::Run { app } => {
-            #[cfg(debug_assertions)]
-            let catalog_key = cli.catalog_key.as_deref();
-            #[cfg(not(debug_assertions))]
-            let catalog_key: Option<&std::path::Path> = None;
-
             run_cmd::run(
                 cli.catalog.as_deref(),
                 cli.user_mode,
@@ -179,11 +159,6 @@ async fn run(cli: Cli) -> Result<()> {
         }
         Command::Catalog { command } => catalog_cmd::run(command),
         Command::Doctor { json } => {
-            #[cfg(debug_assertions)]
-            let catalog_key = cli.catalog_key.as_deref();
-            #[cfg(not(debug_assertions))]
-            let catalog_key: Option<&std::path::Path> = None;
-
             let healthy =
                 doctor_cmd::run(cli.catalog.as_deref(), cli.user_mode, catalog_key, json).await?;
             if !healthy {

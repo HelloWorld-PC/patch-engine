@@ -14,6 +14,7 @@ pub async fn run(
     json: bool,
 ) -> Result<()> {
     let (manifest, fetcher) = catalog_load::load(source, catalog_key).await?;
+    #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
     let mut rows = check_apps(&manifest.apps, &fetcher, |app| {
         installed_version(app, user_mode)
     })

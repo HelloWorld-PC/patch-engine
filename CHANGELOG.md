@@ -6,14 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-10
+
 ### Added
 
 - Catalog coverage model and a read-only app inventory script.
-
 - Data boundary, private catalog and pilot demo guides; the Jamf Now guide is marked verified.
+- A runtime `--catalog-key` for builds without an embedded key (such as `cargo install`); release binaries with an embedded key reject it.
+- Gated Developer ID signing and notarized pkg release workflow.
+
+### Fixed
 
 - `check --user-mode` reports pkg entries outside `/Applications` (Java, Node, Python) as not installed instead of error rows.
-- A runtime `--catalog-key` for builds without an embedded key (such as `cargo install`); release binaries with an embedded key reject it.
 
 ## [0.1.7] - 2026-12-10
 

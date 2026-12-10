@@ -14,12 +14,16 @@ pub async fn run(
     json: bool,
 ) -> Result<()> {
     let (manifest, fetcher) = catalog_load::load(source, catalog_key).await?;
-    let profile = crate::profile::Profile::load()?;
     let mut rows = check_apps(&manifest.apps, &fetcher, |app| {
         installed_version(app, user_mode)
     })
     .await;
-    profile.mark_blocked(&mut rows);
+
+    #[cfg(target_os = "macos")]
+    {
+        let profile = crate::profile::Profile::load()?;
+        profile.mark_blocked(&mut rows);
+    }
     if json {
         print_json(&rows)?;
     } else {

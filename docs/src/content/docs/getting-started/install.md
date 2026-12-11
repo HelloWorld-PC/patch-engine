@@ -34,7 +34,7 @@ A GitHub release binary already embeds the release key and does not need the fla
 Every tagged release on [GitHub](https://github.com/HelloWorld-PC/patch-engine/releases) ships a macOS universal archive with both binaries:
 
 ```sh
-TAG=v0.1.8
+TAG=v0.2.0
 curl -LO "https://github.com/HelloWorld-PC/patch-engine/releases/download/${TAG}/patch-engine-${TAG}-macos-universal.tar.gz"
 curl -LO "https://github.com/HelloWorld-PC/patch-engine/releases/download/${TAG}/patch-engine-${TAG}-macos-universal.tar.gz.sha256"
 shasum -a 256 -c "patch-engine-${TAG}-macos-universal.tar.gz.sha256"
@@ -44,8 +44,8 @@ tar xzf "patch-engine-${TAG}-macos-universal.tar.gz"
 
 The archive contains `patch-engine` and `patch-engine-helper`. Releases also carry a cosign `.sigstore` bundle, `.intoto.jsonl` provenance and `sbom.cdx.json`. [Verify a release](/patch-engine/getting-started/verify/) covers those.
 
-:::caution[Not notarized yet]
-The binaries do not have a Developer ID signature or a notarized pkg. For a managed fleet, sign them with your own Developer ID and build the pkg as described in [Jamf deployment](/patch-engine/guides/jamf/#signing-and-notarization). If macOS quarantines a binary you downloaded in a browser:
+:::note[Signed and notarized]
+Release binaries are signed with the HelloWorld PC Developer ID (`PU4229499S`) and the pkg is notarized and stapled by the release workflow. Verify the checksum and signatures in [Verify a release](/patch-engine/getting-started/verify/). If macOS quarantines a locally built binary, remove the attribute:
 
 ```sh
 xattr -d com.apple.quarantine patch-engine
@@ -76,8 +76,8 @@ PATCH_ENGINE_CATALOG_PUBKEY="$(cat catalog/catalog.pub)" \
 The helper is a LaunchDaemon. The pkg installs and bootstraps it:
 
 ```sh
-packaging/build-pkg.sh 0.1.8
-sudo installer -pkg patch-engine-0.1.8.pkg -target /
+packaging/build-pkg.sh 0.2.0
+sudo installer -pkg patch-engine-0.2.0.pkg -target /
 launchctl print system/com.helloworldpc.patch-engine.helper
 ```
 

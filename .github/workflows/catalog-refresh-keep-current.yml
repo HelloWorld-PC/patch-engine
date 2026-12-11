@@ -1,0 +1,57 @@
+name: catalog refresh keep current
+
+# main requires branches to be up to date before merging. When main moves while
+# a refresh PR is open, update the refresh branch and re-arm auto-merge so the
+# PR does not sit BEHIND. Only PRs that passed the gate are armed.
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: catalog-refresh-keep-current
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Update the refresh branch and re-arm auto-merge
+        env:
+          GH_TOKEN: ${{ secrets.CATALOG_REFRESH_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "CATALOG_REFRESH_TOKEN is not set; nothing to do"
+            exit 0
+          fi
+          number=$(gh pr list --repo "$REPO" --head catalog-refresh --state open \
+            --json number --jq '.[0].number')
+          if [ -z "$number" ]; then
+            echo "no open catalog refresh PR"
+            exit 0
+          fi
+          body=$(gh pr view "$number" --repo "$REPO" --json body --jq '.body')
+          if ! grep -qF '<!-- catalog-gate: passed -->' <<< "$body"; then
+            echo "#$number has not passed the gate; leaving it for review"
+            exit 0
+          fi
+          state=$(gh pr view "$number" --repo "$REPO" \
+            --json mergeStateStatus --jq '.mergeStateStatus')
+          if [ "$state" = "BEHIND" ]; then
+            echo "updating #$number because it is behind main"
+            gh pr update-branch "$number" --repo "$REPO"
+          else
+            echo "#$number is $state; no update needed"
+          fi
+          auto_merge=$(gh pr view "$number" --repo "$REPO" --json autoMergeRequest \
+            --jq '.autoMergeRequest // empty')
+          if [ -n "$auto_merge" ]; then
+            echo "auto-merge is already enabled on #$number"
+          else
+            gh pr merge "$number" --repo "$REPO" --squash --auto
+          fi

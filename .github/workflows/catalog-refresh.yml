@@ -101,19 +101,23 @@ jobs:
           git commit -m "chore: refresh catalog entries"
           git push --force origin "$branch"
           if [ "$GATE_OUTCOME" = "success" ]; then
+            marker="<!-- catalog-gate: passed -->"
             if [ "$HAS_REFRESH_TOKEN" = "true" ]; then
               note="The catalog gate passed. Auto-merge is armed and will run once every required check is green."
             else
               note="The catalog gate passed, but auto-merge is disabled because CATALOG_REFRESH_TOKEN is not set."
             fi
           else
+            marker="<!-- catalog-gate: refused -->"
             note="The catalog gate refused this refresh. Read the gate output in the workflow log and review before merging."
           fi
           body="Automated catalog refresh. Python, Node and Cursor are updated from their vendor endpoints; Claude and Grok remain pinned.
 
           ${note}
 
-          The catalog is signed with CATALOG_SIGNING_KEY. The gate refuses new or removed apps, Team ID changes, policy changes, host changes, version regressions and failed live checks."
+          The catalog is signed with CATALOG_SIGNING_KEY. The gate refuses new or removed apps, Team ID changes, policy changes, host changes, version regressions and failed live checks.
+
+          ${marker}"
           number=$(gh pr list --head "$branch" --json number --jq '.[0].number')
           if [ -n "$number" ]; then
             gh pr edit "$number" --body "$body"

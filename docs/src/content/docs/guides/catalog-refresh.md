@@ -52,6 +52,8 @@ Auto-merge needs three things:
 
 Without the PAT, GitHub leaves a bot-authored PR's checks at `action_required`, so the workflow does not attempt a merge. The gate never bypasses branch protection: it uses native auto-merge, so every required check still runs. A refused refresh is still pushed, and the PR body names the reason.
 
+A gate-passed PR carries a `<!-- catalog-gate: passed -->` marker in its body. Because `main` requires branches to be up to date, a push to `main` while a refresh PR is open triggers `catalog-refresh-keep-current.yml`: it updates the branch and re-arms auto-merge. A refused PR is left for review and is never armed.
+
 ## The signing secret
 
 `CATALOG_SIGNING_KEY` holds the private catalog key. The workflow writes it to a temp file with mode `0600`, signs, verifies and removes the file.

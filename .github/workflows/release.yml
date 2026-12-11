@@ -268,7 +268,11 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           pkg="patch-engine-${version}.pkg"
           shasum -a 256 "$pkg" > "$pkg.sha256"
-          gh release upload "$GITHUB_REF_NAME" "$pkg" "$pkg.sha256" --clobber
+          cp "$pkg" patch-engine.pkg
+          shasum -a 256 patch-engine.pkg > patch-engine.pkg.sha256
+          gh release upload "$GITHUB_REF_NAME" \
+            "$pkg" "$pkg.sha256" \
+            patch-engine.pkg patch-engine.pkg.sha256 --clobber
       - name: Verify and publish HammerMenu
         env:
           GH_TOKEN: ${{ github.token }}

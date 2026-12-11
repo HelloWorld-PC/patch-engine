@@ -88,6 +88,7 @@ jobs:
         if: steps.diff.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ secrets.CATALOG_REFRESH_TOKEN || secrets.GITHUB_TOKEN }}
+          STATUS_TOKEN: ${{ github.token }}
           GATE_OUTCOME: ${{ steps.gate.outcome }}
         run: |
           git config user.name "github-actions[bot]"
@@ -109,7 +110,7 @@ jobs:
             gate_state="failure"
             gate_description="Catalog gate refused"
           fi
-          gh api -X POST "repos/${REPO:-$GITHUB_REPOSITORY}/statuses/$sha" \
+          GH_TOKEN="$STATUS_TOKEN" gh api -X POST "repos/${REPO:-$GITHUB_REPOSITORY}/statuses/$sha" \
             -f state="$gate_state" \
             -f context="catalog-gate" \
             -f description="$gate_description" >/dev/null

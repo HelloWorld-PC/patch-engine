@@ -121,6 +121,18 @@ jobs:
             gh pr create --base main --head "$branch" \
               --title "chore: refresh catalog entries" \
               --body "$body"
+            number=$(gh pr list --head "$branch" --json number --jq '.[0].number')
+          fi
+          gh label create catalog-gate-passed --color 0e8a16 \
+            --description "Catalog refresh passed the auto-merge gate" 2>/dev/null || true
+          gh label create catalog-gate-refused --color b60205 \
+            --description "Catalog refresh needs a human review" 2>/dev/null || true
+          if [ "$GATE_OUTCOME" = "success" ]; then
+            gh pr edit "$number" --add-label catalog-gate-passed 2>/dev/null || true
+            gh pr edit "$number" --remove-label catalog-gate-refused 2>/dev/null || true
+          else
+            gh pr edit "$number" --add-label catalog-gate-refused 2>/dev/null || true
+            gh pr edit "$number" --remove-label catalog-gate-passed 2>/dev/null || true
           fi
       - name: Enable auto-merge
         if: >-

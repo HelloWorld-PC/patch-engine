@@ -231,7 +231,7 @@ async fn catalog_check(
                 .map(|age| format!(", {age} old"))
                 .unwrap_or_default();
             let status = CatalogStatus {
-                source: source.clone(),
+                source: loaded.source.clone(),
                 digest: loaded.digest.clone(),
                 generated_at: loaded.generated_at.clone(),
                 schema_version: loaded.manifest.schema_version,
@@ -241,8 +241,9 @@ async fn catalog_check(
                 Check::ok(
                     "catalog",
                     format!(
-                        "{} app(s) from {source}; {short}{age}; generated_at={generated_at}",
-                        loaded.manifest.apps.len()
+                        "{} app(s) from {}; {short}{age}; generated_at={generated_at}",
+                        loaded.manifest.apps.len(),
+                        loaded.source
                     ),
                 ),
                 Some(status),

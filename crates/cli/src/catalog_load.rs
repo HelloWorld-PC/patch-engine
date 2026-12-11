@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use patch_engine_core::{manifest, CatalogState, Fetcher, Manifest, Result};
+use patch_engine_core::{manifest, Fetcher, Manifest, Result};
 
 /// A verified catalog plus the identity metadata computed from it.
 pub struct LoadedCatalog {
@@ -13,8 +13,9 @@ pub struct LoadedCatalog {
 
 impl LoadedCatalog {
     /// Snapshot the identity for the persistent state file.
-    pub fn state(&self, loaded_at: i64) -> CatalogState {
-        CatalogState {
+    #[cfg(target_os = "macos")]
+    pub fn state(&self, loaded_at: i64) -> patch_engine_core::CatalogState {
+        patch_engine_core::CatalogState {
             source: self.source.clone(),
             digest: self.digest.clone(),
             generated_at: self.generated_at.clone(),

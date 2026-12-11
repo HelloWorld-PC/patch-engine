@@ -22,6 +22,7 @@ jobs:
       contents: write
       pull-requests: write
       issues: write
+      statuses: write
     env:
       HAS_REFRESH_TOKEN: ${{ secrets.CATALOG_REFRESH_TOKEN != '' }}
     steps:
@@ -100,6 +101,18 @@ jobs:
           fi
           git commit -m "chore: refresh catalog entries"
           git push --force origin "$branch"
+          sha=$(git rev-parse HEAD)
+          if [ "$GATE_OUTCOME" = "success" ]; then
+            gate_state="success"
+            gate_description="Catalog gate passed"
+          else
+            gate_state="failure"
+            gate_description="Catalog gate refused"
+          fi
+          gh api -X POST "repos/${REPO:-$GITHUB_REPOSITORY}/statuses/$sha" \
+            -f state="$gate_state" \
+            -f context="catalog-gate" \
+            -f description="$gate_description" >/dev/null
           if [ "$GATE_OUTCOME" = "success" ]; then
             marker="<!-- catalog-gate: passed -->"
             if [ "$HAS_REFRESH_TOKEN" = "true" ]; then
@@ -144,7 +157,7 @@ jobs:
           # treat "already enabled" as success.
           if output=$(gh pr merge "$number" --squash --auto 2>&1); then
             printf '%s\n' "$output"
-          elif grep -qi "already" <<< "$output"; then
+          elif [ "$(gh pr view "$number" --json autoMergeRequest --jq '.autoMergeRequest != null')" = "true" ]; then
             echo "auto-merge is already enabled on #$number"
           else
             printf '%s\n' "$output" >&2

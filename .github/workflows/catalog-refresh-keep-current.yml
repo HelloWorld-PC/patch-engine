@@ -19,6 +19,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      statuses: read
     steps:
       - name: Update the refresh branch and re-arm auto-merge
         env:
@@ -35,24 +36,22 @@ jobs:
             echo "no open catalog refresh PR"
             exit 0
           fi
-          body=$(gh pr view "$number" --repo "$REPO" --json body --jq '.body')
-          if ! grep -qF '<!-- catalog-gate: passed -->' <<< "$body"; then
-            echo "#$number has not passed the gate; leaving it for review"
+          sha=$(gh pr view "$number" --repo "$REPO" \
+            --json headRefOid --jq '.headRefOid')
+          gate=$(gh api "repos/$REPO/commits/$sha/statuses" \
+            --jq '[.[] | select(.context == "catalog-gate")][0].state // "missing"')
+          if [ "$gate" != "success" ]; then
+            echo "#$number has gate status '$gate'; leaving it for review"
             exit 0
           fi
-          state=$(gh pr view "$number" --repo "$REPO" \
-            --json mergeStateStatus --jq '.mergeStateStatus')
-          if [ "$state" = "BEHIND" ]; then
-            echo "updating #$number because it is behind main"
-            gh pr update-branch "$number" --repo "$REPO"
-          else
-            echo "#$number is $state; no update needed"
-          fi
-          # Updating the branch can clear auto-merge; always try to arm it and
-          # treat "already enabled" as success.
+          # update-branch is idempotent and mergeStateStatus can be UNKNOWN
+          # right after a push, so always attempt it.
+          echo "updating #$number"
+          gh pr update-branch "$number" --repo "$REPO"
+          # Updating the branch can clear auto-merge; always try to arm it.
           if output=$(gh pr merge "$number" --repo "$REPO" --squash --auto 2>&1); then
             printf '%s\n' "$output"
-          elif grep -qi "already" <<< "$output"; then
+          elif [ "$(gh pr view "$number" --repo "$REPO" --json autoMergeRequest --jq '.autoMergeRequest != null')" = "true" ]; then
             echo "auto-merge is already enabled on #$number"
           else
             printf '%s\n' "$output" >&2

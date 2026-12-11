@@ -50,9 +50,9 @@ Auto-merge needs three things:
 | Secret `CATALOG_REFRESH_TOKEN` | fine-grained PAT with `contents`, `pull-requests` and `actions` write |
 | Repository setting | auto-merge enabled |
 
-Without the PAT, GitHub leaves a bot-authored PR's checks at `action_required`, so the workflow does not attempt a merge. The gate never bypasses branch protection: it uses native auto-merge, so every required check still runs. A refused refresh is still pushed, and the PR body names the reason.
+Without the PAT, GitHub leaves a bot-authored PR's checks at `action_required`, so the workflow does not attempt a merge. The gate never bypasses branch protection: it uses native auto-merge, so every required check still runs. A refused refresh is still pushed, and the PR body names the reason. The PAT needs commit-status write access so the gate result can be published.
 
-A gate-passed PR carries a `<!-- catalog-gate: passed -->` marker in its body. Because `main` requires branches to be up to date, a push to `main` while a refresh PR is open triggers `catalog-refresh-keep-current.yml`: it updates the branch and re-arms auto-merge. A refused PR is left for review and is never armed.
+A gate-passed commit carries a `catalog-gate` commit status with state `success`. The status is bound to the refreshed head SHA, not to the editable PR body. Because `main` requires branches to be up to date, a push to `main` while a refresh PR is open triggers `catalog-refresh-keep-current.yml`: it reads the status for the current head, updates the branch unconditionally and re-arms auto-merge. A refused PR is left for review and is never armed.
 
 ## The signing secret
 

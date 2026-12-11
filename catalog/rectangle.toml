@@ -1,0 +1,14 @@
+id = "rectangle"
+name = "Rectangle"
+bundle_id = "com.knollsoft.Rectangle"
+install_path = "/Applications/Rectangle.app"
+installer_type = "dmg"
+expected_team_id = "XSYZ3E4B7D"
+blocking_processes = ["Rectangle"]
+
+[download_url]
+universal = "https://github.com/rxhanson/Rectangle/releases/download/v2.0.5/Rectangle2.0.5.dmg"
+
+[version_source]
+type = "fixed_url"
+url = "https://github.com/rxhanson/Rectangle/releases/download/v2.0.5/Rectangle2.0.5.dmg"

@@ -23,6 +23,8 @@ fn all_poc_entries_are_valid_and_signed() {
     assert_eq!(
         ids,
         [
+            "1password",
+            "appcleaner",
             "arc",
             "brave",
             "chrome",
@@ -32,16 +34,21 @@ fn all_poc_entries_are_valid_and_signed() {
             "google-drive",
             "google-gemini",
             "grok-bot",
+            "iterm2",
             "java-25",
             "microsoft-edge",
             "node-lts",
+            "nudge",
             "python-3.14",
             "python-3.15",
+            "rectangle",
             "slack",
         ]
     );
 
     let expected = [
+        ("1password", "2BUA8C4S2C", InstallerType::Pkg),
+        ("appcleaner", "X85ZX835W9", InstallerType::Zip),
         ("arc", "S6N382Y83G", InstallerType::Dmg),
         ("brave", "KL8N8XSYF4", InstallerType::Dmg),
         ("chrome", "EQHXZ8M8AV", InstallerType::Dmg),
@@ -51,11 +58,14 @@ fn all_poc_entries_are_valid_and_signed() {
         ("google-drive", "EQHXZ8M8AV", InstallerType::PkgInDmg),
         ("google-gemini", "EQHXZ8M8AV", InstallerType::Dmg),
         ("grok-bot", "DCNK4UB866", InstallerType::Zip),
+        ("iterm2", "H7V7XYVQ7D", InstallerType::Zip),
         ("java-25", "JCDTMS22B4", InstallerType::Pkg),
         ("microsoft-edge", "UBF8T346G9", InstallerType::Pkg),
         ("node-lts", "HX7739G8FX", InstallerType::Pkg),
+        ("nudge", "T4SK8ZXCXG", InstallerType::Pkg),
         ("python-3.14", "BMM5U3QVKW", InstallerType::Pkg),
         ("python-3.15", "BMM5U3QVKW", InstallerType::Pkg),
+        ("rectangle", "XSYZ3E4B7D", InstallerType::Dmg),
         ("slack", "BQR82RBBHL", InstallerType::Pkg),
     ];
 

@@ -1,0 +1,14 @@
+id = "appcleaner"
+name = "AppCleaner"
+bundle_id = "net.freemacsoft.AppCleaner"
+install_path = "/Applications/AppCleaner.app"
+installer_type = "zip"
+expected_team_id = "X85ZX835W9"
+blocking_processes = ["AppCleaner"]
+
+[download_url]
+universal = "https://github.com/freemacsoft/appcleaner/releases/download/3.7/AppCleaner_3.7.zip"
+
+[version_source]
+type = "fixed_url"
+url = "https://github.com/freemacsoft/appcleaner/releases/download/3.7/AppCleaner_3.7.zip"

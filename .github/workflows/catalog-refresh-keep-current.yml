@@ -39,7 +39,7 @@ jobs:
           sha=$(gh pr view "$number" --repo "$REPO" \
             --json headRefOid --jq '.headRefOid')
           gate=$(gh api "repos/$REPO/commits/$sha/statuses" \
-            --jq '[.[] | select(.context == "catalog-gate")][0].state // "missing"')
+            --jq '([.[] | select(.context == "catalog-gate")] | sort_by(.created_at) | last | .state) // "missing"')
           if [ "$gate" != "success" ]; then
             echo "#$number has gate status '$gate'; leaving it for review"
             exit 0

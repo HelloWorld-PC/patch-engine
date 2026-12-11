@@ -40,6 +40,22 @@ impl Manifest {
         Ok(serde_json::to_vec(self)?)
     }
 
+    /// SHA-256 of the canonical manifest bytes, prefixed with `sha256:`.
+    ///
+    /// Canonicalisation comes from `to_bytes`, so whitespace or key order in
+    /// the file does not change the digest.
+    pub fn digest(&self) -> Result<String> {
+        Ok(format!(
+            "sha256:{}",
+            crate::download::sha256_hex(&self.to_bytes()?)
+        ))
+    }
+
+    /// The first 12 hex characters of [`Self::digest`], for display.
+    pub fn short_digest(&self) -> Result<String> {
+        Ok(short_digest(&self.digest()?))
+    }
+
     pub fn to_pretty_json(&self) -> Result<String> {
         Ok(serde_json::to_string_pretty(self)?)
     }
@@ -79,6 +95,16 @@ impl Manifest {
 pub struct SignedManifest {
     pub manifest: Manifest,
     pub signature: String,
+    /// When `catalog build` produced this envelope. Informational only: the
+    /// signature covers the canonical manifest bytes, never this field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub generated_at: Option<String>,
+}
+
+/// Shorten a `sha256:<hex>` digest to `sha256:<first 12 hex>`.
+pub fn short_digest(digest: &str) -> String {
+    let hex = digest.strip_prefix("sha256:").unwrap_or(digest);
+    format!("sha256:{}", &hex[..hex.len().min(12)])
 }
 
 impl SignedManifest {
@@ -119,11 +145,21 @@ impl SignedManifest {
 
 /// Sign a manifest with a private key.
 pub fn sign(manifest: &Manifest, key: &SigningKey) -> Result<SignedManifest> {
+    sign_at(manifest, key, None)
+}
+
+/// Sign a manifest and record when the envelope was produced.
+pub fn sign_at(
+    manifest: &Manifest,
+    key: &SigningKey,
+    generated_at: Option<String>,
+) -> Result<SignedManifest> {
     let bytes = manifest.to_bytes()?;
     let signature = key.sign(&bytes);
     Ok(SignedManifest {
         manifest: manifest.clone(),
         signature: crate::hex::encode(&signature.to_bytes()),
+        generated_at,
     })
 }
 
@@ -221,6 +257,17 @@ pub async fn load_catalog_keys(
     keys: &[VerifyingKey],
     fetcher: &Fetcher,
 ) -> Result<(Manifest, bool)> {
+    let (manifest, signed, _) =
+        load_catalog_keys_with(source, keys, fetcher, ALLOW_UNSIGNED_DIRS).await?;
+    Ok((manifest, signed))
+}
+
+/// Load a catalog and also return the optional `generated_at` envelope field.
+pub async fn load_catalog_keys_meta(
+    source: &str,
+    keys: &[VerifyingKey],
+    fetcher: &Fetcher,
+) -> Result<(Manifest, bool, Option<String>)> {
     load_catalog_keys_with(source, keys, fetcher, ALLOW_UNSIGNED_DIRS).await
 }
 
@@ -231,7 +278,9 @@ async fn load_catalog_with(
     allow_unsigned_dirs: bool,
 ) -> Result<(Manifest, bool)> {
     let keys: Vec<VerifyingKey> = key.into_iter().copied().collect();
-    load_catalog_keys_with(source, &keys, fetcher, allow_unsigned_dirs).await
+    let (manifest, signed, _) =
+        load_catalog_keys_with(source, &keys, fetcher, allow_unsigned_dirs).await?;
+    Ok((manifest, signed))
 }
 
 async fn load_catalog_keys_with(
@@ -239,7 +288,7 @@ async fn load_catalog_keys_with(
     keys: &[VerifyingKey],
     fetcher: &Fetcher,
     allow_unsigned_dirs: bool,
-) -> Result<(Manifest, bool)> {
+) -> Result<(Manifest, bool, Option<String>)> {
     if source.starts_with("http://") || source.starts_with("https://") {
         if keys.is_empty() {
             return Err("signed catalog requires a public key".into());
@@ -248,7 +297,7 @@ async fn load_catalog_keys_with(
         let signed: SignedManifest =
             serde_json::from_str(&body).map_err(|e| format!("{source}: {e}"))?;
         signed.verify_any(keys)?;
-        return Ok((signed.manifest, true));
+        return Ok((signed.manifest, true, signed.generated_at));
     }
 
     let path = Path::new(source);
@@ -262,7 +311,7 @@ async fn load_catalog_keys_with(
         let apps = catalog::load_dir(path)?;
         let manifest = Manifest::from_apps(apps);
         manifest.validate()?;
-        return Ok((manifest, false));
+        return Ok((manifest, false, None));
     }
     if path.is_file() {
         if keys.is_empty() {
@@ -270,7 +319,7 @@ async fn load_catalog_keys_with(
         }
         let signed = read_signed_manifest(path)?;
         signed.verify_any(keys)?;
-        return Ok((signed.manifest, true));
+        return Ok((signed.manifest, true, signed.generated_at));
     }
 
     Err(format!("catalog not found: {source}").into())
@@ -447,6 +496,45 @@ mod tests {
     fn canonical_bytes_are_stable() {
         let manifest = Manifest::from_apps(vec![app("slack")]);
         assert_eq!(manifest.to_bytes().unwrap(), manifest.to_bytes().unwrap());
+    }
+
+    #[test]
+    fn digest_ignores_formatting_and_tracks_content() {
+        let manifest = Manifest::from_apps(vec![app("slack")]);
+        let reformatted =
+            serde_json::from_str::<Manifest>(&manifest.to_pretty_json().unwrap()).unwrap();
+        assert_eq!(manifest.digest().unwrap(), reformatted.digest().unwrap());
+
+        let mut changed = manifest.clone();
+        changed.apps[0].name = "Not Slack".into();
+        assert_ne!(manifest.digest().unwrap(), changed.digest().unwrap());
+        assert!(manifest.short_digest().unwrap().starts_with("sha256:"));
+        assert_eq!(manifest.short_digest().unwrap().len(), "sha256:".len() + 12);
+    }
+
+    #[test]
+    fn generated_at_is_outside_the_signature() {
+        let manifest = Manifest::from_apps(vec![app("slack")]);
+        let (signing, verifying) = generate_keypair();
+        let signed = sign_at(&manifest, &signing, Some("2026-12-11T12:00:00Z".into())).unwrap();
+        assert_eq!(signed.generated_at.as_deref(), Some("2026-12-11T12:00:00Z"));
+        signed.verify(&verifying).unwrap();
+
+        let mut tampered = signed.clone();
+        tampered.generated_at = Some("2030-01-01T00:00:00Z".into());
+        tampered.verify(&verifying).unwrap();
+    }
+
+    #[test]
+    fn old_envelopes_without_generated_at_still_load() {
+        let manifest = Manifest::from_apps(vec![app("slack")]);
+        let (signing, verifying) = generate_keypair();
+        let signed = sign(&manifest, &signing).unwrap();
+        let mut value = serde_json::to_value(&signed).unwrap();
+        value.as_object_mut().unwrap().remove("generated_at");
+        let loaded: SignedManifest = serde_json::from_value(value).unwrap();
+        assert_eq!(loaded.generated_at, None);
+        loaded.verify(&verifying).unwrap();
     }
 
     #[test]

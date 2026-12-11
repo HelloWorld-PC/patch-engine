@@ -11,7 +11,9 @@ homepage.workspace = true
 
 [dependencies]
 patch-engine-core.workspace = true
+patch-engine-protocol.workspace = true
 clap.workspace = true
+jiff.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
@@ -19,8 +21,6 @@ serde.workspace = true
 serde_json.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
-jiff.workspace = true
 patch-engine-macos.workspace = true
-patch-engine-protocol.workspace = true
 plist.workspace = true
 tracing-appender.workspace = true

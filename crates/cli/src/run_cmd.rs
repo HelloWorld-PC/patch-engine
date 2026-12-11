@@ -97,7 +97,8 @@ async fn run_macos(
         Some(source) => source,
         None => profile.catalog_url.as_deref().unwrap_or("catalog"),
     };
-    let (mut manifest, fetcher) = catalog_load::load(source, catalog_key).await?;
+    let catalog = catalog_load::load(source, catalog_key).await?;
+    let mut manifest = catalog.manifest.clone();
     if profile.allowed_apps.is_some() {
         manifest.apps.retain(|app| profile.allows(app));
     }
@@ -106,6 +107,8 @@ async fn run_macos(
     let config = profile.policy.with_env_overrides();
     let state_path = patch_engine_macos::state_path()?;
     let mut state = State::load(&state_path)?;
+    state.catalog = Some(catalog.state(now.timestamp().as_second()));
+    let fetcher = catalog.fetcher;
     let mut rows = check_apps(&manifest.apps, &fetcher, |app| {
         patch_engine_macos::installed_version(app, user_mode)
     })

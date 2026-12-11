@@ -15,6 +15,7 @@ description: "The StatusReport shape printed by patch-engine status --json and r
 | `pending_count` | integer | Length of `pending_updates` |
 | `deferrals_left` | integer | Fewest deferrals left across pending apps |
 | `last_error` | string or `null` | Last run error, if any |
+| `catalog` | object or omitted | Identity of the catalog the agent last loaded |
 | `managed_apps` | array | Apps owned by an MDM, App Store or softwareupdate (omitted when empty) |
 | `app_history` | array | Up to 10 recent outcomes per app (omitted when empty) |
 | `recent_runs` | array | The last five completed runs, oldest first (omitted when empty) |
@@ -29,6 +30,18 @@ Each `pending_updates` object:
 | `latest_version` | string or `null` | Latest version seen at the last run |
 | `deferrals_left` | integer | Deferrals remaining for this app |
 | `defer_until` | integer or `null` | Unix seconds the next attempt is deferred until |
+
+Each `catalog` object:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `source` | string | Path or URL the agent loaded |
+| `digest` | string | Full `sha256:<hex>` of the canonical manifest bytes; stable across formatting |
+| `generated_at` | string or `null` | RFC 3339 timestamp written by `catalog build` |
+| `schema_version` | integer | Manifest schema version |
+| `loaded_at` | integer | Unix seconds when the agent loaded this catalog |
+
+The digest identifies the content, not the file. Two catalogs with the same apps and different whitespace or key order have the same digest. `generated_at` is informational and is not covered by the catalog signature.
 
 Each `managed_apps` object:
 
@@ -77,6 +90,13 @@ Each entry:
   "pending_count": 1,
   "deferrals_left": 2,
   "last_error": null,
+  "catalog": {
+    "source": "catalog/catalog.json",
+    "digest": "sha256:c627828c8cff9c4cfd1b696522c7b8ee1f4156f0a81319d43bb2a0938b660c99",
+    "generated_at": "2026-12-11T19:38:14.986942Z",
+    "schema_version": 1,
+    "loaded_at": 1700000000
+  },
   "managed_apps": [
     {
       "app": "Pages",

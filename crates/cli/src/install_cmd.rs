@@ -47,7 +47,9 @@ async fn run_macos(
     dry_run: bool,
     catalog_key: Option<&Path>,
 ) -> Result<()> {
-    let (manifest, fetcher) = catalog_load::load(source, catalog_key).await?;
+    let catalog = catalog_load::load(source, catalog_key).await?;
+    let manifest = &catalog.manifest;
+    let fetcher = &catalog.fetcher;
     let app = find_app(&manifest.apps, query)?;
     refuse_managed(app)?;
     let profile = crate::profile::Profile::load()?;
@@ -68,7 +70,7 @@ async fn run_macos(
         return Ok(());
     }
 
-    let summary = install_app(&fetcher, app, user_mode).await?;
+    let summary = install_app(fetcher, app, user_mode).await?;
     println!("{}", summary.message);
     Ok(())
 }

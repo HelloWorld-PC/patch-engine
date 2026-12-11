@@ -2,8 +2,31 @@ use std::path::Path;
 
 use patch_engine_core::{manifest, Fetcher, Manifest, Result};
 
+/// A verified catalog plus the identity metadata computed from it.
+pub struct LoadedCatalog {
+    pub manifest: Manifest,
+    pub fetcher: Fetcher,
+    pub source: String,
+    pub digest: String,
+    pub generated_at: Option<String>,
+}
+
+impl LoadedCatalog {
+    /// Snapshot the identity for the persistent state file.
+    #[cfg(target_os = "macos")]
+    pub fn state(&self, loaded_at: i64) -> patch_engine_core::CatalogState {
+        patch_engine_core::CatalogState {
+            source: self.source.clone(),
+            digest: self.digest.clone(),
+            generated_at: self.generated_at.clone(),
+            schema_version: self.manifest.schema_version,
+            loaded_at,
+        }
+    }
+}
+
 /// Load and, when signed, verify the catalog used by the CLI commands.
-pub async fn load(source: &str, catalog_key: Option<&Path>) -> Result<(Manifest, Fetcher)> {
+pub async fn load(source: &str, catalog_key: Option<&Path>) -> Result<LoadedCatalog> {
     let fetcher = Fetcher::new()?;
     let embedded = manifest::embedded_public_keys()?;
     let keys = match catalog_key {
@@ -25,11 +48,19 @@ pub async fn load(source: &str, catalog_key: Option<&Path>) -> Result<(Manifest,
         );
     }
 
-    let (manifest, signed) = manifest::load_catalog_keys(source, &keys, &fetcher).await?;
+    let (manifest, signed, generated_at) =
+        manifest::load_catalog_keys_meta(source, &keys, &fetcher).await?;
     if !signed {
         tracing::warn!("unsigned catalog directory; release builds only accept a signed manifest");
     }
-    Ok((manifest, fetcher))
+    let digest = manifest.digest()?;
+    Ok(LoadedCatalog {
+        manifest,
+        fetcher,
+        source: source.to_string(),
+        digest,
+        generated_at,
+    })
 }
 
 /// A runtime key may override only a build with no embedded key.

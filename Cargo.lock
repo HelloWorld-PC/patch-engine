@@ -866,7 +866,7 @@ checksum = "7e036b411754132fd6b74e94b74e9a13c5cf606fa93d1885c35860d3060820b1"
 
 [[package]]
 name = "patch-engine"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "clap",
  "jiff",
@@ -884,7 +884,7 @@ dependencies = [
 
 [[package]]
 name = "patch-engine-core"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "ed25519-dalek",
  "getrandom 0.4.4",
@@ -900,7 +900,7 @@ dependencies = [
 
 [[package]]
 name = "patch-engine-helper"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "libc",
  "patch-engine-core",
@@ -912,7 +912,7 @@ dependencies = [
 
 [[package]]
 name = "patch-engine-macos"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "patch-engine-core",
  "patch-engine-protocol",
@@ -922,7 +922,7 @@ dependencies = [
 
 [[package]]
 name = "patch-engine-protocol"
-version = "0.2.3"
+version = "0.2.4"
 dependencies = [
  "serde",
  "serde_json",

@@ -4,12 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.2.4] - 2026-12-11
 
 ### Added
 
 - Managed `check_interval_hours` (1–24, default 4): the hourly LaunchAgent wake exits before any catalog or vendor request until the interval elapses, with deterministic per-Mac jitter. `run --force` checks immediately; `status --json` and `doctor` report the interval, last check and next check.
 - Catalog identity and freshness: `catalog build` records `generated_at`, `catalog verify` prints the full and short SHA-256 digest, and `status --json` / `doctor` report the loaded catalog's source, digest, timestamp, schema version and age. The digest is stable across whitespace and key-order changes.
+
+### Changed
+
+- User-mode pkg messages now say to run without `--user-mode` to use the root helper instead of referring to a stale phase.
 
 ## [0.2.3] - 2026-12-11
 

@@ -9,15 +9,15 @@ Every patch-engine release attaches four kinds of evidence:
 
 | Asset | What it proves |
 | --- | --- |
-| `patch-engine-v0.2.1-macos-universal.tar.gz.sha256` | The archive is the bytes that were published |
-| `patch-engine-v0.2.1-macos-universal.tar.gz.sigstore` | A cosign keyless signature over the archive, bound to the release workflow |
-| `patch-engine-v0.2.1-macos-universal.intoto.jsonl` | SLSA build provenance for the archive |
+| `patch-engine-v0.2.2-macos-universal.tar.gz.sha256` | The archive is the bytes that were published |
+| `patch-engine-v0.2.2-macos-universal.tar.gz.sigstore` | A cosign keyless signature over the archive, bound to the release workflow |
+| `patch-engine-v0.2.2-macos-universal.intoto.jsonl` | SLSA build provenance for the archive |
 | `sbom.cdx.json` | A CycloneDX software bill of materials |
 
 Set the tag once:
 
 ```sh
-TAG=v0.2.1
+TAG=v0.2.2
 BASE="https://github.com/HelloWorld-PC/patch-engine/releases/download/${TAG}"
 ARCHIVE="patch-engine-${TAG}-macos-universal.tar.gz"
 for f in "$ARCHIVE" "$ARCHIVE.sha256" "$ARCHIVE.sigstore" \

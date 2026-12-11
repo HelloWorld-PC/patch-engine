@@ -46,6 +46,18 @@ jobs:
       - run: npm run build
         working-directory: docs
 
+  menu:
+    name: HammerMenu
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the menu bar app
+        run: swift build -c release --package-path apps/HammerMenu
+      - name: Build an ad-hoc pkg
+        run: packaging/build-menu-pkg.sh 0.0.0
+
   universal:
     name: macOS universal
     runs-on: macos-latest

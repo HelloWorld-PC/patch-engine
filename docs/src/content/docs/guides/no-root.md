@@ -24,7 +24,8 @@ patch-engine run --user-mode --catalog catalog/catalog.json --catalog-key catalo
 
 ## What does not
 
-- `pkg` and `pkg_in_dmg` apps are downloaded and verified, then reported as not installed because they need the helper. They are not installed in user mode. This includes Slack, Firefox, Edge, Google Drive, Java and the upstream Python and Node pkg entries. A `run` records that as a failed update and retries it on the next run; a single `install` reports the same reason without a retry.
+- `pkg` and `pkg_in_dmg` apps are downloaded and verified, then reported as not installed because they need the helper. They are not installed in user mode. This includes Slack, Firefox, Edge, Google Drive, Java and the upstream Python and Node pkg entries. The message names the fix: run the same command without `--user-mode` to use the root helper. A `run` records that as a failed update and retries it on the next run; a single `install` reports the same reason without a retry.
+- User-level Python and Node managers (`uv` and `fnm`) are not managed in this PoC. The catalog targets the python.org and nodejs.org pkg layouts, and a `uv`- or `fnm`-managed interpreter is reported as not installed rather than overwritten.
 - The root helper and `/Applications` are not touched.
 - Homebrew and nvm installs are not managed by this catalog. The entries target the upstream python.org and nodejs.org pkg layouts; a Homebrew Python or an nvm Node is a different install and is reported as not installed.
 

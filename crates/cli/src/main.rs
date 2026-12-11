@@ -1,5 +1,6 @@
 mod catalog_cmd;
 mod catalog_load;
+mod catalog_report;
 mod check_cmd;
 mod doctor_cmd;
 mod install_cmd;
@@ -9,6 +10,7 @@ mod profile;
 mod run_cmd;
 #[cfg(target_os = "macos")]
 mod schedule;
+mod snapshots;
 #[cfg(target_os = "macos")]
 mod status_cmd;
 
@@ -163,7 +165,9 @@ async fn run(cli: Cli) -> Result<()> {
                 Err("status is macOS-only".into())
             }
         }
-        Command::Catalog { command } => catalog_cmd::run(command),
+        Command::Catalog { command } => {
+            catalog_cmd::run(command, cli.catalog.as_deref(), catalog_key).await
+        }
         Command::Doctor { json } => {
             let healthy =
                 doctor_cmd::run(cli.catalog.as_deref(), cli.user_mode, catalog_key, json).await?;

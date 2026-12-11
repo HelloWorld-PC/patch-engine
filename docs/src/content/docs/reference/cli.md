@@ -318,6 +318,39 @@ Exits non-zero if the signature is missing or does not match. The digest is
 SHA-256 over the canonical manifest bytes, so reformatting the file does not
 change it.
 
+## `catalog export`
+
+Writes the whole catalog as Markdown or JSON.
+
+```console
+$ patch-engine catalog export --format markdown --out catalog.md
+wrote catalog.md
+
+$ patch-engine catalog export --format json --catalog catalog/catalog.json
+```
+
+The report includes id, name, version when the URL pins one, install mode,
+manager, Team ID, download URL, minimum OS and blocking processes.
+
+## `catalog diff`
+
+Compares two catalogs, or the current catalog with an earlier point in time.
+
+```console
+$ patch-engine catalog diff --since yesterday --format markdown
+$ patch-engine catalog diff --from old-catalog.json --to catalog/catalog.json --format json
+$ patch-engine catalog diff --from https://example.com/catalog.json --to catalog/catalog.json
+```
+
+`--since` accepts `yesterday`, `24h`, `7d`, an RFC 3339 timestamp or
+`YYYY-MM-DD`. It checks the local snapshot store first, then the git history of
+`catalog/catalog.json`. `--from` and `--to` accept a path or URL. The report
+shows added, removed and changed apps, calls out Team ID changes separately and
+appends the full catalog.
+
+Without `--out`, both commands write to stdout. Without `--to`, `catalog diff`
+uses `--catalog`, then the repo `catalog` directory.
+
 ## Exit codes
 
 | Code | Meaning |

@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `catalog export` and `catalog diff --from/--since`, with Markdown and JSON reports, a bounded snapshot store and a Team ID change call-out. The refresh workflow attaches the diff report and puts its summary in the PR body.
+
 ## [0.2.4] - 2026-12-11
 
 ### Added

@@ -3,6 +3,8 @@ use std::path::{Path, PathBuf};
 use clap::Subcommand;
 use patch_engine_core::{catalog, manifest, Result};
 
+use crate::catalog_report::{self, ReportFormat};
+
 #[derive(Subcommand)]
 pub enum CatalogCommand {
     /// Generate an Ed25519 signing key pair
@@ -30,13 +32,66 @@ pub enum CatalogCommand {
         #[arg(long)]
         key: PathBuf,
     },
+    /// Export the current catalog as Markdown or JSON
+    Export {
+        /// Output format
+        #[arg(long, value_enum, default_value = "markdown")]
+        format: ReportFormat,
+        /// Write to this file instead of stdout
+        #[arg(long, short)]
+        out: Option<PathBuf>,
+    },
+    /// Compare two catalogs, or the current catalog with an earlier point in time
+    Diff {
+        /// Earlier catalog path or URL
+        #[arg(long)]
+        from: Option<String>,
+        /// Newer catalog path or URL; defaults to --catalog or the repo catalog
+        #[arg(long)]
+        to: Option<String>,
+        /// Earlier point in time: date, yesterday, 24h or 7d
+        #[arg(long)]
+        since: Option<String>,
+        /// Output format
+        #[arg(long, value_enum, default_value = "markdown")]
+        format: ReportFormat,
+        /// Write to this file instead of stdout
+        #[arg(long, short)]
+        out: Option<PathBuf>,
+    },
 }
 
-pub fn run(command: CatalogCommand) -> Result<()> {
+pub async fn run(
+    command: CatalogCommand,
+    catalog: Option<&str>,
+    catalog_key: Option<&Path>,
+) -> Result<()> {
     match command {
         CatalogCommand::Keygen { out } => keygen(&out),
         CatalogCommand::Build { dir, out, key } => build(&dir, &out, key.as_deref()),
         CatalogCommand::Verify { manifest, key } => verify(&manifest, &key),
+        CatalogCommand::Export { format, out } => {
+            let source = catalog.unwrap_or("catalog");
+            catalog_report::export(source, catalog_key, format, out.as_deref()).await
+        }
+        CatalogCommand::Diff {
+            from,
+            to,
+            since,
+            format,
+            out,
+        } => {
+            let to = to.as_deref().or(catalog).unwrap_or("catalog");
+            catalog_report::diff(
+                to,
+                catalog_key,
+                from.as_deref(),
+                since.as_deref(),
+                format,
+                out.as_deref(),
+            )
+            .await
+        }
     }
 }
 

@@ -66,6 +66,43 @@ jobs:
           cargo run -q -p patch-engine -- catalog verify "$out" --key catalog/catalog.pub
           mv "$out" catalog/catalog.json
           rm -f "$key"
+      - name: Build the catalog diff report
+        id: catalog_diff
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          before="$RUNNER_TEMP/catalog-before.json"
+          if git cat-file -e HEAD:catalog/catalog.json 2>/dev/null; then
+            git show HEAD:catalog/catalog.json > "$before"
+            cargo run -q -p patch-engine -- catalog diff \
+              --from "$before" \
+              --to catalog/catalog.json \
+              --catalog-key catalog/catalog.pub \
+              --format markdown \
+              --out "$RUNNER_TEMP/catalog-diff.md"
+            cargo run -q -p patch-engine -- catalog diff \
+              --from "$before" \
+              --to catalog/catalog.json \
+              --catalog-key catalog/catalog.pub \
+              --format json \
+              --out "$RUNNER_TEMP/catalog-diff.json"
+            {
+              echo "summary<<EOF"
+              sed -n '1,12p' "$RUNNER_TEMP/catalog-diff.md"
+              echo "EOF"
+            } >> "$GITHUB_OUTPUT"
+          else
+            echo "no previous catalog to diff" >&2
+          fi
+      - name: Upload the catalog diff report
+        if: steps.diff.outputs.changed == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: catalog-diff
+          path: |
+            ${{ runner.temp }}/catalog-diff.md
+            ${{ runner.temp }}/catalog-diff.json
+          if-no-files-found: warn
       - name: Live catalog check
         run: |
           output=$(cargo run -q -p patch-engine -- check --catalog catalog/catalog.json --catalog-key catalog/catalog.pub 2>&1)
@@ -90,6 +127,7 @@ jobs:
           GH_TOKEN: ${{ secrets.CATALOG_REFRESH_TOKEN || secrets.GITHUB_TOKEN }}
           STATUS_TOKEN: ${{ github.token }}
           GATE_OUTCOME: ${{ steps.gate.outcome }}
+          CATALOG_DIFF_SUMMARY: ${{ steps.catalog_diff.outputs.summary }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -110,6 +148,10 @@ jobs:
             gate_state="failure"
             gate_description="Catalog gate refused"
           fi
+          diff_note=""
+          if [ -n "${CATALOG_DIFF_SUMMARY:-}" ]; then
+            diff_note=$'\n### Catalog diff\n\n```\n'"${CATALOG_DIFF_SUMMARY}"$'\n```\n\nThe full Markdown and JSON reports are on the `catalog-diff` artifact.\n'
+          fi
           GH_TOKEN="$STATUS_TOKEN" gh api -X POST "repos/${REPO:-$GITHUB_REPOSITORY}/statuses/$sha" \
             -f state="$gate_state" \
             -f context="catalog-gate" \
@@ -128,6 +170,8 @@ jobs:
           body="Automated catalog refresh. Python, Node and Cursor are updated from their vendor endpoints; Claude and Grok remain pinned.
 
           ${note}
+
+          ${diff_note}
 
           The catalog is signed with CATALOG_SIGNING_KEY. The gate refuses new or removed apps, Team ID changes, policy changes, host changes, version regressions and failed live checks.
 

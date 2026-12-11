@@ -213,6 +213,16 @@ jobs:
             -P "$P12_PASSWORD" -T /usr/bin/productsign
           security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain"
           security list-keychains -d user -s "$keychain"
+      - name: Import the Developer ID Application certificate
+        env:
+          P12: ${{ secrets.PATCH_ENGINE_DEVELOPER_ID_APPLICATION_P12 }}
+          P12_PASSWORD: ${{ secrets.PATCH_ENGINE_DEVELOPER_ID_APPLICATION_PASSWORD }}
+        run: |
+          set -euo pipefail
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/application.p12"
+          security import "$RUNNER_TEMP/application.p12" -k "$KEYCHAIN" \
+            -P "$P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN" >/dev/null
       - name: Create the notarization profile
         env:
           KEY_P8: ${{ secrets.PATCH_ENGINE_NOTARY_KEY_P8 }}
@@ -233,6 +243,15 @@ jobs:
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
           packaging/build-pkg.sh "$version"
+      - name: Build, sign and notarize HammerMenu
+        env:
+          CODESIGN_IDENTITY: ${{ vars.PATCH_ENGINE_DEVELOPER_ID_APPLICATION }}
+          INSTALLER_IDENTITY: ${{ vars.PATCH_ENGINE_INSTALLER_IDENTITY }}
+          NOTARY_PROFILE: patch-engine-notary
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          packaging/build-menu-pkg.sh "$version"
       - name: Verify the pkg
         run: |
           set -euo pipefail
@@ -250,6 +269,22 @@ jobs:
           pkg="patch-engine-${version}.pkg"
           shasum -a 256 "$pkg" > "$pkg.sha256"
           gh release upload "$GITHUB_REF_NAME" "$pkg" "$pkg.sha256" --clobber
+      - name: Verify and publish HammerMenu
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          pkg="build/HammerMenu-${version}.pkg"
+          pkgutil --check-signature "$pkg"
+          spctl --assess --type install -vv "$pkg"
+          xcrun stapler validate "$pkg"
+          shasum -a 256 "$pkg" > "$pkg.sha256"
+          cp "$pkg" build/HammerMenu.pkg
+          shasum -a 256 build/HammerMenu.pkg > build/HammerMenu.pkg.sha256
+          gh release upload "$GITHUB_REF_NAME" \
+            "$pkg" "$pkg.sha256" \
+            build/HammerMenu.pkg build/HammerMenu.pkg.sha256 --clobber
       - name: Remove the signing keychain
         if: always()
         run: |

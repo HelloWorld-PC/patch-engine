@@ -1,0 +1,59 @@
+name: catalog refresh keep current
+
+# main requires branches to be up to date before merging. When main moves while
+# a refresh PR is open, update the refresh branch and re-arm auto-merge so the
+# PR does not sit BEHIND. Only PRs that passed the gate are armed.
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: catalog-refresh-keep-current
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      statuses: read
+    steps:
+      - name: Update the refresh branch and re-arm auto-merge
+        env:
+          GH_TOKEN: ${{ secrets.CATALOG_REFRESH_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "CATALOG_REFRESH_TOKEN is not set; nothing to do"
+            exit 0
+          fi
+          number=$(gh pr list --repo "$REPO" --head catalog-refresh --state open \
+            --json number --jq '.[0].number')
+          if [ -z "$number" ]; then
+            echo "no open catalog refresh PR"
+            exit 0
+          fi
+          sha=$(gh pr view "$number" --repo "$REPO" \
+            --json headRefOid --jq '.headRefOid')
+          gate=$(gh api "repos/$REPO/commits/$sha/statuses" \
+            --jq '([.[] | select(.context == "catalog-gate")] | sort_by(.created_at) | last | .state) // "missing"')
+          if [ "$gate" != "success" ]; then
+            echo "#$number has gate status '$gate'; leaving it for review"
+            exit 0
+          fi
+          # update-branch is idempotent and mergeStateStatus can be UNKNOWN
+          # right after a push, so always attempt it.
+          echo "updating #$number"
+          gh pr update-branch "$number" --repo "$REPO"
+          # Updating the branch can clear auto-merge; always try to arm it.
+          if output=$(gh pr merge "$number" --repo "$REPO" --squash --auto 2>&1); then
+            printf '%s\n' "$output"
+          elif [ "$(gh pr view "$number" --repo "$REPO" --json autoMergeRequest --jq '.autoMergeRequest != null')" = "true" ]; then
+            echo "auto-merge is already enabled on #$number"
+          else
+            printf '%s\n' "$output" >&2
+            exit 1
+          fi

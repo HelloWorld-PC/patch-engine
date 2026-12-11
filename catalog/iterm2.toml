@@ -1,0 +1,14 @@
+id = "iterm2"
+name = "iTerm2"
+bundle_id = "com.googlecode.iterm2"
+install_path = "/Applications/iTerm.app"
+installer_type = "zip"
+expected_team_id = "H7V7XYVQ7D"
+blocking_processes = ["iTerm", "iTerm2"]
+
+[download_url]
+universal = "https://iterm2.com/downloads/stable/latest"
+
+[version_source]
+type = "sparkle_feed"
+url = "https://iterm2.com/appcasts/final_modern.xml"

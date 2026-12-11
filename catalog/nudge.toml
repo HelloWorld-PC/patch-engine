@@ -1,0 +1,14 @@
+id = "nudge"
+name = "Nudge"
+bundle_id = "com.github.macadmins.Nudge"
+install_path = "/Applications/Nudge.app"
+installer_type = "pkg"
+expected_team_id = "T4SK8ZXCXG"
+blocking_processes = ["Nudge"]
+
+[download_url]
+universal = "https://github.com/macadmins/Nudge/releases/download/v2.1.4.81863/Nudge-2.1.4.81863.pkg"
+
+[version_source]
+type = "fixed_url"
+url = "https://github.com/macadmins/Nudge/releases/download/v2.1.4.81863/Nudge-2.1.4.81863.pkg"

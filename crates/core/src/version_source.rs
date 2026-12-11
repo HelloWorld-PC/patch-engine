@@ -187,16 +187,21 @@ pub fn latest_from_vendor_json(body: &str, json_pointer: &str) -> Result<String>
 
 /// Read the first item's version from a Sparkle appcast.
 pub fn latest_from_sparkle_feed(xml: &str) -> Result<String> {
-    let item = first_item(xml).unwrap_or(xml);
-    for tag in ["sparkle:shortVersionString", "sparkle:version"] {
-        if let Some(value) = tag_text(item, tag) {
-            return non_empty(value, tag);
-        }
-        if let Some(value) = attr_value(item, tag) {
-            return non_empty(value, tag);
+    let mut versions = Vec::new();
+    for item in all_items(xml) {
+        for tag in ["sparkle:shortVersionString", "sparkle:version"] {
+            if let Some(value) = tag_text(item, tag).or_else(|| attr_value(item, tag)) {
+                if let Ok(value) = non_empty(value, tag) {
+                    versions.push(value);
+                    break;
+                }
+            }
         }
     }
-    Err("sparkle feed has no sparkle:shortVersionString or sparkle:version".into())
+    latest_version(
+        versions,
+        "sparkle feed has no sparkle:shortVersionString or sparkle:version",
+    )
 }
 
 /// Read the first item's build number from a Sparkle appcast.
@@ -205,14 +210,36 @@ pub fn latest_from_sparkle_feed(xml: &str) -> Result<String> {
 /// not match the installed bundle; Brave publishes the bundle build as
 /// `sparkle:version`.
 pub fn latest_from_sparkle_build_version(xml: &str) -> Result<String> {
-    let item = first_item(xml).unwrap_or(xml);
-    if let Some(value) = tag_text(item, "sparkle:version") {
-        return non_empty(value, "sparkle:version");
+    let mut versions = Vec::new();
+    for item in all_items(xml) {
+        if let Some(value) =
+            tag_text(item, "sparkle:version").or_else(|| attr_value(item, "sparkle:version"))
+        {
+            if let Ok(value) = non_empty(value, "sparkle:version") {
+                versions.push(value);
+            }
+        }
     }
-    if let Some(value) = attr_value(item, "sparkle:version") {
-        return non_empty(value, "sparkle:version");
+    latest_version(versions, "sparkle feed has no sparkle:version")
+}
+
+fn latest_version(mut versions: Vec<String>, empty: &str) -> Result<String> {
+    versions.sort_by(|a, b| crate::version::compare(a, b));
+    versions.pop().ok_or_else(|| empty.to_string().into())
+}
+
+fn all_items(xml: &str) -> Vec<&str> {
+    let mut items = Vec::new();
+    let mut rest = xml;
+    while let Some(start) = rest.find("<item") {
+        let Some(relative_end) = rest[start..].find("</item>") else {
+            break;
+        };
+        let end = start + relative_end + "</item>".len();
+        items.push(&rest[start..end]);
+        rest = &rest[end..];
     }
-    Err("sparkle feed has no sparkle:version".into())
+    items
 }
 
 /// Read the version from a redirect target or a fixed URL.
@@ -259,16 +286,6 @@ fn find_version(value: &str) -> Option<String> {
         }
     }
     None
-}
-
-fn first_item(xml: &str) -> Option<&str> {
-    let start = xml.find("<item")?;
-    let after_start = xml[start..].find('>')? + start + 1;
-    if xml[start..after_start].ends_with("/>") {
-        return None;
-    }
-    let end = xml[after_start..].find("</item>")? + after_start;
-    Some(&xml[after_start..end])
 }
 
 fn tag_text<'a>(xml: &'a str, tag: &str) -> Option<&'a str> {
@@ -362,6 +379,26 @@ mod tests {
             </rss>
         "#;
         assert_eq!(latest_from_sparkle_feed(xml).unwrap(), "1.2.3");
+    }
+
+    #[test]
+    fn picks_the_highest_sparkle_item_not_the_first() {
+        let xml = r#"
+            <rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+              <channel>
+                <item>
+                  <sparkle:shortVersionString>3.6.11</sparkle:shortVersionString>
+                  <enclosure url="https://example.com/App-3.6.11.zip" sparkle:version="3.6.11" />
+                </item>
+                <item>
+                  <sparkle:shortVersionString>3.7.9</sparkle:shortVersionString>
+                  <enclosure url="https://example.com/App-3.7.9.zip" sparkle:version="3.7.9" />
+                </item>
+              </channel>
+            </rss>
+        "#;
+        assert_eq!(latest_from_sparkle_feed(xml).unwrap(), "3.7.9");
+        assert_eq!(latest_from_sparkle_build_version(xml).unwrap(), "3.7.9");
     }
 
     #[test]

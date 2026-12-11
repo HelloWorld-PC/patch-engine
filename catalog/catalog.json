@@ -3,6 +3,44 @@
     "schema_version": 1,
     "apps": [
       {
+        "id": "1password",
+        "name": "1Password",
+        "bundle_id": "com.1password.1password",
+        "install_path": "/Applications/1Password.app",
+        "version_source": {
+          "type": "fixed_url",
+          "url": "https://cache.agilebits.com/dist/1P/mac8/1Password-8.12.48.pkg"
+        },
+        "download_url": {
+          "universal": "https://cache.agilebits.com/dist/1P/mac8/1Password-8.12.48.pkg"
+        },
+        "installer_type": "pkg",
+        "expected_team_id": "2BUA8C4S2C",
+        "blocking_processes": [
+          "1Password",
+          "1Password Extension Helper",
+          "1PasswordNativeMessageHost"
+        ]
+      },
+      {
+        "id": "appcleaner",
+        "name": "AppCleaner",
+        "bundle_id": "net.freemacsoft.AppCleaner",
+        "install_path": "/Applications/AppCleaner.app",
+        "version_source": {
+          "type": "fixed_url",
+          "url": "https://github.com/freemacsoft/appcleaner/releases/download/3.7/AppCleaner_3.7.zip"
+        },
+        "download_url": {
+          "universal": "https://github.com/freemacsoft/appcleaner/releases/download/3.7/AppCleaner_3.7.zip"
+        },
+        "installer_type": "zip",
+        "expected_team_id": "X85ZX835W9",
+        "blocking_processes": [
+          "AppCleaner"
+        ]
+      },
+      {
         "id": "arc",
         "name": "Arc",
         "bundle_id": "company.thebrowser.Browser",
@@ -183,6 +221,25 @@
         ]
       },
       {
+        "id": "iterm2",
+        "name": "iTerm2",
+        "bundle_id": "com.googlecode.iterm2",
+        "install_path": "/Applications/iTerm.app",
+        "version_source": {
+          "type": "sparkle_feed",
+          "url": "https://iterm2.com/appcasts/final_modern.xml"
+        },
+        "download_url": {
+          "universal": "https://iterm2.com/downloads/stable/latest"
+        },
+        "installer_type": "zip",
+        "expected_team_id": "H7V7XYVQ7D",
+        "blocking_processes": [
+          "iTerm",
+          "iTerm2"
+        ]
+      },
+      {
         "id": "java-25",
         "name": "Java 25 (Temurin)",
         "bundle_id": "net.java.openjdk.jdk",
@@ -241,6 +298,24 @@
         "blocking_processes": []
       },
       {
+        "id": "nudge",
+        "name": "Nudge",
+        "bundle_id": "com.github.macadmins.Nudge",
+        "install_path": "/Applications/Nudge.app",
+        "version_source": {
+          "type": "fixed_url",
+          "url": "https://github.com/macadmins/Nudge/releases/download/v2.1.4.81863/Nudge-2.1.4.81863.pkg"
+        },
+        "download_url": {
+          "universal": "https://github.com/macadmins/Nudge/releases/download/v2.1.4.81863/Nudge-2.1.4.81863.pkg"
+        },
+        "installer_type": "pkg",
+        "expected_team_id": "T4SK8ZXCXG",
+        "blocking_processes": [
+          "Nudge"
+        ]
+      },
+      {
         "id": "python-3.14",
         "name": "Python 3.14",
         "bundle_id": "org.python.python",
@@ -283,6 +358,24 @@
         ]
       },
       {
+        "id": "rectangle",
+        "name": "Rectangle",
+        "bundle_id": "com.knollsoft.Rectangle",
+        "install_path": "/Applications/Rectangle.app",
+        "version_source": {
+          "type": "fixed_url",
+          "url": "https://github.com/rxhanson/Rectangle/releases/download/v2.0.5/Rectangle2.0.5.dmg"
+        },
+        "download_url": {
+          "universal": "https://github.com/rxhanson/Rectangle/releases/download/v2.0.5/Rectangle2.0.5.dmg"
+        },
+        "installer_type": "dmg",
+        "expected_team_id": "XSYZ3E4B7D",
+        "blocking_processes": [
+          "Rectangle"
+        ]
+      },
+      {
         "id": "slack",
         "name": "Slack",
         "bundle_id": "com.tinyspeck.slackmacgap",
@@ -303,6 +396,6 @@
       }
     ]
   },
-  "signature": "e3f96af0e5317e7da08aab0e9a87506bb50d8d974bc1a8b867e6049b1ad6940591581d9e27aa67d6aed2f32c13e239663d3912d32438a08015e23b277a4e0001",
-  "generated_at": "2026-12-11T19:38:14.986942Z"
+  "signature": "c8b99a6c54fc39291d299849ca3fbe3e85d5c9e71c742a12154f09877feb6f6705da15e5f8fc498f8b840bdbecc2c89c60e1e389f8c2505bb1b2c864e488aa0f",
+  "generated_at": "2026-12-11T22:08:05.379482Z"
 }

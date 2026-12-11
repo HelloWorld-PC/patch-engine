@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Catalog coverage: 1Password, AppCleaner, iTerm2, Nudge and Rectangle, with verified Team IDs and installer types. Sparkle feeds now pick the highest version across all items instead of the first item.
 - `catalog export` and `catalog diff --from/--since`, with Markdown and JSON reports, a bounded snapshot store and a Team ID change call-out. The refresh workflow attaches the diff report and puts its summary in the PR body.
 
 ## [0.2.4] - 2026-12-11

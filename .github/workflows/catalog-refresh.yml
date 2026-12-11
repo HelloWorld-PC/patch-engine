@@ -140,10 +140,15 @@ jobs:
             echo "no refresh PR found" >&2
             exit 1
           fi
-          if [ -n "$(gh pr view "$number" --json autoMergeRequest --jq '.autoMergeRequest // empty')" ]; then
+          # A force-push can clear auto-merge, so always try to arm it and
+          # treat "already enabled" as success.
+          if output=$(gh pr merge "$number" --squash --auto 2>&1); then
+            printf '%s\n' "$output"
+          elif grep -qi "already" <<< "$output"; then
             echo "auto-merge is already enabled on #$number"
           else
-            gh pr merge "$number" --squash --auto
+            printf '%s\n' "$output" >&2
+            exit 1
           fi
       - name: Run CI on the refresh branch without a PAT
         if: steps.diff.outputs.changed == 'true' && env.HAS_REFRESH_TOKEN != 'true'

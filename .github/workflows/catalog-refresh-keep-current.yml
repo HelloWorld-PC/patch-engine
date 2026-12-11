@@ -48,10 +48,13 @@ jobs:
           else
             echo "#$number is $state; no update needed"
           fi
-          auto_merge=$(gh pr view "$number" --repo "$REPO" --json autoMergeRequest \
-            --jq '.autoMergeRequest // empty')
-          if [ -n "$auto_merge" ]; then
+          # Updating the branch can clear auto-merge; always try to arm it and
+          # treat "already enabled" as success.
+          if output=$(gh pr merge "$number" --repo "$REPO" --squash --auto 2>&1); then
+            printf '%s\n' "$output"
+          elif grep -qi "already" <<< "$output"; then
             echo "auto-merge is already enabled on #$number"
           else
-            gh pr merge "$number" --repo "$REPO" --squash --auto
+            printf '%s\n' "$output" >&2
+            exit 1
           fi

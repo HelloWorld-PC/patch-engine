@@ -16,6 +16,7 @@ description: "The StatusReport shape printed by patch-engine status --json and r
 | `deferrals_left` | integer | Fewest deferrals left across pending apps |
 | `last_error` | string or `null` | Last run error, if any |
 | `managed_apps` | array | Apps owned by an MDM, App Store or softwareupdate (omitted when empty) |
+| `app_history` | array | Up to 10 recent outcomes per app (omitted when empty) |
 | `recent_runs` | array | The last five completed runs, oldest first (omitted when empty) |
 
 Each `pending_updates` object:
@@ -39,6 +40,23 @@ Each `managed_apps` object:
 | `installed_version` | string or `null` | Installed version seen at the last run |
 
 Managed apps are not counted in `pending_count` or `pending_updates`.
+
+Each `app_history` object:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `app` | string | Display name |
+| `app_id` | string | Catalog id |
+| `entries` | array | Oldest first, up to 10 outcomes |
+
+Each entry:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `at` | integer | Unix seconds |
+| `outcome` | string | `installed`, `failed`, `deferred` or `skipped` |
+| `version` | string or `null` | Latest version seen at the run |
+| `detail` | string or `null` | Short reason, such as `quiet hours` or `blocked by profile` |
 
 ## Example
 
@@ -65,6 +83,26 @@ Managed apps are not counted in `pending_count` or `pending_updates`.
       "app_id": "pages",
       "manager": "app_store",
       "installed_version": "14.0"
+    }
+  ],
+  "app_history": [
+    {
+      "app": "Slack",
+      "app_id": "slack",
+      "entries": [
+        {
+          "at": 1699990000,
+          "outcome": "deferred",
+          "version": "4.53.304",
+          "detail": "deferred one hour"
+        },
+        {
+          "at": 1700000000,
+          "outcome": "installed",
+          "version": "4.53.304",
+          "detail": "installed Slack 4.53.304 at /Applications/Slack.app"
+        }
+      ]
     }
   ],
   "recent_runs": [

@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Bounded per-app history (`app_history`, 10 entries per app) for installed, failed, deferred and skipped outcomes, shown by `status` and `status --json`.
 - Protected `workflow_dispatch` job for signing and uploading the release catalog, with a manual-approval environment and no development-key fallback.
 - Per-app `app_overrides` profile policy for deferrals, deadline, countdown and quiet hours, with the effective policy in `plan --json`.
 - `managed_by` catalog entries for MDM, App Store and softwareupdate apps: `check` reports the manager, `plan`/`run` skip them, `install` refuses, and `status --json` lists them under `managed_apps`.

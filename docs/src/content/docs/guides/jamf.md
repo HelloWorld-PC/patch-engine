@@ -145,7 +145,7 @@ The script removes user data for the user at the console. If nobody is logged in
 
 - The root helper still needs the `#16` real `sudo` end-to-end validation before a production fleet trusts the install path.
 - The profile is read from the managed preferences path; local `defaults write` testing is not supported.
-- File logging and per-app `status` history are not implemented yet.
+- Per-app outcomes are in `status --json` (`app_history`); file logging is not implemented yet.
 - The two-Mac Jamf pilot (`#21`) and the 48-hour unattended run are still open.
 
 ## Next

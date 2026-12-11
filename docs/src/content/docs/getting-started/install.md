@@ -87,8 +87,8 @@ To run it by hand for development:
 sudo /usr/local/libexec/patch-engine-helper
 ```
 
-:::note[Helper validation is still in progress]
-The helper has unit and peer checks, but the real `sudo` end-to-end validation (`#16`) is still open. Treat the helper path as pre-production until that passes.
+:::note[Helper validated]
+The helper's real `sudo` end-to-end validation (`#16`) passed on 2026-12-10: `pkg` and `pkg_in_dmg` installs, non-engine and tampered-artifact refusals, and staging permissions. See [Security model](/patch-engine/concepts/security-model/#helper-validation).
 :::
 
 ## Proxies and certificates

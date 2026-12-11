@@ -71,7 +71,8 @@ fn build(dir: &Path, out: &Path, key: Option<&Path>) -> Result<()> {
 
     let (json, signed) = if let Some(key_path) = key {
         let signing = manifest::read_signing_key(key_path)?;
-        let signed = manifest::sign(&manifest, &signing)?;
+        let generated_at = jiff::Timestamp::now().to_string();
+        let signed = manifest::sign_at(&manifest, &signing, Some(generated_at))?;
         (signed.to_pretty_json()?, true)
     } else {
         (manifest.to_pretty_json()?, false)
@@ -102,6 +103,12 @@ fn verify(path: &Path, key_path: &Path) -> Result<()> {
         signed.manifest.apps.len(),
         signed.manifest.schema_version
     );
+    println!("digest: {}", signed.manifest.digest()?);
+    println!("short digest: {}", signed.manifest.short_digest()?);
+    match &signed.generated_at {
+        Some(generated_at) => println!("generated_at: {generated_at}"),
+        None => println!("generated_at: not recorded"),
+    }
     Ok(())
 }
 

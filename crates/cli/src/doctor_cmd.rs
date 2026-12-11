@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use patch_engine_core::{manifest, Result};
+use patch_engine_protocol::CatalogStatus;
 
 #[cfg(target_os = "macos")]
 use std::process::Command;
@@ -68,10 +69,11 @@ pub async fn run(
     catalog_key: Option<&Path>,
     json: bool,
 ) -> Result<bool> {
+    let (catalog_result, catalog_status) = catalog_check(catalog, catalog_key).await;
     let checks = vec![
         platform_check(),
         catalog_key_check(catalog_key),
-        catalog_check(catalog, catalog_key).await,
+        catalog_result,
         dialog_check(),
         console_check(),
         helper_check(user_mode),
@@ -83,7 +85,10 @@ pub async fn run(
 
     let counts = summary(&checks);
     if json {
-        println!("{}", serde_json::to_string_pretty(&report(&checks))?);
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&report(&checks, catalog_status.as_ref()))?
+        );
     } else {
         print_human(&checks);
     }
@@ -95,7 +100,7 @@ fn summary(checks: &[Check]) -> (usize, usize, usize) {
     (count(Level::Ok), count(Level::Warn), count(Level::Fail))
 }
 
-fn report(checks: &[Check]) -> serde_json::Value {
+fn report(checks: &[Check], catalog: Option<&CatalogStatus>) -> serde_json::Value {
     let (ok, warn, fail) = summary(checks);
     serde_json::json!({
         "engine_version": env!("CARGO_PKG_VERSION"),
@@ -107,6 +112,7 @@ fn report(checks: &[Check]) -> serde_json::Value {
                 "detail": check.detail,
             }))
             .collect::<Vec<_>>(),
+        "catalog": catalog,
         "summary": { "ok": ok, "warn": warn, "fail": fail },
     })
 }
@@ -195,22 +201,75 @@ fn catalog_key_check(override_key: Option<&Path>) -> Check {
     }
 }
 
-async fn catalog_check(catalog: Option<&str>, catalog_key: Option<&Path>) -> Check {
+async fn catalog_check(
+    catalog: Option<&str>,
+    catalog_key: Option<&Path>,
+) -> (Check, Option<CatalogStatus>) {
     let source = match configured_catalog(catalog) {
         Some(source) => source,
         None => {
-            return Check::warn(
-                "catalog",
-                "no catalog configured; pass --catalog or set catalog_url in the profile",
+            return (
+                Check::warn(
+                    "catalog",
+                    "no catalog configured; pass --catalog or set catalog_url in the profile",
+                ),
+                None,
             );
         }
     };
     match crate::catalog_load::load(&source, catalog_key).await {
-        Ok((manifest, _)) => Check::ok(
-            "catalog",
-            format!("{} app(s) from {source}", manifest.apps.len()),
-        ),
-        Err(error) => Check::fail("catalog", format!("{source}: {error}")),
+        Ok(loaded) => {
+            let short = manifest::short_digest(&loaded.digest);
+            let generated_at = loaded
+                .generated_at
+                .clone()
+                .unwrap_or_else(|| "not recorded".into());
+            let age = loaded
+                .generated_at
+                .as_deref()
+                .and_then(age_of)
+                .map(|age| format!(", {age} old"))
+                .unwrap_or_default();
+            let status = CatalogStatus {
+                source: source.clone(),
+                digest: loaded.digest.clone(),
+                generated_at: loaded.generated_at.clone(),
+                schema_version: loaded.manifest.schema_version,
+                loaded_at: patch_engine_core::clock::now().timestamp().as_second(),
+            };
+            (
+                Check::ok(
+                    "catalog",
+                    format!(
+                        "{} app(s) from {source}; {short}{age}; generated_at={generated_at}",
+                        loaded.manifest.apps.len()
+                    ),
+                ),
+                Some(status),
+            )
+        }
+        Err(error) => (Check::fail("catalog", format!("{source}: {error}")), None),
+    }
+}
+
+/// Human-readable age of a `generated_at` timestamp.
+fn age_of(generated_at: &str) -> Option<String> {
+    let generated = generated_at.parse::<jiff::Timestamp>().ok()?;
+    let seconds = jiff::Timestamp::now().as_second() - generated.as_second();
+    Some(format_age(seconds))
+}
+
+fn format_age(seconds: i64) -> String {
+    let seconds = seconds.max(0);
+    let days = seconds / 86_400;
+    let hours = (seconds % 86_400) / 3_600;
+    let minutes = (seconds % 3_600) / 60;
+    if days > 0 {
+        format!("{days}d {hours}h")
+    } else if hours > 0 {
+        format!("{hours}h {minutes}m")
+    } else {
+        format!("{minutes}m")
     }
 }
 
@@ -470,10 +529,38 @@ mod tests {
     #[test]
     fn report_has_the_expected_shape() {
         let checks = vec![Check::ok("platform", "macOS")];
-        let value = report(&checks);
+        let value = report(&checks, None);
         assert_eq!(value["summary"]["ok"], 1);
         assert_eq!(value["checks"][0]["status"], "ok");
         assert_eq!(value["engine_version"], env!("CARGO_PKG_VERSION"));
+        assert!(value["catalog"].is_null());
+    }
+
+    #[test]
+    fn report_carries_the_catalog_identity() {
+        let checks = vec![Check::ok("catalog", "1 app")];
+        let catalog = CatalogStatus {
+            source: "catalog/catalog.json".into(),
+            digest: "sha256:0123456789abcdef".into(),
+            generated_at: Some("2026-12-11T12:00:00Z".into()),
+            schema_version: 1,
+            loaded_at: 1_700_000_000,
+        };
+        let value = report(&checks, Some(&catalog));
+        assert_eq!(value["catalog"]["digest"], catalog.digest);
+        assert_eq!(
+            value["catalog"]["generated_at"],
+            catalog.generated_at.unwrap()
+        );
+        assert_eq!(value["catalog"]["schema_version"], 1);
+    }
+
+    #[test]
+    fn formats_ages() {
+        assert_eq!(format_age(0), "0m");
+        assert_eq!(format_age(3_600), "1h 0m");
+        assert_eq!(format_age(90_000), "1d 1h");
+        assert_eq!(format_age(-5), "0m");
     }
 
     #[cfg(target_os = "macos")]

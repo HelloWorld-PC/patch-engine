@@ -1,9 +1,9 @@
 //! `status --json` for Jamf Extension Attributes.
 
-use patch_engine_core::{policy, PolicyConfig, Result, State};
+use patch_engine_core::{manifest, policy, PolicyConfig, Result, State};
 use patch_engine_protocol::{
-    AppHistory, AppHistoryEntry as ProtocolAppHistoryEntry, ManagedApp, PendingUpdate, RunSummary,
-    StatusReport,
+    AppHistory, AppHistoryEntry as ProtocolAppHistoryEntry, CatalogStatus, ManagedApp,
+    PendingUpdate, RunSummary, StatusReport,
 };
 
 #[cfg(target_os = "macos")]
@@ -40,6 +40,16 @@ fn run_macos(json: bool) -> Result<()> {
         println!("{}", serde_json::to_string_pretty(&report)?);
     } else {
         println!("engine: {}", report.engine_version);
+        if let Some(catalog) = &report.catalog {
+            println!(
+                "catalog: {} ({})",
+                manifest::short_digest(&catalog.digest),
+                catalog.source
+            );
+            if let Some(generated_at) = &catalog.generated_at {
+                println!("catalog generated: {generated_at}");
+            }
+        }
         println!(
             "last run: {}",
             report
@@ -185,6 +195,14 @@ pub fn build_report(state: &State, config: &PolicyConfig, version: &str) -> Stat
         })
         .collect();
 
+    let catalog = state.catalog.as_ref().map(|catalog| CatalogStatus {
+        source: catalog.source.clone(),
+        digest: catalog.digest.clone(),
+        generated_at: catalog.generated_at.clone(),
+        schema_version: catalog.schema_version,
+        loaded_at: catalog.loaded_at,
+    });
+
     StatusReport {
         engine_version: version.to_string(),
         last_run: state.last_run,
@@ -192,6 +210,7 @@ pub fn build_report(state: &State, config: &PolicyConfig, version: &str) -> Stat
         pending_updates: pending,
         deferrals_left,
         last_error: state.last_error.clone(),
+        catalog,
         managed_apps,
         app_history,
         recent_runs,
@@ -281,11 +300,35 @@ mod tests {
     }
 
     #[test]
+    fn reports_the_last_loaded_catalog() {
+        let state = State {
+            catalog: Some(patch_engine_core::CatalogState {
+                source: "catalog/catalog.json".into(),
+                digest: "sha256:0123456789abcdef".into(),
+                generated_at: Some("2026-12-11T12:00:00Z".into()),
+                schema_version: 1,
+                loaded_at: 1_700_000_000,
+            }),
+            ..State::default()
+        };
+        let report = build_report(&state, &PolicyConfig::default(), "0.2.3");
+        let catalog = report.catalog.expect("catalog identity");
+        assert_eq!(catalog.source, "catalog/catalog.json");
+        assert_eq!(catalog.digest, "sha256:0123456789abcdef");
+        assert_eq!(
+            catalog.generated_at.as_deref(),
+            Some("2026-12-11T12:00:00Z")
+        );
+        assert_eq!(catalog.schema_version, 1);
+    }
+
+    #[test]
     fn an_empty_state_reports_nothing() {
         let report = build_report(&State::default(), &PolicyConfig::default(), "0.1.0");
         assert!(report.pending_updates.is_empty());
         assert_eq!(report.pending_count, 0);
         assert_eq!(report.deferrals_left, 0);
         assert!(report.last_run.is_none());
+        assert!(report.catalog.is_none());
     }
 }

@@ -78,6 +78,19 @@ pub struct RunSummary {
     pub detail: Option<String>,
 }
 
+/// Identity of the catalog the agent last loaded.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CatalogStatus {
+    pub source: String,
+    /// Full `sha256:<hex>` of the canonical manifest bytes.
+    pub digest: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub generated_at: Option<String>,
+    pub schema_version: u32,
+    /// Unix time when the agent loaded this catalog.
+    pub loaded_at: i64,
+}
+
 /// Snapshot read by the Jamf Extension Attributes.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StatusReport {
@@ -87,6 +100,8 @@ pub struct StatusReport {
     pub pending_count: u32,
     pub deferrals_left: u32,
     pub last_error: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub catalog: Option<CatalogStatus>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub managed_apps: Vec<ManagedApp>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -128,6 +143,7 @@ mod tests {
             pending_count: 1,
             deferrals_left: 2,
             last_error: None,
+            catalog: None,
             managed_apps: Vec::new(),
             app_history: Vec::new(),
             recent_runs: Vec::new(),

@@ -235,6 +235,13 @@ The checks are: platform, embedded or overridden catalog key, catalog load/verif
 {
   "engine_version": "0.2.3",
   "checks": [{ "name": "platform", "status": "ok", "detail": "macOS 15.3 aarch64" }],
+  "catalog": {
+    "source": "catalog/catalog.json",
+    "digest": "sha256:c627828c8cff9c4cfd1b696522c7b8ee1f4156f0a81319d43bb2a0938b660c99",
+    "generated_at": "2026-12-11T19:38:14.986942Z",
+    "schema_version": 1,
+    "loaded_at": 1700000000
+  },
   "summary": { "ok": 1, "warn": 0, "fail": 0 }
 }
 ```
@@ -295,9 +302,14 @@ Without `--key` it writes an unsigned manifest for inspection. Release builds re
 ```console
 $ patch-engine catalog verify catalog.json --key keys/catalog.pub
 ok: 15 apps, schema version 1
+digest: sha256:c627828c8cff9c4cfd1b696522c7b8ee1f4156f0a81319d43bb2a0938b660c99
+short digest: sha256:c627828c8cff
+generated_at: 2026-12-11T19:38:14.986942Z
 ```
 
-Exits non-zero if the signature is missing or does not match.
+Exits non-zero if the signature is missing or does not match. The digest is
+SHA-256 over the canonical manifest bytes, so reformatting the file does not
+change it.
 
 ## Exit codes
 

@@ -25,7 +25,8 @@ pub use reporting::{
     hash_machine_id, AssetIdentity, FleetReport, FleetReporter, NoopFleetReporter, ReportContext,
 };
 pub use state::{
-    AppHistoryEntry, AppOutcome, AppState, RunOutcome, RunRecord, State, APP_HISTORY_LIMIT,
+    AppHistoryEntry, AppOutcome, AppState, CatalogState, RunOutcome, RunRecord, State,
+    APP_HISTORY_LIMIT,
 };
 pub use traits::{CatalogSource, LicenceCheck, PolicyRule, Reporter};
 pub use version_source::Fetcher;

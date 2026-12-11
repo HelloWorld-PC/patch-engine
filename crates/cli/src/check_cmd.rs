@@ -13,9 +13,13 @@ pub async fn run(
     catalog_key: Option<&Path>,
     json: bool,
 ) -> Result<()> {
-    let (manifest, fetcher) = catalog_load::load(source, catalog_key).await?;
+    let catalog = catalog_load::load(source, catalog_key).await?;
+    #[cfg(target_os = "macos")]
+    record_catalog(&catalog)?;
+    let manifest = &catalog.manifest;
+    let fetcher = &catalog.fetcher;
     #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
-    let mut rows = check_apps(&manifest.apps, &fetcher, |app| {
+    let mut rows = check_apps(&manifest.apps, fetcher, |app| {
         installed_version(app, user_mode)
     })
     .await;
@@ -30,6 +34,19 @@ pub async fn run(
     } else {
         print_rows(&rows);
     }
+    Ok(())
+}
+
+/// Remember the catalog identity so `status --json` can report it offline.
+#[cfg(target_os = "macos")]
+fn record_catalog(catalog: &catalog_load::LoadedCatalog) -> Result<()> {
+    use patch_engine_core::State;
+
+    let path = patch_engine_macos::state_path()?;
+    let mut state = State::load(&path)?;
+    let loaded_at = patch_engine_core::clock::now().timestamp().as_second();
+    state.catalog = Some(catalog.state(loaded_at));
+    state.save(&path)?;
     Ok(())
 }
 

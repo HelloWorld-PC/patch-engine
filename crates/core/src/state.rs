@@ -117,6 +117,22 @@ pub struct AppHistoryEntry {
     pub detail: Option<String>,
 }
 
+/// The catalog the agent last loaded successfully.
+///
+/// Stored in the state file so `status --json` can identify the catalog
+/// without network access.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CatalogState {
+    pub source: String,
+    /// Full `sha256:<hex>` of the canonical manifest bytes.
+    pub digest: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub generated_at: Option<String>,
+    pub schema_version: u32,
+    /// Unix time when the agent loaded this catalog.
+    pub loaded_at: i64,
+}
+
 /// The complete state file.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct State {
@@ -126,6 +142,9 @@ pub struct State {
     /// Last run-level error, such as a quiet-hours skip or a dialog failure.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_error: Option<String>,
+    /// The last successfully loaded catalog.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub catalog: Option<CatalogState>,
     /// State per app id.
     #[serde(default)]
     pub apps: BTreeMap<String, AppState>,

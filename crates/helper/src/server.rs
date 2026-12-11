@@ -37,6 +37,9 @@ pub async fn run() -> Result<()> {
     }
     std::fs::create_dir_all(&staging).map_err(|e| format!("{}: {e}", staging.display()))?;
     set_mode(&staging, 0o700)?;
+    let cache = staging.join("cache");
+    std::fs::create_dir_all(&cache).map_err(|e| format!("{}: {e}", cache.display()))?;
+    set_mode(&cache, 0o700)?;
 
     let _ = std::fs::remove_file(&socket);
     let listener = UnixListener::bind(&socket).map_err(|e| format!("{}: {e}", socket.display()))?;
@@ -48,13 +51,13 @@ pub async fn run() -> Result<()> {
             .accept()
             .await
             .map_err(|e| format!("accept: {e}"))?;
-        if let Err(error) = handle_connection(stream, &staging).await {
+        if let Err(error) = handle_connection(stream, &staging, &cache).await {
             log(&format!("request rejected: {error}"));
         }
     }
 }
 
-async fn handle_connection(stream: UnixStream, staging: &Path) -> Result<()> {
+async fn handle_connection(stream: UnixStream, staging: &Path, cache: &Path) -> Result<()> {
     let fd = stream.as_raw_fd();
     let peer = peer::verify_peer(fd)?;
 
@@ -84,7 +87,7 @@ async fn handle_connection(stream: UnixStream, staging: &Path) -> Result<()> {
         request.request_id, request.app_id, peer.uid, peer.pid
     ));
 
-    let response = match process_request(&request, staging) {
+    let response = match process_request(&request, staging, cache) {
         Ok((message, installed_path)) => {
             InstallResponse::success(&request.request_id, message, installed_path)
         }
@@ -108,7 +111,11 @@ async fn handle_connection(stream: UnixStream, staging: &Path) -> Result<()> {
     Ok(())
 }
 
-fn process_request(request: &InstallRequest, staging: &Path) -> Result<(String, Option<String>)> {
+fn process_request(
+    request: &InstallRequest,
+    staging: &Path,
+    cache: &Path,
+) -> Result<(String, Option<String>)> {
     let installer_type = parse_installer_type(&request.installer_type)?;
     let installed_version_key = InstalledVersionKey::parse(&request.installed_version_key)
         .ok_or_else(|| {
@@ -132,11 +139,11 @@ fn process_request(request: &InstallRequest, staging: &Path) -> Result<(String, 
     let _ = std::fs::remove_dir_all(&request_dir);
     std::fs::create_dir_all(&request_dir).map_err(|e| format!("{}: {e}", request_dir.display()))?;
     set_mode(&request_dir, 0o700)?;
-    let staged = request_dir.join("artifact");
+    let staged = request_dir.join(staged_name(installer_type));
 
     let result = (|| -> Result<(String, Option<String>)> {
         copy_nofollow(Path::new(&request.artifact_path), &staged)?;
-        match install_root(&spec, &staged)? {
+        match install_root(&spec, &staged, cache)? {
             InstallOutcome::Installed { path, version } => {
                 let message = match version {
                     Some(version) => format!(
@@ -155,6 +162,14 @@ fn process_request(request: &InstallRequest, staging: &Path) -> Result<(String, 
 
     let _ = std::fs::remove_dir_all(&request_dir);
     result
+}
+
+fn staged_name(installer_type: InstallerType) -> &'static str {
+    match installer_type {
+        InstallerType::Pkg => "artifact.pkg",
+        InstallerType::Dmg | InstallerType::PkgInDmg => "artifact.dmg",
+        InstallerType::Zip => "artifact.zip",
+    }
 }
 
 fn parse_installer_type(value: &str) -> Result<InstallerType> {
@@ -289,6 +304,14 @@ mod tests {
         assert!(!dest.exists());
 
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn staging_name_preserves_the_installer_extension() {
+        assert_eq!(staged_name(InstallerType::Pkg), "artifact.pkg");
+        assert_eq!(staged_name(InstallerType::Dmg), "artifact.dmg");
+        assert_eq!(staged_name(InstallerType::PkgInDmg), "artifact.dmg");
+        assert_eq!(staged_name(InstallerType::Zip), "artifact.zip");
     }
 
     #[test]

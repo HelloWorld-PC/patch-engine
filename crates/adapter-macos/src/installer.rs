@@ -64,7 +64,19 @@ impl InstallSpec {
 
 /// Download cache for the user-mode engine. Fails closed without `HOME`.
 pub fn cache_dir() -> Result<PathBuf> {
-    cache_dir_with_home(std::env::var_os("HOME").map(PathBuf::from))
+    cache_dir_with(
+        std::env::var_os("PATCH_ENGINE_CACHE_DIR").map(PathBuf::from),
+        std::env::var_os("HOME").map(PathBuf::from),
+    )
+}
+
+fn cache_dir_with(override_dir: Option<PathBuf>, home: Option<PathBuf>) -> Result<PathBuf> {
+    if let Some(dir) = override_dir {
+        if !dir.as_os_str().is_empty() {
+            return Ok(dir);
+        }
+    }
+    cache_dir_with_home(home)
 }
 
 fn cache_dir_with_home(home: Option<PathBuf>) -> Result<PathBuf> {
@@ -200,18 +212,18 @@ fn verify_pkg_in_dmg(spec: &InstallSpec, dmg: &Path) -> Result<()> {
 }
 
 /// Install a verified artifact as root. The helper calls this.
-pub fn install_root(spec: &InstallSpec, artifact: &Path) -> Result<InstallOutcome> {
+pub fn install_root(spec: &InstallSpec, artifact: &Path, cache: &Path) -> Result<InstallOutcome> {
     spec.validate()?;
     match spec.installer_type {
         InstallerType::Pkg => install_pkg_root(spec, artifact),
-        InstallerType::PkgInDmg => install_pkg_in_dmg_root(spec, artifact),
-        InstallerType::Dmg => install_dmg_root(spec, artifact),
+        InstallerType::PkgInDmg => install_pkg_in_dmg_root(spec, artifact, cache),
+        InstallerType::Dmg => install_dmg_root(spec, artifact, cache),
         InstallerType::Zip => install_zip_root(spec, artifact),
     }
 }
 
-fn install_dmg_root(spec: &InstallSpec, dmg: &Path) -> Result<InstallOutcome> {
-    let mount = MountedDmg::attach(dmg)?;
+fn install_dmg_root(spec: &InstallSpec, dmg: &Path, cache: &Path) -> Result<InstallOutcome> {
+    let mount = MountedDmg::attach_in(dmg, cache)?;
     let source = find_app(mount.path(), &spec.bundle_id)?;
     verify_app(&source, &spec.expected_team_id)?;
     install_verified_app(spec, &source)
@@ -259,8 +271,8 @@ fn install_pkg_root(spec: &InstallSpec, pkg: &Path) -> Result<InstallOutcome> {
     finish_install(spec, &dest)
 }
 
-fn install_pkg_in_dmg_root(spec: &InstallSpec, dmg: &Path) -> Result<InstallOutcome> {
-    let mount = MountedDmg::attach(dmg)?;
+fn install_pkg_in_dmg_root(spec: &InstallSpec, dmg: &Path, cache: &Path) -> Result<InstallOutcome> {
+    let mount = MountedDmg::attach_in(dmg, cache)?;
     let pkg = find_pkg(mount.path())?;
     verify_pkg(&pkg, &spec.expected_team_id)?;
     run(
@@ -316,11 +328,15 @@ struct MountedDmg {
 
 impl MountedDmg {
     fn attach(dmg: &Path) -> Result<Self> {
+        Self::attach_in(dmg, &cache_dir()?)
+    }
+
+    fn attach_in(dmg: &Path, cache: &Path) -> Result<Self> {
         let stamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map(|duration| duration.as_nanos())
             .unwrap_or(0);
-        let mount = cache_dir()?
+        let mount = cache
             .join("mounts")
             .join(format!("{}-{stamp}", std::process::id()));
         std::fs::create_dir_all(&mount).map_err(|e| format!("{}: {e}", mount.display()))?;
@@ -373,6 +389,20 @@ fn find_pkg(root: &Path) -> Result<PathBuf> {
         .ok_or_else(|| format!("no pkg under {}", root.display()).into())
 }
 
+const MOUNT_METADATA: &[&str] = &[
+    ".TemporaryItems",
+    ".Trashes",
+    ".fseventsd",
+    ".Spotlight-V100",
+    ".background",
+];
+
+fn is_mount_metadata(name: &std::ffi::OsStr) -> bool {
+    MOUNT_METADATA
+        .iter()
+        .any(|metadata| name == std::ffi::OsStr::new(metadata))
+}
+
 fn collect_paths(dir: &Path, extension: &str, depth: usize, out: &mut Vec<PathBuf>) -> Result<()> {
     if depth > 3 {
         return Ok(());
@@ -380,6 +410,9 @@ fn collect_paths(dir: &Path, extension: &str, depth: usize, out: &mut Vec<PathBu
     for entry in std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))? {
         let entry = entry?;
         let path = entry.path();
+        if is_mount_metadata(&entry.file_name()) {
+            continue;
+        }
         let file_type = entry.file_type()?;
         if file_type.is_symlink() {
             continue;
@@ -548,6 +581,7 @@ fn run(command: &mut Command, label: &str) -> Result<Output> {
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::os::unix::fs::PermissionsExt;
     use std::time::{SystemTime, UNIX_EPOCH};
 
     use super::*;
@@ -638,6 +672,25 @@ mod tests {
     }
 
     #[test]
+    fn collect_paths_skips_hidden_mount_metadata() {
+        let root = temp_dir("hidden");
+        fs::create_dir_all(root.join("Good.app")).unwrap();
+        fs::create_dir_all(root.join(".Hidden/Inside.app")).unwrap();
+        let hidden = root.join(".TemporaryItems");
+        fs::create_dir_all(&hidden).unwrap();
+        fs::set_permissions(&hidden, PermissionsExt::from_mode(0o000)).unwrap();
+
+        let mut apps = Vec::new();
+        collect_paths(&root, "app", 0, &mut apps).unwrap();
+        assert_eq!(apps.len(), 2);
+        assert!(apps.iter().any(|app| app.ends_with("Good.app")));
+        assert!(apps.iter().any(|app| app.ends_with(".Hidden/Inside.app")));
+
+        fs::set_permissions(&hidden, PermissionsExt::from_mode(0o700)).unwrap();
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn copy_app_cleans_up_after_a_failed_copy() {
         let root = temp_dir("copy-failure");
         let dest = root.join("Applications/Dest.app");
@@ -673,6 +726,21 @@ mod tests {
         assert!(verify_pkg(&pkg, "BQR82RBBHL").is_err());
 
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn cache_dir_prefers_override_and_falls_back_to_home() {
+        let override_dir = PathBuf::from("/tmp/patch-engine-cache");
+        assert_eq!(
+            cache_dir_with(Some(override_dir.clone()), None).unwrap(),
+            override_dir
+        );
+        let home = PathBuf::from("/Users/example");
+        assert_eq!(
+            cache_dir_with(Some(PathBuf::new()), Some(home.clone())).unwrap(),
+            home.join("Library/Caches/patch-engine/downloads")
+        );
+        assert!(cache_dir_with(None, None).is_err());
     }
 
     #[test]

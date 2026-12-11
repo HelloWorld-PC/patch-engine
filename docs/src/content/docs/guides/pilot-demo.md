@@ -12,7 +12,7 @@ A repeatable demo for a fleet evaluation. It is read-only until the optional ins
 - Nothing in `/Applications` is touched; installs go to `~/Applications`.
 
 ```sh
-TAG=v0.2.1
+TAG=v0.2.2
 mkdir -p /tmp/pe-demo && cd /tmp/pe-demo
 curl -LO "https://github.com/HelloWorld-PC/patch-engine/releases/download/${TAG}/patch-engine-${TAG}-macos-universal.tar.gz"
 tar xzf "patch-engine-${TAG}-macos-universal.tar.gz"

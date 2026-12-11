@@ -40,7 +40,6 @@ pub async fn run() -> Result<()> {
     let cache = staging.join("cache");
     std::fs::create_dir_all(&cache).map_err(|e| format!("{}: {e}", cache.display()))?;
     set_mode(&cache, 0o700)?;
-    std::env::set_var("PATCH_ENGINE_CACHE_DIR", &cache);
 
     let _ = std::fs::remove_file(&socket);
     let listener = UnixListener::bind(&socket).map_err(|e| format!("{}: {e}", socket.display()))?;
@@ -52,13 +51,13 @@ pub async fn run() -> Result<()> {
             .accept()
             .await
             .map_err(|e| format!("accept: {e}"))?;
-        if let Err(error) = handle_connection(stream, &staging).await {
+        if let Err(error) = handle_connection(stream, &staging, &cache).await {
             log(&format!("request rejected: {error}"));
         }
     }
 }
 
-async fn handle_connection(stream: UnixStream, staging: &Path) -> Result<()> {
+async fn handle_connection(stream: UnixStream, staging: &Path, cache: &Path) -> Result<()> {
     let fd = stream.as_raw_fd();
     let peer = peer::verify_peer(fd)?;
 
@@ -88,7 +87,7 @@ async fn handle_connection(stream: UnixStream, staging: &Path) -> Result<()> {
         request.request_id, request.app_id, peer.uid, peer.pid
     ));
 
-    let response = match process_request(&request, staging) {
+    let response = match process_request(&request, staging, cache) {
         Ok((message, installed_path)) => {
             InstallResponse::success(&request.request_id, message, installed_path)
         }
@@ -112,7 +111,11 @@ async fn handle_connection(stream: UnixStream, staging: &Path) -> Result<()> {
     Ok(())
 }
 
-fn process_request(request: &InstallRequest, staging: &Path) -> Result<(String, Option<String>)> {
+fn process_request(
+    request: &InstallRequest,
+    staging: &Path,
+    cache: &Path,
+) -> Result<(String, Option<String>)> {
     let installer_type = parse_installer_type(&request.installer_type)?;
     let installed_version_key = InstalledVersionKey::parse(&request.installed_version_key)
         .ok_or_else(|| {
@@ -140,7 +143,7 @@ fn process_request(request: &InstallRequest, staging: &Path) -> Result<(String, 
 
     let result = (|| -> Result<(String, Option<String>)> {
         copy_nofollow(Path::new(&request.artifact_path), &staged)?;
-        match install_root(&spec, &staged)? {
+        match install_root(&spec, &staged, cache)? {
             InstallOutcome::Installed { path, version } => {
                 let message = match version {
                     Some(version) => format!(

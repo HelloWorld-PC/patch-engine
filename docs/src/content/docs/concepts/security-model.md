@@ -4,7 +4,7 @@ description: "What runs as root, what the helper refuses, how the catalog is sig
 ---
 
 :::note[Status]
-patch-engine is at 0.1.8. The helper, the Jamf pkg, `run`, deferrals and `status --json` are implemented. Developer ID signing, notarization, the protected release catalog key and the real `sudo` end-to-end validation are still open.
+patch-engine is at 0.1.8. The helper, the Jamf pkg, `run`, deferrals and `status --json` are implemented. Developer ID signing, notarization and the protected release catalog key are still open.
 :::
 
 ## Privilege boundary
@@ -73,6 +73,8 @@ The tamper test used a temporary harness signed with the engine identifier. It w
 
 ## Not yet implemented
 
+- **Protected release catalog key.** The release workflow reads `vars.PATCH_ENGINE_CATALOG_PUBKEY` when set, but the protected key ceremony has not been performed. See [Release key ceremony](/patch-engine/guides/release-key/). Until it is, the release falls back to the committed development key.
+- **Developer ID signing and notarization in CI.** Planned for deployment.
 - **Two-Mac Jamf pilot (`#21`).** Apple silicon and Intel, with a 48-hour unattended run.
 
 ## No-root mode

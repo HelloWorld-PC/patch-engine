@@ -37,7 +37,7 @@ The version requests themselves, plus whatever a vendor's endpoint normally sees
 
 ## Why does a pkg app show as "not installed" in user mode?
 
-Pkg installers need the root helper. User mode downloads and verifies them, then reports that they need the helper instead of faking an install. `run` records it and retries when the helper is available.
+Pkg installers need the root helper. User mode downloads and verifies them, then reports that they need the helper instead of faking an install, with the next step: run without `--user-mode`. `run` records it and retries when the helper is available. `uv` and `fnm` user-level Python/Node managers are out of scope for the PoC.
 
 ## How do I add an app?
 

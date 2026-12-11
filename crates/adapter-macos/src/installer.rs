@@ -89,7 +89,7 @@ pub fn install(app: &App, artifact: &Path, user_mode: bool) -> Result<InstallOut
     if !user_mode {
         return Ok(InstallOutcome::RequiresHelper {
             reason: format!(
-                "{} needs the root helper for /Applications (phase 3)",
+                "{} needs the root helper to install into /Applications",
                 app.name
             ),
         });
@@ -153,7 +153,8 @@ fn install_pkg(app: &App, pkg: &Path) -> Result<InstallOutcome> {
     verify_pkg(pkg, &app.expected_team_id)?;
     Ok(InstallOutcome::RequiresHelper {
         reason: format!(
-            "{} is a pkg; installing it needs the root helper (phase 3)",
+            "{} is distributed as a pkg and user mode cannot install it; \
+             run without --user-mode to use the root helper",
             app.name
         ),
     })
@@ -165,7 +166,8 @@ fn install_pkg_in_dmg(app: &App, dmg: &Path) -> Result<InstallOutcome> {
     verify_pkg(&pkg, &app.expected_team_id)?;
     Ok(InstallOutcome::RequiresHelper {
         reason: format!(
-            "{} is a pkg in a dmg; installing it needs the root helper (phase 3)",
+            "{} is distributed as a pkg inside a dmg and user mode cannot install it; \
+             run without --user-mode to use the root helper",
             app.name
         ),
     })

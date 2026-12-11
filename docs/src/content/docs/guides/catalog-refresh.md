@@ -68,6 +68,42 @@ Rotating the committed key strands clients that embed the old public key. Follow
 
 The refresh script updates only entries with a moving vendor target. Claude and Grok remain pinned and need manual review when their feeds change. Everything else is left alone.
 
+## Inspecting the diff
+
+Every successful catalog load writes a bounded snapshot under
+`~/Library/Caches/patch-engine/catalog/` (30 files or seven days). Review a
+refresh before merging:
+
+```sh
+patch-engine catalog diff --since yesterday --format markdown --out catalog-diff.md
+patch-engine catalog diff --from ./previous-catalog.json --to catalog/catalog.json --format json
+patch-engine catalog export --format markdown --out catalog-export.md
+```
+
+`--since` checks the local snapshots first, then falls back to
+`git rev-list --before` for `catalog/catalog.json`. `--from` and `--to` accept a
+path or URL. The report calls out Team ID changes separately from version and
+URL changes, and the full catalog appendix makes it self-contained.
+
+The refresh workflow attaches `catalog-diff.md` and `catalog-diff.json` to the
+run as the `catalog-diff` artifact and puts the summary in the PR body.
+
+## Making the fleet check now
+
+The LaunchAgent wakes hourly and respects `check_interval_hours`. To force a
+check after a refresh, run as the logged-in user, not as root:
+
+```sh
+launchctl asuser "$(stat -f%u /dev/console)" \
+  /usr/local/bin/patch-engine run --force
+```
+
+Verify the Mac saw the new catalog:
+
+```sh
+patch-engine status --json | jq '.catalog, .next_check'
+```
+
 ## Running it locally
 
 ```sh

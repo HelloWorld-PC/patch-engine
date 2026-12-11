@@ -54,13 +54,21 @@ pub async fn load(source: &str, catalog_key: Option<&Path>) -> Result<LoadedCata
         tracing::warn!("unsigned catalog directory; release builds only accept a signed manifest");
     }
     let digest = manifest.digest()?;
-    Ok(LoadedCatalog {
+    let loaded = LoadedCatalog {
         manifest,
         fetcher,
         source: source.to_string(),
         digest,
         generated_at,
-    })
+    };
+    if let Err(error) = crate::snapshots::record(
+        &loaded.manifest,
+        &loaded.digest,
+        loaded.generated_at.as_deref(),
+    ) {
+        tracing::warn!("could not write a catalog snapshot: {error}");
+    }
+    Ok(loaded)
 }
 
 /// A runtime key may override only a build with no embedded key.

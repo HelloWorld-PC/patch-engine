@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 import SwiftUI
 
 @main
@@ -19,5 +20,9 @@ struct HammerMenuApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+
+        if Bundle.main.bundleURL.pathExtension == "app" {
+            try? SMAppService.mainApp.register()
+        }
     }
 }

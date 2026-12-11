@@ -17,9 +17,19 @@ swift build -c release
 .build/release/HammerMenu
 ```
 
-The package is an executable, not an `.app` bundle yet. For distribution,
-wrap it in a signed and notarized `.app` with `LSUIElement` and install it
-under `/Applications`.
+To build the signed `.app` and pkg:
+
+```sh
+CODESIGN_IDENTITY='Developer ID Application: HelloWorld P.C. (PU4229499S)' \
+INSTALLER_IDENTITY='Developer ID Installer: HelloWorld P.C. (PU4229499S)' \
+NOTARY_PROFILE=patch-engine-notary \
+../../packaging/build-menu-pkg.sh 0.2.2
+```
+
+The script writes `build/HammerMenu-<version>.pkg`. The release workflow builds
+and notarizes it when `PATCH_ENGINE_PKG_SIGNING=true`.
+
+The app registers itself as a login item when it runs from an `.app` bundle.
 
 ## Configuration
 

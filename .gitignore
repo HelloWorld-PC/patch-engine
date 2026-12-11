@@ -3,3 +3,6 @@
 *.key
 .DS_Store
 dist/
+
+# Local packaging output
+build/

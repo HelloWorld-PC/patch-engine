@@ -35,8 +35,9 @@ jobs:
             echo "no open catalog refresh PR"
             exit 0
           fi
-          if ! gh pr view "$number" --repo "$REPO" --json labels \
-            --jq '.labels[].name' | grep -qx catalog-gate-passed; then
+          labels=$(gh pr view "$number" --repo "$REPO" --json labels \
+            --jq '.labels[].name')
+          if ! grep -qx catalog-gate-passed <<< "$labels"; then
             echo "#$number has not passed the gate; leaving it for review"
             exit 0
           fi
@@ -48,8 +49,9 @@ jobs:
           else
             echo "#$number is $state; no update needed"
           fi
-          if gh pr view "$number" --repo "$REPO" --json autoMergeRequest \
-            --jq '.autoMergeRequest // empty' | grep -q .; then
+          auto_merge=$(gh pr view "$number" --repo "$REPO" --json autoMergeRequest \
+            --jq '.autoMergeRequest // empty')
+          if [ -n "$auto_merge" ]; then
             echo "auto-merge is already enabled on #$number"
           else
             gh pr merge "$number" --repo "$REPO" --squash --auto

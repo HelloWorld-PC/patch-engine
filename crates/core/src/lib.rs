@@ -20,7 +20,9 @@ pub use check::{CheckRow, CheckStatus};
 pub use download::Download;
 pub use manifest::{Manifest, SignedManifest};
 pub use policy::{DeferChoice, PolicyConfig, PolicyOverride};
-pub use state::{AppState, RunOutcome, RunRecord, State};
+pub use state::{
+    AppHistoryEntry, AppOutcome, AppState, RunOutcome, RunRecord, State, APP_HISTORY_LIMIT,
+};
 pub use traits::{CatalogSource, LicenceCheck, PolicyRule, Reporter};
 pub use version_source::Fetcher;
 

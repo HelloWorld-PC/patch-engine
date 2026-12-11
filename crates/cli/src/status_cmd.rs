@@ -3,11 +3,13 @@
 use patch_engine_core::{manifest, policy, PolicyConfig, Result, State};
 use patch_engine_protocol::{
     AppHistory, AppHistoryEntry as ProtocolAppHistoryEntry, CatalogStatus, ManagedApp,
-    PendingUpdate, RunSummary, StatusReport,
+    PendingUpdate, RunSummary, ScheduleStatus, StatusReport,
 };
 
 #[cfg(target_os = "macos")]
 use crate::profile;
+#[cfg(target_os = "macos")]
+use crate::schedule::Schedule;
 
 pub fn run(json: bool) -> Result<()> {
     #[cfg(not(target_os = "macos"))]
@@ -34,7 +36,17 @@ fn run_macos(json: bool) -> Result<()> {
     };
     let state = State::load(&state_path)?;
     let profile = profile::Profile::load()?;
-    let report = build_report(&state, &profile.policy, env!("CARGO_PKG_VERSION"));
+    let schedule = Schedule::current(
+        &profile,
+        &state,
+        patch_engine_core::clock::now().timestamp().as_second(),
+    );
+    let report = build_report(
+        &state,
+        &profile.policy,
+        env!("CARGO_PKG_VERSION"),
+        schedule.status(),
+    );
 
     if json {
         println!("{}", serde_json::to_string_pretty(&report)?);
@@ -49,6 +61,15 @@ fn run_macos(json: bool) -> Result<()> {
             if let Some(generated_at) = &catalog.generated_at {
                 println!("catalog generated: {generated_at}");
             }
+        }
+        println!("check interval: {}h", report.effective_interval_hours);
+        match report.last_check {
+            Some(last_check) => println!("last check: {}", policy::display_time(last_check)),
+            None => println!("last check: never"),
+        }
+        match report.next_check {
+            Some(next_check) => println!("next check: {}", policy::display_time(next_check)),
+            None => println!("next check: due now"),
         }
         println!(
             "last run: {}",
@@ -125,7 +146,12 @@ fn run_macos(json: bool) -> Result<()> {
 }
 
 /// Build the report from persisted state. No catalog or network access.
-pub fn build_report(state: &State, config: &PolicyConfig, version: &str) -> StatusReport {
+pub fn build_report(
+    state: &State,
+    config: &PolicyConfig,
+    version: &str,
+    schedule: ScheduleStatus,
+) -> StatusReport {
     let mut pending = Vec::with_capacity(state.apps.len());
     let mut managed_apps = Vec::new();
     for (id, app) in &state.apps {
@@ -211,6 +237,9 @@ pub fn build_report(state: &State, config: &PolicyConfig, version: &str) -> Stat
         deferrals_left,
         last_error: state.last_error.clone(),
         catalog,
+        effective_interval_hours: schedule.effective_interval_hours,
+        last_check: schedule.last_check,
+        next_check: schedule.next_check,
         managed_apps,
         app_history,
         recent_runs,
@@ -221,6 +250,14 @@ pub fn build_report(state: &State, config: &PolicyConfig, version: &str) -> Stat
 mod tests {
     use super::*;
     use patch_engine_core::{AppHistoryEntry, AppOutcome, AppState};
+
+    fn schedule() -> ScheduleStatus {
+        ScheduleStatus {
+            effective_interval_hours: 4,
+            last_check: None,
+            next_check: None,
+        }
+    }
 
     #[test]
     fn reports_pending_and_deferrals() {
@@ -247,7 +284,7 @@ mod tests {
             },
         );
 
-        let report = build_report(&state, &PolicyConfig::default(), "0.1.0");
+        let report = build_report(&state, &PolicyConfig::default(), "0.1.0", schedule());
         assert_eq!(report.engine_version, "0.1.0");
         assert_eq!(report.pending_updates.len(), 2);
         assert_eq!(report.pending_count, 2);
@@ -268,7 +305,7 @@ mod tests {
                 ..AppState::default()
             },
         );
-        let report = build_report(&state, &PolicyConfig::default(), "0.1.0");
+        let report = build_report(&state, &PolicyConfig::default(), "0.1.0", schedule());
         assert!(report.pending_updates.is_empty());
         assert_eq!(report.pending_count, 0);
         assert_eq!(report.managed_apps.len(), 1);
@@ -289,7 +326,7 @@ mod tests {
                 detail: None,
             },
         );
-        let report = build_report(&state, &PolicyConfig::default(), "0.1.0");
+        let report = build_report(&state, &PolicyConfig::default(), "0.1.0", schedule());
         assert_eq!(report.app_history.len(), 1);
         assert_eq!(report.app_history[0].app, "Slack");
         assert_eq!(report.app_history[0].entries[0].outcome, "installed");
@@ -311,7 +348,7 @@ mod tests {
             }),
             ..State::default()
         };
-        let report = build_report(&state, &PolicyConfig::default(), "0.2.3");
+        let report = build_report(&state, &PolicyConfig::default(), "0.2.3", schedule());
         let catalog = report.catalog.expect("catalog identity");
         assert_eq!(catalog.source, "catalog/catalog.json");
         assert_eq!(catalog.digest, "sha256:0123456789abcdef");
@@ -324,11 +361,36 @@ mod tests {
 
     #[test]
     fn an_empty_state_reports_nothing() {
-        let report = build_report(&State::default(), &PolicyConfig::default(), "0.1.0");
+        let report = build_report(
+            &State::default(),
+            &PolicyConfig::default(),
+            "0.1.0",
+            schedule(),
+        );
         assert!(report.pending_updates.is_empty());
         assert_eq!(report.pending_count, 0);
         assert_eq!(report.deferrals_left, 0);
         assert!(report.last_run.is_none());
         assert!(report.catalog.is_none());
+        assert_eq!(report.effective_interval_hours, 4);
+        assert!(report.last_check.is_none());
+        assert!(report.next_check.is_none());
+    }
+
+    #[test]
+    fn reports_the_check_schedule() {
+        let state = State {
+            last_check: Some(1_000),
+            ..State::default()
+        };
+        let schedule = ScheduleStatus {
+            effective_interval_hours: 1,
+            last_check: Some(1_000),
+            next_check: Some(4_600),
+        };
+        let report = build_report(&state, &PolicyConfig::default(), "0.2.3", schedule);
+        assert_eq!(report.effective_interval_hours, 1);
+        assert_eq!(report.last_check, Some(1_000));
+        assert_eq!(report.next_check, Some(4_600));
     }
 }

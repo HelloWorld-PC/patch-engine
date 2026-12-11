@@ -24,25 +24,28 @@ use patch_engine_macos::{DialogSession, PromptApp, PromptChoice};
 #[cfg(target_os = "macos")]
 use crate::profile::Profile;
 #[cfg(target_os = "macos")]
+use crate::schedule::Schedule;
+#[cfg(target_os = "macos")]
 use crate::{catalog_load, install_cmd};
 
 pub async fn run(
     source: Option<&str>,
     user_mode: bool,
     dry_run: bool,
+    force: bool,
     catalog_key: Option<&Path>,
     apps: &[String],
     json: bool,
 ) -> Result<()> {
     #[cfg(not(target_os = "macos"))]
     {
-        let _ = (source, user_mode, dry_run, catalog_key, apps, json);
+        let _ = (source, user_mode, dry_run, force, catalog_key, apps, json);
         Err("run and plan are macOS-only".into())
     }
 
     #[cfg(target_os = "macos")]
     {
-        run_macos(source, user_mode, dry_run, catalog_key, apps, json).await
+        run_macos(source, user_mode, dry_run, force, catalog_key, apps, json).await
     }
 }
 
@@ -53,7 +56,7 @@ pub async fn plan(
     apps: &[String],
     json: bool,
 ) -> Result<()> {
-    run(source, user_mode, true, catalog_key, apps, json).await
+    run(source, user_mode, true, false, catalog_key, apps, json).await
 }
 
 /// Keep only the requested apps, matched by id or display name.
@@ -88,11 +91,31 @@ async fn run_macos(
     source: Option<&str>,
     user_mode: bool,
     dry_run: bool,
+    force: bool,
     catalog_key: Option<&Path>,
     apps: &[String],
     json: bool,
 ) -> Result<()> {
     let profile = crate::profile::Profile::load()?;
+    let now = clock::now();
+    let now_secs = now.timestamp().as_second();
+    let state_path = patch_engine_macos::state_path()?;
+    let mut state = State::load(&state_path)?;
+    let schedule = Schedule::current(&profile, &state, now_secs);
+
+    // `plan` and an app-scoped manual run always check. The hourly LaunchAgent
+    // wake does nothing when the managed interval has not elapsed, so it makes
+    // no catalog or vendor request.
+    if !dry_run && !force && apps.is_empty() && !schedule.is_due(now_secs) {
+        tracing::info!(
+            interval_hours = schedule.effective_interval_hours,
+            last_check = schedule.last_check,
+            next_check = schedule.next_check,
+            "check is not due; skipping"
+        );
+        return Ok(());
+    }
+
     let source = match source {
         Some(source) => source,
         None => profile.catalog_url.as_deref().unwrap_or("catalog"),
@@ -103,17 +126,17 @@ async fn run_macos(
         manifest.apps.retain(|app| profile.allows(app));
     }
     retain_apps(&mut manifest, apps)?;
-    let now = clock::now();
     let config = profile.policy.with_env_overrides();
-    let state_path = patch_engine_macos::state_path()?;
-    let mut state = State::load(&state_path)?;
-    state.catalog = Some(catalog.state(now.timestamp().as_second()));
+    state.catalog = Some(catalog.state(now_secs));
     let fetcher = catalog.fetcher;
     let mut rows = check_apps(&manifest.apps, &fetcher, |app| {
         patch_engine_macos::installed_version(app, user_mode)
     })
     .await;
     profile.mark_blocked(&mut rows);
+    if !dry_run {
+        state.last_check = Some(clock::now().timestamp().as_second());
+    }
 
     if dry_run {
         let report = build_plan(

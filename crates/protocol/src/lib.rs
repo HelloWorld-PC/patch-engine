@@ -91,6 +91,16 @@ pub struct CatalogStatus {
     pub loaded_at: i64,
 }
 
+/// Fleet check schedule derived from the managed profile and the state file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ScheduleStatus {
+    pub effective_interval_hours: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_check: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_check: Option<i64>,
+}
+
 /// Snapshot read by the Jamf Extension Attributes.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StatusReport {
@@ -102,6 +112,12 @@ pub struct StatusReport {
     pub last_error: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub catalog: Option<CatalogStatus>,
+    #[serde(default)]
+    pub effective_interval_hours: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_check: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_check: Option<i64>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub managed_apps: Vec<ManagedApp>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -144,6 +160,9 @@ mod tests {
             deferrals_left: 2,
             last_error: None,
             catalog: None,
+            effective_interval_hours: 4,
+            last_check: None,
+            next_check: None,
             managed_apps: Vec::new(),
             app_history: Vec::new(),
             recent_runs: Vec::new(),

@@ -8,6 +8,8 @@ mod logging;
 mod profile;
 mod run_cmd;
 #[cfg(target_os = "macos")]
+mod schedule;
+#[cfg(target_os = "macos")]
 mod status_cmd;
 
 use clap::{Parser, Subcommand};
@@ -59,6 +61,9 @@ enum Command {
     },
     /// Prompt for and install all pending updates
     Run {
+        /// Ignore the managed check interval and check now
+        #[arg(long)]
+        force: bool,
         /// Only consider this app id or name; repeatable
         #[arg(long = "app", value_name = "ID")]
         app: Vec<String>,
@@ -135,11 +140,12 @@ async fn run(cli: Cli) -> Result<()> {
             )
             .await
         }
-        Command::Run { app } => {
+        Command::Run { force, app } => {
             run_cmd::run(
                 cli.catalog.as_deref(),
                 cli.user_mode,
                 cli.dry_run,
+                force,
                 catalog_key,
                 &app,
                 false,

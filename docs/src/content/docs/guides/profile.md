@@ -20,8 +20,17 @@ The profile is optional. Missing keys keep their defaults.
 | `blocked_apps` | array of strings | none | Catalog ids or names the engine must refuse |
 | `app_overrides` | dictionary | none | Per-app deferral, deadline, countdown and quiet-hour overrides |
 | `catalog_url` | string | CLI default | Signed manifest URL used by `run` |
+| `check_interval_hours` | integer 1–24 | `4` | Managed fleet check interval |
 
 `allowed_apps` and `blocked_apps` match ids or display names, case-insensitively. A blocked app always wins over an allowed one. `catalog_url` is used only when `--catalog` is omitted; an explicitly passed `--catalog` wins.
+
+## Check interval
+
+The LaunchAgent wakes every hour. `run` reads `check_interval_hours` and exits before any catalog or vendor request when the last successful check is newer than the interval. `1` means hourly, `24` means daily, and a missing key means four hours.
+
+`check_interval_hours` is managed-only. There is no user profile or environment override, so a local file cannot slow a managed fleet down. Values outside 1–24, floats and strings are rejected: the engine logs the reason and uses four hours.
+
+A stable per-Mac jitter of up to five minutes is added to the next check so a fleet does not hit the catalog at the same second. `run --force` checks immediately, `plan` always checks, and a manual run scoped with `--app` is not gated.
 
 ## Example payload
 
@@ -31,6 +40,7 @@ The profile is optional. Missing keys keep their defaults.
 <key>countdown_minutes</key><integer>3</integer>
 <key>quiet_hours_start</key><integer>20</integer>
 <key>quiet_hours_end</key><integer>7</integer>
+<key>check_interval_hours</key><integer>1</integer>
 <key>allowed_apps</key>
 <array><string>slack</string><string>chrome</string></array>
 <key>blocked_apps</key>

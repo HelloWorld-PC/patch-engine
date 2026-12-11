@@ -139,6 +139,9 @@ pub struct State {
     /// Unix time of the last completed run.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_run: Option<i64>,
+    /// Unix time of the last successful catalog check.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_check: Option<i64>,
     /// Last run-level error, such as a quiet-hours skip or a dialog failure.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_error: Option<String>,

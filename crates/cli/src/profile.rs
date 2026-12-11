@@ -9,14 +9,38 @@ use patch_engine_core::{App, PolicyConfig, PolicyOverride, Result};
 /// Managed profile domain.
 pub const DOMAIN: &str = "com.helloworldpc.patch-engine";
 
+/// Default fleet check interval when the profile does not set one.
+pub const DEFAULT_CHECK_INTERVAL_HOURS: u32 = 4;
+
+/// Smallest accepted fleet check interval.
+pub const MIN_CHECK_INTERVAL_HOURS: u32 = 1;
+
+/// Largest accepted fleet check interval.
+pub const MAX_CHECK_INTERVAL_HOURS: u32 = 24;
+
 /// Values delivered by the profile.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Profile {
     pub policy: PolicyConfig,
     pub allowed_apps: Option<Vec<String>>,
     pub blocked_apps: Option<Vec<String>>,
     pub app_overrides: Option<BTreeMap<String, PolicyOverride>>,
     pub catalog_url: Option<String>,
+    /// Managed fleet check interval in hours. Only the managed profile sets it.
+    pub check_interval_hours: u32,
+}
+
+impl Default for Profile {
+    fn default() -> Self {
+        Self {
+            policy: PolicyConfig::default(),
+            allowed_apps: None,
+            blocked_apps: None,
+            app_overrides: None,
+            catalog_url: None,
+            check_interval_hours: DEFAULT_CHECK_INTERVAL_HOURS,
+        }
+    }
 }
 
 impl Profile {
@@ -70,6 +94,7 @@ impl Profile {
                     .to_string(),
             ),
         };
+        let check_interval_hours = check_interval(dict);
 
         Ok(Self {
             policy,
@@ -77,6 +102,7 @@ impl Profile {
             blocked_apps,
             app_overrides,
             catalog_url,
+            check_interval_hours,
         })
     }
 
@@ -276,6 +302,38 @@ fn hour(value: u64, key: &str) -> Result<u32> {
     Ok(value as u32)
 }
 
+/// Read the managed check interval, falling back to four hours with a warning.
+///
+/// The profile is the only source. There is no user or environment override, so
+/// a managed fleet cannot be slowed down by a local file.
+fn check_interval(dict: &plist::Dictionary) -> u32 {
+    let Some(value) = dict.get("check_interval_hours") else {
+        return DEFAULT_CHECK_INTERVAL_HOURS;
+    };
+    let hours = value.as_unsigned_integer();
+    match hours {
+        Some(hours)
+            if (MIN_CHECK_INTERVAL_HOURS as u64..=MAX_CHECK_INTERVAL_HOURS as u64)
+                .contains(&hours) =>
+        {
+            hours as u32
+        }
+        Some(hours) => {
+            tracing::warn!(
+                value = hours,
+                "profile check_interval_hours must be between {MIN_CHECK_INTERVAL_HOURS} and {MAX_CHECK_INTERVAL_HOURS}; using {DEFAULT_CHECK_INTERVAL_HOURS} hours"
+            );
+            DEFAULT_CHECK_INTERVAL_HOURS
+        }
+        None => {
+            tracing::warn!(
+                "profile check_interval_hours must be an integer between {MIN_CHECK_INTERVAL_HOURS} and {MAX_CHECK_INTERVAL_HOURS}; using {DEFAULT_CHECK_INTERVAL_HOURS} hours"
+            );
+            DEFAULT_CHECK_INTERVAL_HOURS
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -325,6 +383,7 @@ mod tests {
         assert_eq!(profile.policy.countdown_seconds, 120);
         assert_eq!(profile.policy.quiet_start_hour, 20);
         assert_eq!(profile.policy.quiet_end_hour, 7);
+        assert_eq!(profile.check_interval_hours, DEFAULT_CHECK_INTERVAL_HOURS);
         assert_eq!(
             profile.allowed_apps,
             Some(vec!["slack".into(), "chrome".into()])
@@ -482,6 +541,41 @@ mod tests {
         profile.mark_blocked(&mut rows);
         assert_eq!(rows[0].status, CheckStatus::Blocked);
         assert!(!rows[0].needs_update());
+    }
+
+    #[test]
+    fn check_interval_defaults_to_four_and_accepts_one_to_24() {
+        let mut dict = plist::Dictionary::new();
+        let profile = Profile::from_value(&plist::Value::Dictionary(dict.clone())).unwrap();
+        assert_eq!(profile.check_interval_hours, DEFAULT_CHECK_INTERVAL_HOURS);
+        assert_eq!(
+            Profile::default().check_interval_hours,
+            DEFAULT_CHECK_INTERVAL_HOURS
+        );
+
+        for hours in [
+            MIN_CHECK_INTERVAL_HOURS as u64,
+            MAX_CHECK_INTERVAL_HOURS as u64,
+        ] {
+            dict.insert("check_interval_hours".into(), plist::Value::from(hours));
+            let profile = Profile::from_value(&plist::Value::Dictionary(dict.clone())).unwrap();
+            assert_eq!(profile.check_interval_hours, hours as u32);
+        }
+    }
+
+    #[test]
+    fn invalid_check_intervals_fall_back_to_four() {
+        for value in [
+            plist::Value::from(0u64),
+            plist::Value::from(25u64),
+            plist::Value::from(1.5f64),
+            plist::Value::from("hourly"),
+        ] {
+            let mut dict = plist::Dictionary::new();
+            dict.insert("check_interval_hours".into(), value);
+            let profile = Profile::from_value(&plist::Value::Dictionary(dict)).unwrap();
+            assert_eq!(profile.check_interval_hours, DEFAULT_CHECK_INTERVAL_HOURS);
+        }
     }
 
     #[test]

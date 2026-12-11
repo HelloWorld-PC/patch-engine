@@ -3,13 +3,16 @@
 use std::path::{Path, PathBuf};
 
 use patch_engine_core::{manifest, Result};
-use patch_engine_protocol::CatalogStatus;
+use patch_engine_protocol::{CatalogStatus, ScheduleStatus};
 
 #[cfg(target_os = "macos")]
 use std::process::Command;
 
 #[cfg(target_os = "macos")]
-use patch_engine_core::State;
+use patch_engine_core::{policy, State};
+
+#[cfg(target_os = "macos")]
+use crate::schedule::Schedule;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Level {
@@ -70,6 +73,7 @@ pub async fn run(
     json: bool,
 ) -> Result<bool> {
     let (catalog_result, catalog_status) = catalog_check(catalog, catalog_key).await;
+    let (schedule_result, schedule_status) = schedule_check();
     let checks = vec![
         platform_check(),
         catalog_key_check(catalog_key),
@@ -79,6 +83,7 @@ pub async fn run(
         helper_check(user_mode),
         state_check(),
         profile_check(),
+        schedule_result,
         home_check(),
         signature_check(),
     ];
@@ -87,7 +92,11 @@ pub async fn run(
     if json {
         println!(
             "{}",
-            serde_json::to_string_pretty(&report(&checks, catalog_status.as_ref()))?
+            serde_json::to_string_pretty(&report(
+                &checks,
+                catalog_status.as_ref(),
+                schedule_status.as_ref()
+            ))?
         );
     } else {
         print_human(&checks);
@@ -100,7 +109,11 @@ fn summary(checks: &[Check]) -> (usize, usize, usize) {
     (count(Level::Ok), count(Level::Warn), count(Level::Fail))
 }
 
-fn report(checks: &[Check], catalog: Option<&CatalogStatus>) -> serde_json::Value {
+fn report(
+    checks: &[Check],
+    catalog: Option<&CatalogStatus>,
+    schedule: Option<&ScheduleStatus>,
+) -> serde_json::Value {
     let (ok, warn, fail) = summary(checks);
     serde_json::json!({
         "engine_version": env!("CARGO_PKG_VERSION"),
@@ -113,6 +126,7 @@ fn report(checks: &[Check], catalog: Option<&CatalogStatus>) -> serde_json::Valu
             }))
             .collect::<Vec<_>>(),
         "catalog": catalog,
+        "schedule": schedule,
         "summary": { "ok": ok, "warn": warn, "fail": fail },
     })
 }
@@ -459,6 +473,43 @@ fn profile_check() -> Check {
     Check::ok("profile", "not installed; defaults apply")
 }
 
+#[cfg(target_os = "macos")]
+fn schedule_check() -> (Check, Option<ScheduleStatus>) {
+    let profile = match crate::profile::Profile::load() {
+        Ok(profile) => profile,
+        Err(error) => return (Check::fail("schedule", error.to_string()), None),
+    };
+    let state = match patch_engine_macos::state_path().and_then(|path| State::load(&path)) {
+        Ok(state) => state,
+        Err(error) => return (Check::fail("schedule", error.to_string()), None),
+    };
+    let now = patch_engine_core::clock::now().timestamp().as_second();
+    let schedule = Schedule::current(&profile, &state, now);
+    let last = schedule
+        .last_check
+        .map(policy::display_time)
+        .unwrap_or_else(|| "never".into());
+    let next = schedule
+        .next_check
+        .map(policy::display_time)
+        .unwrap_or_else(|| "due now".into());
+    (
+        Check::ok(
+            "schedule",
+            format!(
+                "every {}h; last check {}; next check {}",
+                schedule.effective_interval_hours, last, next
+            ),
+        ),
+        Some(schedule.status()),
+    )
+}
+
+#[cfg(not(target_os = "macos"))]
+fn schedule_check() -> (Check, Option<ScheduleStatus>) {
+    (Check::warn("schedule", "macOS only"), None)
+}
+
 fn home_check() -> Check {
     match std::env::var("HOME") {
         Ok(home) if !home.is_empty() => Check::ok("HOME", home),
@@ -530,11 +581,12 @@ mod tests {
     #[test]
     fn report_has_the_expected_shape() {
         let checks = vec![Check::ok("platform", "macOS")];
-        let value = report(&checks, None);
+        let value = report(&checks, None, None);
         assert_eq!(value["summary"]["ok"], 1);
         assert_eq!(value["checks"][0]["status"], "ok");
         assert_eq!(value["engine_version"], env!("CARGO_PKG_VERSION"));
         assert!(value["catalog"].is_null());
+        assert!(value["schedule"].is_null());
     }
 
     #[test]
@@ -547,13 +599,27 @@ mod tests {
             schema_version: 1,
             loaded_at: 1_700_000_000,
         };
-        let value = report(&checks, Some(&catalog));
+        let value = report(&checks, Some(&catalog), None);
         assert_eq!(value["catalog"]["digest"], catalog.digest);
         assert_eq!(
             value["catalog"]["generated_at"],
             catalog.generated_at.unwrap()
         );
         assert_eq!(value["catalog"]["schema_version"], 1);
+    }
+
+    #[test]
+    fn report_carries_the_schedule() {
+        let checks = vec![Check::ok("schedule", "every 4h")];
+        let schedule = ScheduleStatus {
+            effective_interval_hours: 4,
+            last_check: Some(1_000),
+            next_check: Some(15_400),
+        };
+        let value = report(&checks, None, Some(&schedule));
+        assert_eq!(value["schedule"]["effective_interval_hours"], 4);
+        assert_eq!(value["schedule"]["last_check"], 1_000);
+        assert_eq!(value["schedule"]["next_check"], 15_400);
     }
 
     #[test]

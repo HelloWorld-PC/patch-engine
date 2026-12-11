@@ -16,6 +16,9 @@ description: "The StatusReport shape printed by patch-engine status --json and r
 | `deferrals_left` | integer | Fewest deferrals left across pending apps |
 | `last_error` | string or `null` | Last run error, if any |
 | `catalog` | object or omitted | Identity of the catalog the agent last loaded |
+| `effective_interval_hours` | integer | Managed check interval in hours |
+| `last_check` | integer or `null` | Unix seconds of the last successful check |
+| `next_check` | integer or `null` | Unix seconds when the next check is due; `null` means due now |
 | `managed_apps` | array | Apps owned by an MDM, App Store or softwareupdate (omitted when empty) |
 | `app_history` | array | Up to 10 recent outcomes per app (omitted when empty) |
 | `recent_runs` | array | The last five completed runs, oldest first (omitted when empty) |
@@ -97,6 +100,9 @@ Each entry:
     "schema_version": 1,
     "loaded_at": 1700000000
   },
+  "effective_interval_hours": 4,
+  "last_check": 1699990000,
+  "next_check": 1700004120,
   "managed_apps": [
     {
       "app": "Pages",

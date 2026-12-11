@@ -153,6 +153,8 @@ Runs one full update cycle. That is what the LaunchAgent calls.
 
 `--app <ID>` (repeatable) limits the cycle to the requested apps. A requested app that is not in the catalog, or is excluded by the profile `allowed_apps`, is an error.
 
+The LaunchAgent ticks every hour. `run` exits before any catalog or vendor request when the managed `check_interval_hours` has not elapsed. `--force` checks immediately; `plan` and an `--app`-scoped run also bypass the interval.
+
 Blocking processes are asked to quit first (`osascript` and `killall -TERM`), then forced after a short wait. A blocked or failed install is retried on the next run with the reason in the state file.
 
 State is stored atomically in `~/Library/Application Support/patch-engine/state.json`. A malformed state file is an error rather than being overwritten, so a failed write cannot lose deferrals.
@@ -165,6 +167,7 @@ State is stored atomically in `~/Library/Application Support/patch-engine/state.
 | Deadline after first prompt | 5 days |
 | Countdown | 5 minutes |
 | Quiet hours | 19:00–08:00 local |
+| Check interval | 4 hours (managed profile: 1–24) |
 | Defer choices | 1 hour, 4 hours, tomorrow 08:00 |
 
 The managed profile overrides these values. See [Deferrals and policy](/patch-engine/concepts/policy/).
@@ -200,7 +203,10 @@ $ patch-engine status --json
   ],
   "pending_count": 1,
   "deferrals_left": 2,
-  "last_error": null
+  "last_error": null,
+  "effective_interval_hours": 4,
+  "last_check": 1699990000,
+  "next_check": 1700004120
 }
 ```
 
@@ -221,6 +227,7 @@ patch-engine doctor 0.2.3 (aarch64)
   warn helper       not running; root installs need the helper pkg, or use --user-mode
   ok   state        /Users/you/Library/Application Support/patch-engine/state.json (will be created on first run)
   ok   profile      not installed; defaults apply
+  ok   schedule     every 4h; last check never; next check due now
   ok   HOME         /Users/you
   warn signature    no code signature; sign the engine for helper installs
 

@@ -10,7 +10,7 @@ expected_team_id = "VDXQ22DGB9"
 blocking_processes = ["Cursor", "Grok Build"]
 
 [download_url]
-universal = "https://downloads.cursor.com/production/10b615d7de9ede7eac520f24017dcc3f9ac8cdbc/darwin/universal/GrokBuild-darwin-universal.dmg"
+universal = "https://downloads.cursor.com/production/c46d33c724e6701d300a14fedf90b9b3af416377/darwin/universal/GrokBuild-darwin-universal.dmg"
 
 [version_source]
 type = "vendor_json"

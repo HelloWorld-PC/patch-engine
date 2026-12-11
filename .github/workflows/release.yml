@@ -280,7 +280,11 @@ jobs:
           spctl --assess --type install -vv "$pkg"
           xcrun stapler validate "$pkg"
           shasum -a 256 "$pkg" > "$pkg.sha256"
-          gh release upload "$GITHUB_REF_NAME" "$pkg" "$pkg.sha256" --clobber
+          cp "$pkg" build/HammerMenu.pkg
+          shasum -a 256 build/HammerMenu.pkg > build/HammerMenu.pkg.sha256
+          gh release upload "$GITHUB_REF_NAME" \
+            "$pkg" "$pkg.sha256" \
+            build/HammerMenu.pkg build/HammerMenu.pkg.sha256 --clobber
       - name: Remove the signing keychain
         if: always()
         run: |

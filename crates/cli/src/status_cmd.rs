@@ -1,7 +1,10 @@
 //! `status --json` for Jamf Extension Attributes.
 
 use patch_engine_core::{policy, PolicyConfig, Result, State};
-use patch_engine_protocol::{ManagedApp, PendingUpdate, RunSummary, StatusReport};
+use patch_engine_protocol::{
+    AppHistory, AppHistoryEntry as ProtocolAppHistoryEntry, ManagedApp, PendingUpdate, RunSummary,
+    StatusReport,
+};
 
 #[cfg(target_os = "macos")]
 use crate::profile;
@@ -72,6 +75,24 @@ fn run_macos(json: bool) -> Result<()> {
                 );
             }
         }
+        if !report.app_history.is_empty() {
+            println!("recent app outcomes:");
+            for history in &report.app_history {
+                println!("  {}:", history.app);
+                for entry in history.entries.iter().rev().take(3) {
+                    println!(
+                        "    {} {}{}",
+                        policy::display_time(entry.at),
+                        entry.outcome,
+                        entry
+                            .version
+                            .as_deref()
+                            .map(|version| format!(" {version}"))
+                            .unwrap_or_default()
+                    );
+                }
+            }
+        }
         println!("deferrals left: {}", report.deferrals_left);
         println!(
             "last error: {}",
@@ -118,6 +139,31 @@ pub fn build_report(state: &State, config: &PolicyConfig, version: &str) -> Stat
     }
     pending.sort_by(|a, b| a.app.cmp(&b.app).then_with(|| a.app_id.cmp(&b.app_id)));
     managed_apps.sort_by(|a, b| a.app.cmp(&b.app).then_with(|| a.app_id.cmp(&b.app_id)));
+    let mut app_history: Vec<AppHistory> = state
+        .app_history
+        .iter()
+        .map(|(id, entries)| {
+            let app = entries
+                .last()
+                .and_then(|entry| entry.app_name.clone())
+                .or_else(|| state.apps.get(id).and_then(|app| app.app_name.clone()))
+                .unwrap_or_else(|| id.clone());
+            AppHistory {
+                app,
+                app_id: id.clone(),
+                entries: entries
+                    .iter()
+                    .map(|entry| ProtocolAppHistoryEntry {
+                        at: entry.at,
+                        outcome: entry.outcome.as_str().to_string(),
+                        version: entry.version.clone(),
+                        detail: entry.detail.clone(),
+                    })
+                    .collect(),
+            }
+        })
+        .collect();
+    app_history.sort_by(|a, b| a.app.cmp(&b.app).then_with(|| a.app_id.cmp(&b.app_id)));
     let deferrals_left = pending
         .iter()
         .map(|update| update.deferrals_left)
@@ -147,6 +193,7 @@ pub fn build_report(state: &State, config: &PolicyConfig, version: &str) -> Stat
         deferrals_left,
         last_error: state.last_error.clone(),
         managed_apps,
+        app_history,
         recent_runs,
     }
 }
@@ -154,7 +201,7 @@ pub fn build_report(state: &State, config: &PolicyConfig, version: &str) -> Stat
 #[cfg(all(test, target_os = "macos"))]
 mod tests {
     use super::*;
-    use patch_engine_core::AppState;
+    use patch_engine_core::{AppHistoryEntry, AppOutcome, AppState};
 
     #[test]
     fn reports_pending_and_deferrals() {
@@ -208,6 +255,29 @@ mod tests {
         assert_eq!(report.managed_apps.len(), 1);
         assert_eq!(report.managed_apps[0].app, "Pages");
         assert_eq!(report.managed_apps[0].manager, "app_store");
+    }
+
+    #[test]
+    fn per_app_history_is_reported() {
+        let mut state = State::default();
+        state.record_app_outcome(
+            "slack",
+            AppHistoryEntry {
+                at: 1_700_000_000,
+                app_name: Some("Slack".into()),
+                outcome: AppOutcome::Installed,
+                version: Some("4.1.0".into()),
+                detail: None,
+            },
+        );
+        let report = build_report(&state, &PolicyConfig::default(), "0.1.0");
+        assert_eq!(report.app_history.len(), 1);
+        assert_eq!(report.app_history[0].app, "Slack");
+        assert_eq!(report.app_history[0].entries[0].outcome, "installed");
+        assert_eq!(
+            report.app_history[0].entries[0].version.as_deref(),
+            Some("4.1.0")
+        );
     }
 
     #[test]

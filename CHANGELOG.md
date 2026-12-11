@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-11
 
 ### Added
 
@@ -14,6 +14,12 @@ All notable changes to this project are documented here. The format follows
 - `managed_by` catalog entries for MDM, App Store and softwareupdate apps: `check` reports the manager, `plan`/`run` skip them, `install` refuses, and `status --json` lists them under `managed_apps`.
 - `blocked_apps` profile deny list: `check` reports blocked rows, `plan` shows the block, `run` skips the app, and `install` refuses it. Matching is case-insensitive by id or display name and a malformed value fails closed.
 - `install_mode = "update_only"` catalog entries: update an installed app but never install it when absent. `check`/`plan` JSON report the mode, `plan` and `run` show the skip, and `install` refuses the app.
+
+### Fixed
+
+- Root helper staging keeps `.pkg`, `.dmg` and `.zip` extensions, so `installer` accepts the staged artifact.
+- DMG discovery skips hidden mount metadata such as `.TemporaryItems`.
+- `pkg_in_dmg` resolves its mount cache from a root-owned cache directory when the helper has no `HOME`.
 
 ## [0.1.8] - 2026-12-10
 

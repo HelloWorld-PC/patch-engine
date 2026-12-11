@@ -1,6 +1,8 @@
 name: catalog refresh
 
-# Daily check for moving vendor targets. Opens or updates a PR; never merges.
+# Daily check for moving vendor targets. Opens or updates a PR and auto-merges
+# only when the verification gate proves the change is a routine URL/version
+# update. Set the repository variable CATALOG_AUTO_MERGE=false to disable.
 on:
   schedule:
     - cron: "17 6 * * *"
@@ -20,6 +22,8 @@ jobs:
       contents: write
       pull-requests: write
       issues: write
+    env:
+      HAS_REFRESH_TOKEN: ${{ secrets.CATALOG_REFRESH_TOKEN != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -69,10 +73,21 @@ jobs:
             echo "live catalog check found errors" >&2
             exit 1
           fi
+      - name: Gate the refresh
+        id: gate
+        if: steps.diff.outputs.changed == 'true'
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          python3 scripts/verify_catalog_refresh.py \
+            --base-ref HEAD \
+            --head catalog/catalog.json \
+            --json | tee "$RUNNER_TEMP/catalog-gate.json"
       - name: Open or update the refresh PR
         if: steps.diff.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ secrets.CATALOG_REFRESH_TOKEN || secrets.GITHUB_TOKEN }}
+          GATE_OUTCOME: ${{ steps.gate.outcome }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -85,14 +100,49 @@ jobs:
           fi
           git commit -m "chore: refresh catalog entries"
           git push --force origin "$branch"
+          if [ "$GATE_OUTCOME" = "success" ]; then
+            if [ "$HAS_REFRESH_TOKEN" = "true" ]; then
+              note="The catalog gate passed. Auto-merge is armed and will run once every required check is green."
+            else
+              note="The catalog gate passed, but auto-merge is disabled because CATALOG_REFRESH_TOKEN is not set."
+            fi
+          else
+            note="The catalog gate refused this refresh. Read the gate output in the workflow log and review before merging."
+          fi
+          body="Automated catalog refresh. Python, Node and Cursor are updated from their vendor endpoints; Claude and Grok remain pinned.
+
+          ${note}
+
+          The catalog is signed with CATALOG_SIGNING_KEY. The gate refuses new or removed apps, Team ID changes, policy changes, host changes, version regressions and failed live checks."
           number=$(gh pr list --head "$branch" --json number --jq '.[0].number')
           if [ -n "$number" ]; then
-            gh pr comment "$number" --edit-last --body "Catalog refreshed by the scheduled workflow. Review the download URLs and Team IDs before merging." 2>/dev/null \
-              || gh pr comment "$number" --body "Catalog refreshed by the scheduled workflow. Review the download URLs and Team IDs before merging."
+            gh pr edit "$number" --body "$body"
           else
             gh pr create --base main --head "$branch" \
               --title "chore: refresh catalog entries" \
-              --body "Automated catalog refresh. Python, Node and Cursor are updated from their vendor endpoints. Claude and Grok remain pinned and need manual review when their feeds change. The catalog is signed with CATALOG_SIGNING_KEY; review the URL/Team ID changes before merging."
+              --body "$body"
           fi
-          # GITHUB_TOKEN pushes do not trigger pull_request workflows; run CI explicitly.
-          gh workflow run ci.yml --ref "$branch" || true
+      - name: Enable auto-merge
+        if: >-
+          steps.diff.outputs.changed == 'true' &&
+          steps.gate.outcome == 'success' &&
+          vars.CATALOG_AUTO_MERGE == 'true' &&
+          env.HAS_REFRESH_TOKEN == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.CATALOG_REFRESH_TOKEN }}
+        run: |
+          number=$(gh pr list --head catalog-refresh --json number --jq '.[0].number')
+          if [ -z "$number" ]; then
+            echo "no refresh PR found" >&2
+            exit 1
+          fi
+          if [ -n "$(gh pr view "$number" --json autoMergeRequest --jq '.autoMergeRequest // empty')" ]; then
+            echo "auto-merge is already enabled on #$number"
+          else
+            gh pr merge "$number" --squash --auto
+          fi
+      - name: Run CI on the refresh branch without a PAT
+        if: steps.diff.outputs.changed == 'true' && env.HAS_REFRESH_TOKEN != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run ci.yml --ref catalog-refresh || true

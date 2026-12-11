@@ -5,7 +5,7 @@ description: "The daily job that updates moving vendor targets, signs the catalo
 
 The catalog is not static. Python, Node and Cursor publish moving targets whose version and installer URL change without a patch-engine release.
 
-The `catalog refresh` workflow checks them daily and opens or updates a PR. It never merges.
+The `catalog refresh` workflow checks them daily and opens or updates a PR. Routine URL and version changes auto-merge after a verification gate; anything unusual waits for a human.
 
 ## Schedule
 
@@ -19,10 +19,38 @@ The `catalog refresh` workflow checks them daily and opens or updates a PR. It n
 3. Detects whether `catalog/` changed.
 4. Signs the refreshed catalog with `CATALOG_SIGNING_KEY` and verifies it against `catalog/catalog.pub`.
 5. Runs a live `check` against the signed manifest and fails on any error row.
-6. Force-pushes the `catalog-refresh` branch and opens or updates the PR.
-7. Dispatches `ci.yml` on the branch, because a `GITHUB_TOKEN` push does not trigger `pull_request` workflows.
+6. Runs `scripts/verify_catalog_refresh.py`, which compares the refreshed catalog with the pre-refresh commit.
+7. Force-pushes the `catalog-refresh` branch and opens or updates the PR.
+8. If the gate passed, `CATALOG_AUTO_MERGE` is `true` and `CATALOG_REFRESH_TOKEN` is set, enables auto-merge. GitHub merges when every required check is green.
+9. Without a PAT, dispatches `ci.yml` on the branch as a fallback, because a `GITHUB_TOKEN` push does not trigger `pull_request` workflows.
 
-The PR body asks the reviewer to check the download URLs and Team IDs before merging.
+## Auto-merge and the verification gate
+
+A routine refresh merges itself; anything else waits for a human. The gate allows:
+
+- `download_url` values,
+- `version_source.url` when the source type is unchanged,
+- `sha256`,
+- a version that moves forward.
+
+It refuses:
+
+- an app added or removed,
+- `expected_team_id`, `bundle_id`, `install_path`, `installer_type`, `install_mode`, `managed_by`, `installed_version_key`, `min_os` or `blocking_processes` changed,
+- a `version_source.type` change or a different set of download URL keys,
+- a version regression,
+- a URL host change, a non-HTTPS URL or a live check that does not return a file,
+- a missing signature.
+
+Auto-merge needs three things:
+
+| Setting | Value |
+| --- | --- |
+| Repository variable `CATALOG_AUTO_MERGE` | `true`; unset or `false` disables merging |
+| Secret `CATALOG_REFRESH_TOKEN` | fine-grained PAT with `contents`, `pull-requests` and `actions` write |
+| Repository setting | auto-merge enabled |
+
+Without the PAT, GitHub leaves a bot-authored PR's checks at `action_required`, so the workflow does not attempt a merge. The gate never bypasses branch protection: it uses native auto-merge, so every required check still runs. A refused refresh is still pushed, and the PR body names the reason.
 
 ## The signing secret
 

@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.1] - 2026-12-11
+
+### Added
+
+- Fleet reporting contract: `AssetIdentity`, `ReportContext`, `FleetReport`, `FleetReporter` and `NoopFleetReporter`.
+- Stable UUIDv4 report ids and SHA-256 machine identifiers.
+- `patch-engine-macos::machine_identity()` for serial, hostname, OS version and model.
+- Reporting contract reference for `patch-pro`.
+
 ## [0.2.0] - 2026-12-11
 
 ### Added

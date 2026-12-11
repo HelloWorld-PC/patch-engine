@@ -16,10 +16,10 @@ Run from the repo root on a Mac:
 
 ```sh
 cargo build --release -p patch-engine -p patch-engine-helper
-packaging/build-pkg.sh 0.2.0
+packaging/build-pkg.sh 0.2.1
 ```
 
-The script produces `patch-engine-0.2.0.pkg` with:
+The script produces `patch-engine-0.2.1.pkg` with:
 
 | Path on the Mac | What |
 | --- | --- |
@@ -48,7 +48,7 @@ The agent writes `~/Library/Application Support/patch-engine/state.json`; `statu
 
 ```json
 {
-  "engine_version": "0.2.0",
+  "engine_version": "0.2.1",
   "last_run": 1700000000,
   "pending_updates": [
     {
@@ -87,7 +87,7 @@ Set the identity and notary profile when building the pkg:
 ```sh
 PATCH_ENGINE_INSTALLER_IDENTITY="Developer ID Installer: <Your Org> (<TEAMID>)" \
 PATCH_ENGINE_NOTARY_PROFILE=<keychain-profile> \
-packaging/build-pkg.sh 0.2.0
+packaging/build-pkg.sh 0.2.1
 ```
 
 The script calls `productsign`, `notarytool submit --wait` and `stapler staple`. Sign the engine and helper with the Developer ID Application certificate before building the pkg, as described in the [security model](/patch-engine/concepts/security-model/#signing-and-notarization).

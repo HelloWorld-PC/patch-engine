@@ -67,6 +67,7 @@ export default defineConfig({
             { label: 'CLI', slug: 'reference/cli' },
             { label: 'Catalog format', slug: 'reference/catalog-format' },
             { label: 'Status JSON', slug: 'reference/status-json' },
+            { label: 'Reporting contract', slug: 'reference/reporting' },
             { label: 'Environment variables', slug: 'reference/environment' },
             { label: 'Architecture', slug: 'reference/architecture' },
           ],

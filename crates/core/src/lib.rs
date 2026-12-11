@@ -8,6 +8,7 @@ pub mod download;
 mod hex;
 pub mod manifest;
 pub mod policy;
+pub mod reporting;
 pub mod state;
 pub mod traits;
 pub mod version;
@@ -20,6 +21,9 @@ pub use check::{CheckRow, CheckStatus};
 pub use download::Download;
 pub use manifest::{Manifest, SignedManifest};
 pub use policy::{DeferChoice, PolicyConfig, PolicyOverride};
+pub use reporting::{
+    hash_machine_id, AssetIdentity, FleetReport, FleetReporter, NoopFleetReporter, ReportContext,
+};
 pub use state::{
     AppHistoryEntry, AppOutcome, AppState, RunOutcome, RunRecord, State, APP_HISTORY_LIMIT,
 };

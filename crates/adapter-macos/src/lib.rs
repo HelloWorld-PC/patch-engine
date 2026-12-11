@@ -6,6 +6,8 @@ pub mod dialog;
 #[cfg(target_os = "macos")]
 pub mod helper_client;
 #[cfg(target_os = "macos")]
+pub mod identity;
+#[cfg(target_os = "macos")]
 pub mod installer;
 #[cfg(target_os = "macos")]
 pub mod processes;
@@ -154,6 +156,8 @@ pub use dialog::{
 };
 #[cfg(target_os = "macos")]
 pub use helper_client::install_via_helper;
+#[cfg(target_os = "macos")]
+pub use identity::machine_identity;
 #[cfg(target_os = "macos")]
 pub use imp::*;
 #[cfg(target_os = "macos")]

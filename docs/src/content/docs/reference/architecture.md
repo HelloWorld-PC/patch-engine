@@ -55,7 +55,7 @@ The engine runs as the user. Only the helper runs as root, and it re-verifies ev
 
 ## Extension points
 
-The core defines four traits with do-nothing defaults: `CatalogSource`, `PolicyRule`, `Reporter` and `LicenceCheck`. Other crates can plug in their own. `DirCatalog` and `ManifestCatalog` are the default `CatalogSource` implementations.
+The core defines four traits with do-nothing defaults: `CatalogSource`, `PolicyRule`, `Reporter` and `LicenceCheck`. Other crates can plug in their own. `DirCatalog` and `ManifestCatalog` are the default `CatalogSource` implementations. `FleetReporter` is the optional control-plane extension that receives device identity and the full status snapshot; see [Reporting contract](/patch-engine/reference/reporting/).
 
 ## Next
 

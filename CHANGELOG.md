@@ -15,6 +15,8 @@ All notable changes to this project are documented here. The format follows
 - Catalog coverage batch 5: Duo Desktop, Sourcetree, swiftDialog, Oracle VirtualBox and Xmind.
 - Catalog coverage batch 6: Cyberduck, coconutBattery, Eclipse IDE for Java Developers and DisplayLink Manager.
 - `vendor_json` supports `leading_version = true`, which compares the dotted version and drops build or channel suffixes such as `9.6.0,46406`.
+- Catalog coverage batch 7: Java 8 (Temurin) and AWS CLI.
+- Installed version probes: `java8` normalises `1.8.0_514` to `8.0.514`; `command` runs `version_command` and reads the first dotted version from its output.
 - `catalog export` and `catalog diff --from/--since`, with Markdown and JSON reports, a bounded snapshot store and a Team ID change call-out. The refresh workflow attaches the diff report and puts its summary in the PR body.
 
 ### Changed

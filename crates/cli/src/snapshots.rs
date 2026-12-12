@@ -183,6 +183,7 @@ mod tests {
             managed_by: None,
             expected_team_id: "TEAMID".into(),
             installed_version_key: Default::default(),
+            version_command: None,
             sha256: None,
             blocking_processes: Vec::new(),
             min_os: None,

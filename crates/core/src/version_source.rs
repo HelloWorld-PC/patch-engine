@@ -166,7 +166,7 @@ fn user_agent() -> String {
 }
 
 /// Keep the first dotted numeric version and drop a build or channel suffix.
-fn extract_leading_version(value: &str) -> Result<String> {
+pub fn extract_leading_version(value: &str) -> Result<String> {
     let bytes = value.as_bytes();
     let start = bytes
         .iter()

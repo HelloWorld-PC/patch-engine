@@ -5,8 +5,9 @@ use std::path::{Component, Path};
 use serde::{Deserialize, Serialize};
 
 /// Installed-version keys understood by the engine and helper.
-pub const SUPPORTED_INSTALLED_VERSION_KEYS: &[&str] =
-    &["short", "bundle", "node", "python", "java"];
+pub const SUPPORTED_INSTALLED_VERSION_KEYS: &[&str] = &[
+    "short", "bundle", "node", "python", "java", "java8", "command",
+];
 
 /// Paths the catalog may install a package into.
 ///

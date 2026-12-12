@@ -120,7 +120,8 @@ async fn run_macos(
         Some(source) => source,
         None => profile.catalog_url.as_deref().unwrap_or("catalog"),
     };
-    let catalog = catalog_load::load(source, catalog_key).await?;
+    let catalog =
+        catalog_load::load(source, catalog_key, profile.catalog_public_key.as_deref()).await?;
     let mut manifest = catalog.manifest.clone();
     if profile.allowed_apps.is_some() {
         manifest.apps.retain(|app| profile.allows(app));

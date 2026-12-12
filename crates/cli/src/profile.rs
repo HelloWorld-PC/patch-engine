@@ -26,6 +26,8 @@ pub struct Profile {
     pub blocked_apps: Option<Vec<String>>,
     pub app_overrides: Option<BTreeMap<String, PolicyOverride>>,
     pub catalog_url: Option<String>,
+    /// Public key for a per-environment signed catalog.
+    pub catalog_public_key: Option<String>,
     /// Managed fleet check interval in hours. Only the managed profile sets it.
     pub check_interval_hours: u32,
 }
@@ -38,6 +40,7 @@ impl Default for Profile {
             blocked_apps: None,
             app_overrides: None,
             catalog_url: None,
+            catalog_public_key: None,
             check_interval_hours: DEFAULT_CHECK_INTERVAL_HOURS,
         }
     }
@@ -94,6 +97,15 @@ impl Profile {
                     .to_string(),
             ),
         };
+        let catalog_public_key = match dict.get("catalog_public_key") {
+            None => None,
+            Some(value) => Some(
+                value
+                    .as_string()
+                    .ok_or("profile catalog_public_key must be a string")?
+                    .to_string(),
+            ),
+        };
         let check_interval_hours = check_interval(dict);
 
         Ok(Self {
@@ -102,6 +114,7 @@ impl Profile {
             blocked_apps,
             app_overrides,
             catalog_url,
+            catalog_public_key,
             check_interval_hours,
         })
     }
@@ -372,6 +385,12 @@ mod tests {
             "catalog_url".into(),
             plist::Value::from("https://example.com/catalog.json"),
         );
+        dict.insert(
+            "catalog_public_key".into(),
+            plist::Value::from(
+                "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".to_string(),
+            ),
+        );
         plist::Value::Dictionary(dict)
     }
 
@@ -395,6 +414,10 @@ mod tests {
         assert_eq!(
             profile.catalog_url.as_deref(),
             Some("https://example.com/catalog.json")
+        );
+        assert_eq!(
+            profile.catalog_public_key.as_deref(),
+            Some("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
         );
         let override_policy = profile
             .app_overrides

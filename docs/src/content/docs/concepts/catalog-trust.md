@@ -57,6 +57,18 @@ Rotation uses an overlap release so existing clients are not stranded:
 
 The `release-catalog` CI job covers the multi-key path: a catalog signed with either throwaway key passes, and a catalog signed with an untrusted or development key is refused.
 
+## Per-environment catalogs
+
+A managed profile can carry a `catalog_public_key`. The control plane uses it to
+publish a per-environment catalog signed with that organization's key, containing
+the approved versions for that environment. The agent trusts the profile key in
+addition to the embedded release key, so the upstream catalog and the
+environment catalog both verify.
+
+The private key never leaves the control plane. The public key is delivered
+inside the root-owned Jamf profile, the same trust boundary as the rest of the
+managed policy.
+
 ## CI gates
 
 | Gate | What it checks |

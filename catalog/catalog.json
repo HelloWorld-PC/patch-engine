@@ -375,6 +375,26 @@
         ]
       },
       {
+        "id": "duo-desktop",
+        "name": "Duo Desktop",
+        "bundle_id": "com.duosecurity.duo-device-health",
+        "install_path": "/Applications/Duo Desktop.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://formulae.brew.sh/api/cask/duo-desktop.json",
+          "json_pointer": "/version"
+        },
+        "download_url": {
+          "universal": "https://dl.duosecurity.com/DuoDesktop-7.24.0.0.pkg"
+        },
+        "installer_type": "pkg",
+        "install_mode": "update_only",
+        "expected_team_id": "FNN8Z5JMFP",
+        "blocking_processes": [
+          "Duo Desktop"
+        ]
+      },
+      {
         "id": "figma",
         "name": "Figma",
         "bundle_id": "com.figma.Desktop",
@@ -931,6 +951,24 @@
         ]
       },
       {
+        "id": "sourcetree",
+        "name": "Sourcetree",
+        "bundle_id": "com.torusknot.SourceTreeNotMAS",
+        "install_path": "/Applications/Sourcetree.app",
+        "version_source": {
+          "type": "fixed_url",
+          "url": "https://product-downloads.atlassian.com/software/sourcetree/ga/Sourcetree_4.2.21_326.zip"
+        },
+        "download_url": {
+          "universal": "https://product-downloads.atlassian.com/software/sourcetree/ga/Sourcetree_4.2.21_326.zip"
+        },
+        "installer_type": "zip",
+        "expected_team_id": "UPXU4CQZ5P",
+        "blocking_processes": [
+          "Sourcetree"
+        ]
+      },
+      {
         "id": "sublime-text",
         "name": "Sublime Text",
         "bundle_id": "com.sublimetext.4",
@@ -948,6 +986,24 @@
         "installed_version_key": "bundle",
         "blocking_processes": [
           "Sublime Text"
+        ]
+      },
+      {
+        "id": "swiftdialog",
+        "name": "swiftDialog",
+        "bundle_id": "com.swiftdialog",
+        "install_path": "/Applications/Dialog.app",
+        "version_source": {
+          "type": "fixed_url",
+          "url": "https://github.com/swiftDialog/swiftDialog/releases/download/v3.1.1/dialog-3.1.1-5000.pkg"
+        },
+        "download_url": {
+          "universal": "https://github.com/swiftDialog/swiftDialog/releases/download/v3.1.1/dialog-3.1.1-5000.pkg"
+        },
+        "installer_type": "pkg",
+        "expected_team_id": "PWA5E9TQ59",
+        "blocking_processes": [
+          "Dialog"
         ]
       },
       {
@@ -1006,6 +1062,26 @@
         "expected_team_id": "WDNLXAD4W8",
         "blocking_processes": [
           "UTM"
+        ]
+      },
+      {
+        "id": "virtualbox",
+        "name": "Oracle VirtualBox",
+        "bundle_id": "org.virtualbox.app.VirtualBox",
+        "install_path": "/Applications/VirtualBox.app",
+        "version_source": {
+          "type": "fixed_url",
+          "url": "https://download.virtualbox.org/virtualbox/7.2.22/VirtualBox-7.2.22-175245-macOSArm64.dmg"
+        },
+        "download_url": {
+          "arm64": "https://download.virtualbox.org/virtualbox/7.2.22/VirtualBox-7.2.22-175245-macOSArm64.dmg"
+        },
+        "installer_type": "pkg_in_dmg",
+        "expected_team_id": "VB5E2TV963",
+        "blocking_processes": [
+          "VirtualBox",
+          "VirtualBoxVM",
+          "VBoxHeadless"
         ]
       },
       {
@@ -1110,6 +1186,25 @@
         ]
       },
       {
+        "id": "xmind",
+        "name": "Xmind",
+        "bundle_id": "net.xmind.vana.app",
+        "install_path": "/Applications/Xmind.app",
+        "version_source": {
+          "type": "fixed_url",
+          "url": "https://dl3.xmind.net/Xmind-for-macOS-27.01.05089-202611160640.dmg"
+        },
+        "download_url": {
+          "universal": "https://dl3.xmind.net/Xmind-for-macOS-27.01.05089-202611160640.dmg"
+        },
+        "installer_type": "dmg",
+        "install_mode": "update_only",
+        "expected_team_id": "4WV38P2X5K",
+        "blocking_processes": [
+          "Xmind"
+        ]
+      },
+      {
         "id": "zoom",
         "name": "Zoom",
         "bundle_id": "us.zoom.xos",
@@ -1130,6 +1225,6 @@
       }
     ]
   },
-  "signature": "fcbea07e97bfce60520af6b8fa218dc883f0dbf7621f73bd68e010178091855b31db9335ae74e9fcbbc597e2ca0f177c6722fdc67708989e1ada452d1cb4700f",
-  "generated_at": "2026-12-12T00:57:38.611608Z"
+  "signature": "af4dab4acf411b2ae3cdac7170b9382d4293e45e5159efb1e73edbae9e9d6b5e7dfebe8402b34e36333c68369af15f549b4ee5ad7927753b051067c54e34ec0f",
+  "generated_at": "2026-12-12T01:12:08.679782Z"
 }

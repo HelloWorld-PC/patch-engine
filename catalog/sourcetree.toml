@@ -1,0 +1,14 @@
+id = "sourcetree"
+name = "Sourcetree"
+bundle_id = "com.torusknot.SourceTreeNotMAS"
+install_path = "/Applications/Sourcetree.app"
+installer_type = "zip"
+expected_team_id = "UPXU4CQZ5P"
+blocking_processes = ["Sourcetree"]
+
+[download_url]
+universal = "https://product-downloads.atlassian.com/software/sourcetree/ga/Sourcetree_4.2.21_326.zip"
+
+[version_source]
+type = "fixed_url"
+url = "https://product-downloads.atlassian.com/software/sourcetree/ga/Sourcetree_4.2.21_326.zip"

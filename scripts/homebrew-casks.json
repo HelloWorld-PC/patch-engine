@@ -9,6 +9,7 @@
   "cleanshot-x": "cleanshot",
   "dbeaver": "dbeaver-community",
   "dbvisualizer": "dbvisualizer",
+  "duo-desktop": "duo-desktop",
   "figma": "figma",
   "gpg-suite": "gpg-suite",
   "libreoffice": "libreoffice",
@@ -18,9 +19,13 @@
   "onedrive": "onedrive",
   "privileges": "privileges",
   "scenebuilder": "scenebuilder",
+  "sourcetree": "sourcetree",
+  "swiftdialog": "swiftdialog",
   "tableau": "tableau",
   "typora": "typora",
   "utm": "utm",
+  "virtualbox": "virtualbox",
   "windows-app": "windows-app",
-  "wireshark": "wireshark-app"
+  "wireshark": "wireshark-app",
+  "xmind": "xmind"
 }

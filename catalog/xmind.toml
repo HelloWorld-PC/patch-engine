@@ -1,0 +1,15 @@
+id = "xmind"
+name = "Xmind"
+bundle_id = "net.xmind.vana.app"
+install_path = "/Applications/Xmind.app"
+installer_type = "dmg"
+install_mode = "update_only"
+expected_team_id = "4WV38P2X5K"
+blocking_processes = ["Xmind"]
+
+[download_url]
+universal = "https://dl3.xmind.net/Xmind-for-macOS-27.01.05089-202611160640.dmg"
+
+[version_source]
+type = "fixed_url"
+url = "https://dl3.xmind.net/Xmind-for-macOS-27.01.05089-202611160640.dmg"

@@ -56,7 +56,7 @@ jobs:
           umask 077
           key="$RUNNER_TEMP/catalog.key"
           pub="$RUNNER_TEMP/catalog.pub"
-          trap 'rm -f "$key" "$pub"' EXIT
+          trap 'rm -f "$key"' EXIT
           printf '%s' "$KEY" > "$key"
           printf '%s' "$PUBKEY" > "$pub"
           chmod 600 "$key" "$pub"
@@ -69,6 +69,7 @@ jobs:
           set -euo pipefail
           gh release upload "$TAG" dist/catalog.json "$RUNNER_TEMP/catalog.pub" --clobber \
             --repo "$GITHUB_REPOSITORY"
+          rm -f "$RUNNER_TEMP/catalog.pub"
       - name: Summary
         env:
           TAG: ${{ inputs.tag }}

@@ -134,6 +134,7 @@ impl Fetcher {
                 latest_from_redirect(value)
             }
             VersionSource::FixedUrl { url } => version_from_url(url),
+            VersionSource::FixedVersion { version } => Ok(version.clone()),
         }
     }
 }
@@ -365,6 +366,16 @@ mod tests {
         assert_eq!(extract_leading_version("5.0.9-2").unwrap(), "5.0.9");
         assert_eq!(extract_leading_version("v1.2.3").unwrap(), "1.2.3");
         assert!(extract_leading_version("none").is_err());
+    }
+
+    #[tokio::test]
+    async fn fixed_version_returns_without_a_request() {
+        let fetcher = Fetcher::new().unwrap();
+        let source = VersionSource::FixedVersion {
+            version: "1.2.3".into(),
+        };
+
+        assert_eq!(fetcher.latest(&source).await.unwrap(), "1.2.3");
     }
 
     #[test]

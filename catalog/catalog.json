@@ -276,6 +276,27 @@
         ]
       },
       {
+        "id": "coconutbattery",
+        "name": "coconutBattery",
+        "bundle_id": "com.coconut-flavour.coconutBattery",
+        "install_path": "/Applications/coconutBattery.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://formulae.brew.sh/api/cask/coconutbattery.json",
+          "json_pointer": "/version",
+          "leading_version": true
+        },
+        "download_url": {
+          "universal": "https://www.coconut-flavour.com/downloads/coconutBattery_442_277.zip"
+        },
+        "installer_type": "zip",
+        "install_mode": "update_only",
+        "expected_team_id": "R5SC3K86L5",
+        "blocking_processes": [
+          "coconutBattery"
+        ]
+      },
+      {
         "id": "cursor",
         "name": "Cursor",
         "bundle_id": "com.todesktop.230313mzl4w4u92",
@@ -293,6 +314,26 @@
         "blocking_processes": [
           "Cursor",
           "Grok Build"
+        ]
+      },
+      {
+        "id": "cyberduck",
+        "name": "Cyberduck",
+        "bundle_id": "ch.sudo.cyberduck",
+        "install_path": "/Applications/Cyberduck.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://formulae.brew.sh/api/cask/cyberduck.json",
+          "json_pointer": "/version",
+          "leading_version": true
+        },
+        "download_url": {
+          "universal": "https://update.cyberduck.io/Cyberduck-9.6.0.46406.zip"
+        },
+        "installer_type": "zip",
+        "expected_team_id": "G69SCX94XU",
+        "blocking_processes": [
+          "Cyberduck"
         ]
       },
       {
@@ -332,6 +373,27 @@
         "expected_team_id": "U9TP5KYV49",
         "blocking_processes": [
           "DbVisualizer"
+        ]
+      },
+      {
+        "id": "displaylink",
+        "name": "DisplayLink Manager",
+        "bundle_id": "com.displaylink.DisplayLinkUserAgent",
+        "install_path": "/Applications/DisplayLink Manager.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://formulae.brew.sh/api/cask/displaylink.json",
+          "json_pointer": "/version",
+          "leading_version": true
+        },
+        "download_url": {
+          "universal": "https://www.synaptics.com/sites/default/files/exe_files/2026-11/DisplayLink%20Manager%20Graphics%20Connectivity17.1-EXE.pkg"
+        },
+        "installer_type": "pkg",
+        "install_mode": "update_only",
+        "expected_team_id": "73YQY62QM3",
+        "blocking_processes": [
+          "DisplayLink Manager"
         ]
       },
       {
@@ -392,6 +454,26 @@
         "expected_team_id": "FNN8Z5JMFP",
         "blocking_processes": [
           "Duo Desktop"
+        ]
+      },
+      {
+        "id": "eclipse",
+        "name": "Eclipse IDE for Java Developers",
+        "bundle_id": "org.eclipse.platform.ide",
+        "install_path": "/Applications/Eclipse Java.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://formulae.brew.sh/api/cask/eclipse-java.json",
+          "json_pointer": "/version",
+          "leading_version": true
+        },
+        "download_url": {
+          "arm64": "https://www.eclipse.org/downloads/download.php?file=/technology/epp/downloads/release/2026-12/R/eclipse-java-2026-12-R-macosx-cocoa-aarch64.dmg&r=1"
+        },
+        "installer_type": "dmg",
+        "expected_team_id": "JCDTMS22B4",
+        "blocking_processes": [
+          "Eclipse"
         ]
       },
       {
@@ -1225,6 +1307,6 @@
       }
     ]
   },
-  "signature": "af4dab4acf411b2ae3cdac7170b9382d4293e45e5159efb1e73edbae9e9d6b5e7dfebe8402b34e36333c68369af15f549b4ee5ad7927753b051067c54e34ec0f",
-  "generated_at": "2026-12-12T01:12:08.679782Z"
+  "signature": "ff6f3248a5795e3c4c3dbb3e70425efb6ad315e87fae56ed8f2063830d983e7a6c4d351d99f1a15225adeac0b6845ffd2b3b6b427d843e6dc7f5ae14d3a7e508",
+  "generated_at": "2026-12-12T01:14:52.758365Z"
 }

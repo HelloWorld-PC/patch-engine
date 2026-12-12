@@ -13,6 +13,8 @@ All notable changes to this project are documented here. The format follows
 - Catalog coverage batch 3: PyCharm, WebStorm, IntelliJ IDEA, Java 21, AnyDesk, Obsidian, Typora and Maccy.
 - Catalog coverage batch 4: AltTab, Browserosaurus, Privileges, SceneBuilder, Bruno, DBeaver, Figma, UTM, Wireshark, LibreOffice, DbVisualizer, Webex, Zoom, Microsoft Teams, Windows App, OneDrive, Citrix Workspace, Adobe Acrobat Reader, GPG Suite, Tableau Desktop, CleanShot X and Audacity.
 - Catalog coverage batch 5: Duo Desktop, Sourcetree, swiftDialog, Oracle VirtualBox and Xmind.
+- Catalog coverage batch 6: Cyberduck, coconutBattery, Eclipse IDE for Java Developers and DisplayLink Manager.
+- `vendor_json` supports `leading_version = true`, which compares the dotted version and drops build or channel suffixes such as `9.6.0,46406`.
 - `catalog export` and `catalog diff --from/--since`, with Markdown and JSON reports, a bounded snapshot store and a Team ID change call-out. The refresh workflow attaches the diff report and puts its summary in the PR body.
 
 ### Changed

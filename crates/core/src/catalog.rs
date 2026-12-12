@@ -304,6 +304,12 @@ pub enum VersionSource {
         method: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         body: Option<String>,
+        /// Extract the first dotted numeric version from the JSON value.
+        ///
+        /// Some vendors publish `9.6.0,46406` or `4.42,2026-12`. This keeps the
+        /// comparable version and drops the build suffix.
+        #[serde(default, skip_serializing_if = "is_false")]
+        leading_version: bool,
     },
     /// Read the first item of a Sparkle appcast.
     SparkleFeed {
@@ -330,6 +336,7 @@ impl VersionSource {
                 json_pointer,
                 method,
                 body,
+                leading_version: _,
             } => {
                 if !json_pointer.is_empty() && !json_pointer.starts_with('/') {
                     return Err(
@@ -478,6 +485,7 @@ mod tests {
                 json_pointer: "/current/version".into(),
                 method: None,
                 body: None,
+                leading_version: false,
             })
         );
     }

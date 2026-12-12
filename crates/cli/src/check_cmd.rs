@@ -18,10 +18,14 @@ pub async fn run(
     record_catalog(&catalog)?;
     let manifest = &catalog.manifest;
     let fetcher = &catalog.fetcher;
+    let os = crate::os::version();
     #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
-    let mut rows = check_apps(&manifest.apps, fetcher, |app| {
-        installed_version(app, user_mode)
-    })
+    let mut rows = check_apps(
+        &manifest.apps,
+        fetcher,
+        |app| installed_version(app, user_mode),
+        os.as_deref(),
+    )
     .await;
 
     #[cfg(target_os = "macos")]
@@ -91,6 +95,7 @@ fn json_report(rows: &[CheckRow]) -> serde_json::Value {
             "update_only_not_installed": update_only_absent,
             "blocked": count(CheckStatus::Blocked),
             "managed_elsewhere": count(CheckStatus::ManagedElsewhere),
+            "unsupported_os": count(CheckStatus::UnsupportedOs),
             "up_to_date": count(CheckStatus::UpToDate),
             "error": count(CheckStatus::Error),
         }
@@ -174,6 +179,15 @@ fn print_rows(rows: &[CheckRow]) {
         }
     }
 
+    for row in rows
+        .iter()
+        .filter(|row| row.status == CheckStatus::UnsupportedOs)
+    {
+        if let Some(error) = &row.error {
+            eprintln!("skip: {}: {error}", row.app_name);
+        }
+    }
+
     let updates = rows
         .iter()
         .filter(|row| row.status == CheckStatus::Update)
@@ -194,6 +208,10 @@ fn print_rows(rows: &[CheckRow]) {
         .iter()
         .filter(|row| row.status == CheckStatus::ManagedElsewhere)
         .count();
+    let unsupported = rows
+        .iter()
+        .filter(|row| row.status == CheckStatus::UnsupportedOs)
+        .count();
     let errors = rows
         .iter()
         .filter(|row| row.status == CheckStatus::Error)
@@ -201,7 +219,7 @@ fn print_rows(rows: &[CheckRow]) {
 
     println!();
     println!(
-        "{updates} update, {not_installed} not installed, {blocked} blocked, {managed} managed elsewhere, {up_to_date} up to date, {errors} error(s)"
+        "{updates} update, {not_installed} not installed, {blocked} blocked, {managed} managed elsewhere, {unsupported} unsupported OS, {up_to_date} up to date, {errors} error(s)"
     );
 }
 

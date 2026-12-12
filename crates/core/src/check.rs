@@ -21,6 +21,7 @@ pub enum CheckStatus {
     NotInstalled,
     Blocked,
     ManagedElsewhere,
+    UnsupportedOs,
     Error,
 }
 
@@ -32,6 +33,7 @@ impl fmt::Display for CheckStatus {
             Self::NotInstalled => "not installed",
             Self::Blocked => "blocked",
             Self::ManagedElsewhere => "managed elsewhere",
+            Self::UnsupportedOs => "unsupported OS",
             Self::Error => "error",
         })
     }
@@ -62,6 +64,7 @@ impl CheckRow {
             CheckStatus::UpToDate
             | CheckStatus::Blocked
             | CheckStatus::ManagedElsewhere
+            | CheckStatus::UnsupportedOs
             | CheckStatus::Error => false,
         }
     }
@@ -78,7 +81,12 @@ impl CheckRow {
 }
 
 /// Build a row from an installed version and a latest-version result.
-pub fn evaluate(app: &App, installed: Option<String>, latest: Result<String>) -> CheckRow {
+pub fn evaluate(
+    app: &App,
+    installed: Option<String>,
+    latest: Result<String>,
+    current_os: Option<&str>,
+) -> CheckRow {
     if let Some(managed_by) = app.managed_by {
         return CheckRow {
             app_id: app.id.clone(),
@@ -90,6 +98,21 @@ pub fn evaluate(app: &App, installed: Option<String>, latest: Result<String>) ->
             managed_by: Some(managed_by),
             error: None,
         };
+    }
+
+    if let (Some(min_os), Some(current_os)) = (app.min_os.as_deref(), current_os) {
+        if compare(current_os, min_os).is_lt() {
+            return CheckRow {
+                app_id: app.id.clone(),
+                app_name: app.name.clone(),
+                installed,
+                latest: None,
+                status: CheckStatus::UnsupportedOs,
+                install_mode: app.install_mode,
+                managed_by: None,
+                error: Some(format!("requires macOS {min_os} or later")),
+            };
+        }
     }
 
     match latest {
@@ -129,6 +152,7 @@ pub async fn check_apps(
     apps: &[App],
     fetcher: &Fetcher,
     installed_version: impl Fn(&App) -> Result<Option<String>>,
+    current_os: Option<&str>,
 ) -> Vec<CheckRow> {
     let mut rows = Vec::with_capacity(apps.len());
     let deadline = Instant::now() + CHECK_DEADLINE;
@@ -176,7 +200,7 @@ pub async fn check_apps(
             Some(_) => Err(deadline_error()),
             None => Err(format!("{}: version_source is required", app.id).into()),
         };
-        rows.push(evaluate(app, installed, latest));
+        rows.push(evaluate(app, installed, latest, current_os));
     }
 
     rows
@@ -218,27 +242,27 @@ mod tests {
 
     #[test]
     fn marks_an_older_installed_version_as_update() {
-        let row = evaluate(&app(), Some("1.2.3".into()), Ok("1.2.4".into()));
+        let row = evaluate(&app(), Some("1.2.3".into()), Ok("1.2.4".into()), None);
         assert_eq!(row.status, CheckStatus::Update);
         assert!(row.needs_update());
     }
 
     #[test]
     fn marks_the_same_version_as_up_to_date() {
-        let row = evaluate(&app(), Some("1.2.4".into()), Ok("1.2.4".into()));
+        let row = evaluate(&app(), Some("1.2.4".into()), Ok("1.2.4".into()), None);
         assert_eq!(row.status, CheckStatus::UpToDate);
         assert!(!row.needs_update());
     }
 
     #[test]
     fn does_not_downgrade() {
-        let row = evaluate(&app(), Some("2.0.0".into()), Ok("1.2.4".into()));
+        let row = evaluate(&app(), Some("2.0.0".into()), Ok("1.2.4".into()), None);
         assert_eq!(row.status, CheckStatus::UpToDate);
     }
 
     #[test]
     fn marks_a_missing_app_as_not_installed() {
-        let row = evaluate(&app(), None, Ok("1.2.4".into()));
+        let row = evaluate(&app(), None, Ok("1.2.4".into()), None);
         assert_eq!(row.status, CheckStatus::NotInstalled);
         assert!(row.needs_update());
         assert_eq!(row.install_mode, InstallMode::Install);
@@ -253,7 +277,7 @@ mod tests {
 
     #[test]
     fn update_only_absent_is_not_installed_and_not_scheduled() {
-        let row = evaluate(&update_only_app(), None, Ok("1.2.4".into()));
+        let row = evaluate(&update_only_app(), None, Ok("1.2.4".into()), None);
         assert_eq!(row.status, CheckStatus::NotInstalled);
         assert!(!row.needs_update());
         assert!(row.is_update_only_absent());
@@ -262,7 +286,12 @@ mod tests {
 
     #[test]
     fn update_only_present_and_outdated_is_updated() {
-        let row = evaluate(&update_only_app(), Some("1.2.3".into()), Ok("1.2.4".into()));
+        let row = evaluate(
+            &update_only_app(),
+            Some("1.2.3".into()),
+            Ok("1.2.4".into()),
+            None,
+        );
         assert_eq!(row.status, CheckStatus::Update);
         assert!(row.needs_update());
         assert!(!row.is_update_only_absent());
@@ -270,7 +299,12 @@ mod tests {
 
     #[test]
     fn update_only_present_and_current_is_up_to_date() {
-        let row = evaluate(&update_only_app(), Some("1.2.4".into()), Ok("1.2.4".into()));
+        let row = evaluate(
+            &update_only_app(),
+            Some("1.2.4".into()),
+            Ok("1.2.4".into()),
+            None,
+        );
         assert_eq!(row.status, CheckStatus::UpToDate);
         assert!(!row.needs_update());
     }
@@ -281,6 +315,7 @@ mod tests {
             &app(),
             Some("1.2.3".into()),
             Err("https://example.com: HTTP 503".into()),
+            None,
         );
         assert_eq!(row.status, CheckStatus::Error);
         assert_eq!(row.error.as_deref(), Some("https://example.com: HTTP 503"));
@@ -290,7 +325,7 @@ mod tests {
     fn managed_elsewhere_rows_are_not_scheduled() {
         let mut app = app();
         app.managed_by = Some(ManagedBy::AppStore);
-        let row = evaluate(&app, Some("1.2.3".into()), Ok("1.2.4".into()));
+        let row = evaluate(&app, Some("1.2.3".into()), Ok("1.2.4".into()), None);
         assert_eq!(row.status, CheckStatus::ManagedElsewhere);
         assert_eq!(row.managed_by, Some(ManagedBy::AppStore));
         assert!(row.installed.is_some());
@@ -301,9 +336,66 @@ mod tests {
 
     #[test]
     fn blocked_rows_are_not_scheduled() {
-        let mut row = evaluate(&app(), Some("1.2.3".into()), Ok("1.2.4".into()));
+        let mut row = evaluate(&app(), Some("1.2.3".into()), Ok("1.2.4".into()), None);
         row.status = CheckStatus::Blocked;
         assert!(!row.needs_update());
         assert!(!row.is_update_only_absent());
+    }
+}
+
+#[cfg(test)]
+mod min_os_tests {
+    use super::*;
+    use crate::catalog::{DownloadUrls, InstallerType, VersionSource};
+
+    fn app(min_os: &str) -> App {
+        App {
+            id: "slack".into(),
+            name: "Slack".into(),
+            bundle_id: "com.tinyspeck.slackmacgap".into(),
+            install_path: "/Applications/Slack.app".into(),
+            version_source: Some(VersionSource::FixedUrl {
+                url: "https://example.com/Slack-1.2.4.pkg".into(),
+            }),
+            download_url: DownloadUrls {
+                universal: Some("https://example.com/Slack-1.2.4.pkg".into()),
+                ..DownloadUrls::default()
+            },
+            installer_type: InstallerType::Pkg,
+            install_mode: InstallMode::Install,
+            managed_by: None,
+            expected_team_id: "BQR82RBBHL".into(),
+            installed_version_key: Default::default(),
+            version_command: None,
+            sha256: None,
+            blocking_processes: Vec::new(),
+            min_os: Some(min_os.into()),
+        }
+    }
+
+    #[test]
+    fn an_older_macos_is_unsupported() {
+        let row = evaluate(
+            &app("15.0"),
+            Some("1.2.3".into()),
+            Ok("1.2.4".into()),
+            Some("14.6"),
+        );
+
+        assert_eq!(row.status, CheckStatus::UnsupportedOs);
+        assert!(!row.needs_update());
+        assert_eq!(row.error.as_deref(), Some("requires macOS 15.0 or later"));
+    }
+
+    #[test]
+    fn a_supported_macos_is_checked_normally() {
+        let row = evaluate(
+            &app("15.0"),
+            Some("1.2.3".into()),
+            Ok("1.2.4".into()),
+            Some("15.2"),
+        );
+
+        assert_eq!(row.status, CheckStatus::Update);
     }
 }

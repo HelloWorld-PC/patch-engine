@@ -1,0 +1,16 @@
+id = "anydesk"
+name = "AnyDesk"
+bundle_id = "com.philandro.anydesk"
+install_path = "/Applications/AnyDesk.app"
+installer_type = "dmg"
+install_mode = "update_only"
+expected_team_id = "KHRWM533LU"
+blocking_processes = ["AnyDesk"]
+
+[download_url]
+universal = "https://download.anydesk.com/anydesk.dmg"
+
+[version_source]
+type = "vendor_json"
+url = "https://formulae.brew.sh/api/cask/anydesk.json"
+json_pointer = "/version"

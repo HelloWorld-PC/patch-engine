@@ -1,0 +1,15 @@
+id = "draw.io"
+name = "draw.io"
+bundle_id = "com.jgraph.drawio.desktop"
+install_path = "/Applications/draw.io.app"
+installer_type = "dmg"
+expected_team_id = "UZEUFB4N53"
+blocking_processes = ["draw.io"]
+
+[download_url]
+universal = "https://github.com/jgraph/drawio-desktop/releases/download/v32.8.0/draw.io-universal-32.8.0.dmg"
+
+[version_source]
+type = "redirect_header"
+url = "https://github.com/jgraph/drawio-desktop/releases/latest"
+header = "location"

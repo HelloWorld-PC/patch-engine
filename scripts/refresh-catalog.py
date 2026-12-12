@@ -124,8 +124,68 @@ def refresh_cursor() -> int:
     return changed
 
 
+def refresh_sublime() -> int:
+    data = fetch_json("https://www.sublimetext.com/updates/4/stable_update_check")
+    build = data.get("latest_version")
+    if not build:
+        raise SystemExit("sublime update check has no latest_version")
+    url = f"https://download.sublimetext.com/sublime_text_build_{build}_mac.zip"
+    if not exists(url):
+        raise SystemExit(f"sublime build has no mac zip: {url}")
+    print(f"sublime: {build}")
+    return update(CATALOG / "sublime-text.toml", "download_url", "universal", url)
+
+
+def refresh_drawio() -> int:
+    data = fetch_json("https://api.github.com/repos/jgraph/drawio-desktop/releases/latest")
+    version = str(data.get("tag_name") or "").removeprefix("v")
+    if not version:
+        raise SystemExit("draw.io release has no tag")
+    url = (
+        "https://github.com/jgraph/drawio-desktop/releases/download/"
+        f"v{version}/draw.io-universal-{version}.dmg"
+    )
+    if not exists(url):
+        raise SystemExit(f"draw.io release has no universal dmg: {url}")
+    print(f"draw.io: {version}")
+    return update(CATALOG / "draw.io.toml", "download_url", "universal", url)
+
+
+def update_download_url(path: Path, url: str) -> int:
+    text = path.read_text()
+    for key in ("universal", "arm64", "x86_64"):
+        if re.search(rf"^\s*{key}\s*=", text, re.M):
+            return update(path, "download_url", key, url)
+    return 0
+
+
+def refresh_homebrew() -> int:
+    mapping = json.loads((ROOT / "scripts" / "homebrew-casks.json").read_text())
+    changed = 0
+    for app_id, token in sorted(mapping.items()):
+        path = CATALOG / f"{app_id}.toml"
+        if not path.exists():
+            continue
+        data = fetch_json(f"https://formulae.brew.sh/api/cask/{token}.json")
+        url = data.get("url")
+        if isinstance(url, dict):
+            url = url.get("arm64") or url.get("universal") or next(iter(url.values()), None)
+        if not isinstance(url, str) or not url:
+            continue
+        changed += update_download_url(path, url)
+        print(f"homebrew {app_id}: {data.get('version')}")
+    return changed
+
+
 def main() -> int:
-    changed = refresh_python() + refresh_node() + refresh_cursor()
+    changed = (
+        refresh_python()
+        + refresh_node()
+        + refresh_cursor()
+        + refresh_sublime()
+        + refresh_drawio()
+        + refresh_homebrew()
+    )
     print("claude/grok: pinned vendor feeds stay manual")
     if changed:
         print("catalog entries changed; re-sign before merging")

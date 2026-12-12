@@ -1,0 +1,15 @@
+id = "maccy"
+name = "Maccy"
+bundle_id = "org.p0deje.Maccy"
+install_path = "/Applications/Maccy.app"
+installer_type = "zip"
+expected_team_id = "MN3X4648SC"
+blocking_processes = ["Maccy"]
+
+[download_url]
+universal = "https://github.com/p0deje/Maccy/releases/download/2.8.0/Maccy.app.zip"
+
+[version_source]
+type = "vendor_json"
+url = "https://formulae.brew.sh/api/cask/maccy.json"
+json_pointer = "/version"

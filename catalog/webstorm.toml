@@ -1,0 +1,16 @@
+id = "webstorm"
+name = "WebStorm"
+bundle_id = "com.jetbrains.WebStorm"
+install_path = "/Applications/WebStorm.app"
+installer_type = "dmg"
+expected_team_id = "2ZEFAR8TH3"
+blocking_processes = ["webstorm", "WebStorm"]
+
+[download_url]
+arm64 = "https://download.jetbrains.com/product?code=WS&latest&distribution=macM1"
+x86_64 = "https://download.jetbrains.com/product?code=WS&latest&distribution=mac"
+
+[version_source]
+type = "redirect_header"
+url = "https://download.jetbrains.com/product?code=WS&latest&distribution=mac"
+header = "location"

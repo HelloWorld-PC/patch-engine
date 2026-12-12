@@ -1,0 +1,16 @@
+id = "docker-desktop"
+name = "Docker Desktop"
+bundle_id = "com.docker.docker"
+install_path = "/Applications/Docker.app"
+installer_type = "dmg"
+install_mode = "update_only"
+expected_team_id = "9BNSXJN65R"
+blocking_processes = ["Docker Desktop", "Docker"]
+
+[download_url]
+arm64 = "https://desktop.docker.com/mac/main/arm64/Docker.dmg"
+x86_64 = "https://desktop.docker.com/mac/main/amd64/Docker.dmg"
+
+[version_source]
+type = "sparkle_feed"
+url = "https://desktop.docker.com/mac/main/arm64/appcast.xml"

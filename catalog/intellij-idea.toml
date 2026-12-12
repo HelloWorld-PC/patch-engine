@@ -1,0 +1,16 @@
+id = "intellij-idea"
+name = "IntelliJ IDEA"
+bundle_id = "com.jetbrains.intellij"
+install_path = "/Applications/IntelliJ IDEA.app"
+installer_type = "dmg"
+expected_team_id = "2ZEFAR8TH3"
+blocking_processes = ["idea", "IntelliJ IDEA"]
+
+[download_url]
+arm64 = "https://download.jetbrains.com/product?code=IIU&latest&distribution=macM1"
+x86_64 = "https://download.jetbrains.com/product?code=IIU&latest&distribution=mac"
+
+[version_source]
+type = "redirect_header"
+url = "https://download.jetbrains.com/product?code=IIU&latest&distribution=mac"
+header = "location"

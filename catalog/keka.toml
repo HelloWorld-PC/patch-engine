@@ -1,0 +1,15 @@
+id = "keka"
+name = "Keka"
+bundle_id = "com.aone.keka"
+install_path = "/Applications/Keka.app"
+installer_type = "dmg"
+expected_team_id = "4FG648TM2A"
+blocking_processes = ["Keka"]
+
+[download_url]
+universal = "https://d.keka.io/"
+
+[version_source]
+type = "redirect_header"
+url = "https://d.keka.io/"
+header = "location"

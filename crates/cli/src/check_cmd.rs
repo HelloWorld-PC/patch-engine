@@ -18,8 +18,8 @@ pub async fn run(
     record_catalog(&catalog)?;
     let manifest = &catalog.manifest;
     let fetcher = &catalog.fetcher;
-    #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
     let os = crate::os::version();
+    #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
     let mut rows = check_apps(
         &manifest.apps,
         fetcher,

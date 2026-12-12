@@ -1,0 +1,16 @@
+id = "duo-desktop"
+name = "Duo Desktop"
+bundle_id = "com.duosecurity.duo-device-health"
+install_path = "/Applications/Duo Desktop.app"
+installer_type = "pkg"
+install_mode = "update_only"
+expected_team_id = "FNN8Z5JMFP"
+blocking_processes = ["Duo Desktop"]
+
+[download_url]
+universal = "https://dl.duosecurity.com/DuoDesktop-7.24.0.0.pkg"
+
+[version_source]
+type = "vendor_json"
+url = "https://formulae.brew.sh/api/cask/duo-desktop.json"
+json_pointer = "/version"

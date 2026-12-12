@@ -276,6 +276,27 @@
         ]
       },
       {
+        "id": "coconutbattery",
+        "name": "coconutBattery",
+        "bundle_id": "com.coconut-flavour.coconutBattery",
+        "install_path": "/Applications/coconutBattery.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://formulae.brew.sh/api/cask/coconutbattery.json",
+          "json_pointer": "/version",
+          "leading_version": true
+        },
+        "download_url": {
+          "universal": "https://www.coconut-flavour.com/downloads/coconutBattery_442_277.zip"
+        },
+        "installer_type": "zip",
+        "install_mode": "update_only",
+        "expected_team_id": "R5SC3K86L5",
+        "blocking_processes": [
+          "coconutBattery"
+        ]
+      },
+      {
         "id": "cursor",
         "name": "Cursor",
         "bundle_id": "com.todesktop.230313mzl4w4u92",
@@ -293,6 +314,26 @@
         "blocking_processes": [
           "Cursor",
           "Grok Build"
+        ]
+      },
+      {
+        "id": "cyberduck",
+        "name": "Cyberduck",
+        "bundle_id": "ch.sudo.cyberduck",
+        "install_path": "/Applications/Cyberduck.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://formulae.brew.sh/api/cask/cyberduck.json",
+          "json_pointer": "/version",
+          "leading_version": true
+        },
+        "download_url": {
+          "universal": "https://update.cyberduck.io/Cyberduck-9.6.0.46406.zip"
+        },
+        "installer_type": "zip",
+        "expected_team_id": "G69SCX94XU",
+        "blocking_processes": [
+          "Cyberduck"
         ]
       },
       {
@@ -335,6 +376,27 @@
         ]
       },
       {
+        "id": "displaylink",
+        "name": "DisplayLink Manager",
+        "bundle_id": "com.displaylink.DisplayLinkUserAgent",
+        "install_path": "/Applications/DisplayLink Manager.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://formulae.brew.sh/api/cask/displaylink.json",
+          "json_pointer": "/version",
+          "leading_version": true
+        },
+        "download_url": {
+          "universal": "https://www.synaptics.com/sites/default/files/exe_files/2026-11/DisplayLink%20Manager%20Graphics%20Connectivity17.1-EXE.pkg"
+        },
+        "installer_type": "pkg",
+        "install_mode": "update_only",
+        "expected_team_id": "73YQY62QM3",
+        "blocking_processes": [
+          "DisplayLink Manager"
+        ]
+      },
+      {
         "id": "docker-desktop",
         "name": "Docker Desktop",
         "bundle_id": "com.docker.docker",
@@ -372,6 +434,46 @@
         "expected_team_id": "UZEUFB4N53",
         "blocking_processes": [
           "draw.io"
+        ]
+      },
+      {
+        "id": "duo-desktop",
+        "name": "Duo Desktop",
+        "bundle_id": "com.duosecurity.duo-device-health",
+        "install_path": "/Applications/Duo Desktop.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://formulae.brew.sh/api/cask/duo-desktop.json",
+          "json_pointer": "/version"
+        },
+        "download_url": {
+          "universal": "https://dl.duosecurity.com/DuoDesktop-7.24.0.0.pkg"
+        },
+        "installer_type": "pkg",
+        "install_mode": "update_only",
+        "expected_team_id": "FNN8Z5JMFP",
+        "blocking_processes": [
+          "Duo Desktop"
+        ]
+      },
+      {
+        "id": "eclipse",
+        "name": "Eclipse IDE for Java Developers",
+        "bundle_id": "org.eclipse.platform.ide",
+        "install_path": "/Applications/Eclipse Java.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://formulae.brew.sh/api/cask/eclipse-java.json",
+          "json_pointer": "/version",
+          "leading_version": true
+        },
+        "download_url": {
+          "arm64": "https://www.eclipse.org/downloads/download.php?file=/technology/epp/downloads/release/2026-12/R/eclipse-java-2026-12-R-macosx-cocoa-aarch64.dmg&r=1"
+        },
+        "installer_type": "dmg",
+        "expected_team_id": "JCDTMS22B4",
+        "blocking_processes": [
+          "Eclipse"
         ]
       },
       {
@@ -931,6 +1033,24 @@
         ]
       },
       {
+        "id": "sourcetree",
+        "name": "Sourcetree",
+        "bundle_id": "com.torusknot.SourceTreeNotMAS",
+        "install_path": "/Applications/Sourcetree.app",
+        "version_source": {
+          "type": "fixed_url",
+          "url": "https://product-downloads.atlassian.com/software/sourcetree/ga/Sourcetree_4.2.21_326.zip"
+        },
+        "download_url": {
+          "universal": "https://product-downloads.atlassian.com/software/sourcetree/ga/Sourcetree_4.2.21_326.zip"
+        },
+        "installer_type": "zip",
+        "expected_team_id": "UPXU4CQZ5P",
+        "blocking_processes": [
+          "Sourcetree"
+        ]
+      },
+      {
         "id": "sublime-text",
         "name": "Sublime Text",
         "bundle_id": "com.sublimetext.4",
@@ -948,6 +1068,24 @@
         "installed_version_key": "bundle",
         "blocking_processes": [
           "Sublime Text"
+        ]
+      },
+      {
+        "id": "swiftdialog",
+        "name": "swiftDialog",
+        "bundle_id": "com.swiftdialog",
+        "install_path": "/Applications/Dialog.app",
+        "version_source": {
+          "type": "fixed_url",
+          "url": "https://github.com/swiftDialog/swiftDialog/releases/download/v3.1.1/dialog-3.1.1-5000.pkg"
+        },
+        "download_url": {
+          "universal": "https://github.com/swiftDialog/swiftDialog/releases/download/v3.1.1/dialog-3.1.1-5000.pkg"
+        },
+        "installer_type": "pkg",
+        "expected_team_id": "PWA5E9TQ59",
+        "blocking_processes": [
+          "Dialog"
         ]
       },
       {
@@ -1006,6 +1144,26 @@
         "expected_team_id": "WDNLXAD4W8",
         "blocking_processes": [
           "UTM"
+        ]
+      },
+      {
+        "id": "virtualbox",
+        "name": "Oracle VirtualBox",
+        "bundle_id": "org.virtualbox.app.VirtualBox",
+        "install_path": "/Applications/VirtualBox.app",
+        "version_source": {
+          "type": "fixed_url",
+          "url": "https://download.virtualbox.org/virtualbox/7.2.22/VirtualBox-7.2.22-175245-macOSArm64.dmg"
+        },
+        "download_url": {
+          "arm64": "https://download.virtualbox.org/virtualbox/7.2.22/VirtualBox-7.2.22-175245-macOSArm64.dmg"
+        },
+        "installer_type": "pkg_in_dmg",
+        "expected_team_id": "VB5E2TV963",
+        "blocking_processes": [
+          "VirtualBox",
+          "VirtualBoxVM",
+          "VBoxHeadless"
         ]
       },
       {
@@ -1110,6 +1268,25 @@
         ]
       },
       {
+        "id": "xmind",
+        "name": "Xmind",
+        "bundle_id": "net.xmind.vana.app",
+        "install_path": "/Applications/Xmind.app",
+        "version_source": {
+          "type": "fixed_url",
+          "url": "https://dl3.xmind.net/Xmind-for-macOS-27.01.05089-202611160640.dmg"
+        },
+        "download_url": {
+          "universal": "https://dl3.xmind.net/Xmind-for-macOS-27.01.05089-202611160640.dmg"
+        },
+        "installer_type": "dmg",
+        "install_mode": "update_only",
+        "expected_team_id": "4WV38P2X5K",
+        "blocking_processes": [
+          "Xmind"
+        ]
+      },
+      {
         "id": "zoom",
         "name": "Zoom",
         "bundle_id": "us.zoom.xos",
@@ -1130,6 +1307,6 @@
       }
     ]
   },
-  "signature": "fcbea07e97bfce60520af6b8fa218dc883f0dbf7621f73bd68e010178091855b31db9335ae74e9fcbbc597e2ca0f177c6722fdc67708989e1ada452d1cb4700f",
-  "generated_at": "2026-12-12T00:57:38.611608Z"
+  "signature": "ff6f3248a5795e3c4c3dbb3e70425efb6ad315e87fae56ed8f2063830d983e7a6c4d351d99f1a15225adeac0b6845ffd2b3b6b427d843e6dc7f5ae14d3a7e508",
+  "generated_at": "2026-12-12T01:14:52.758365Z"
 }

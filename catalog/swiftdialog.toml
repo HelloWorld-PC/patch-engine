@@ -1,0 +1,14 @@
+id = "swiftdialog"
+name = "swiftDialog"
+bundle_id = "com.swiftdialog"
+install_path = "/Applications/Dialog.app"
+installer_type = "pkg"
+expected_team_id = "PWA5E9TQ59"
+blocking_processes = ["Dialog"]
+
+[download_url]
+universal = "https://github.com/swiftDialog/swiftDialog/releases/download/v3.1.1/dialog-3.1.1-5000.pkg"
+
+[version_source]
+type = "fixed_url"
+url = "https://github.com/swiftDialog/swiftDialog/releases/download/v3.1.1/dialog-3.1.1-5000.pkg"

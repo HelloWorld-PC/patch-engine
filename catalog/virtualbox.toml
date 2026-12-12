@@ -1,0 +1,14 @@
+id = "virtualbox"
+name = "Oracle VirtualBox"
+bundle_id = "org.virtualbox.app.VirtualBox"
+install_path = "/Applications/VirtualBox.app"
+installer_type = "pkg_in_dmg"
+expected_team_id = "VB5E2TV963"
+blocking_processes = ["VirtualBox", "VirtualBoxVM", "VBoxHeadless"]
+
+[download_url]
+arm64 = "https://download.virtualbox.org/virtualbox/7.2.22/VirtualBox-7.2.22-175245-macOSArm64.dmg"
+
+[version_source]
+type = "fixed_url"
+url = "https://download.virtualbox.org/virtualbox/7.2.22/VirtualBox-7.2.22-175245-macOSArm64.dmg"

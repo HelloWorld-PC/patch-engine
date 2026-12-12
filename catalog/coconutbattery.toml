@@ -1,0 +1,17 @@
+id = "coconutbattery"
+name = "coconutBattery"
+bundle_id = "com.coconut-flavour.coconutBattery"
+install_path = "/Applications/coconutBattery.app"
+installer_type = "zip"
+install_mode = "update_only"
+expected_team_id = "R5SC3K86L5"
+blocking_processes = ["coconutBattery"]
+
+[download_url]
+universal = "https://www.coconut-flavour.com/downloads/coconutBattery_442_277.zip"
+
+[version_source]
+type = "vendor_json"
+url = "https://formulae.brew.sh/api/cask/coconutbattery.json"
+json_pointer = "/version"
+leading_version = true

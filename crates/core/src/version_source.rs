@@ -83,6 +83,7 @@ impl Fetcher {
                 json_pointer,
                 method,
                 body,
+                leading_version,
             } => {
                 let text = if method
                     .as_deref()
@@ -96,7 +97,13 @@ impl Fetcher {
                 } else {
                     self.text(url).await?
                 };
-                latest_from_vendor_json(&text, json_pointer)
+                let version = latest_from_vendor_json(&text, json_pointer)?;
+
+                if *leading_version {
+                    extract_leading_version(&version)
+                } else {
+                    Ok(version)
+                }
             }
             VersionSource::SparkleFeed {
                 url,
@@ -156,6 +163,32 @@ async fn read_text(url: &str, mut response: reqwest::Response) -> Result<String>
 
 fn user_agent() -> String {
     format!("patch-engine/{}", env!("CARGO_PKG_VERSION"))
+}
+
+/// Keep the first dotted numeric version and drop a build or channel suffix.
+fn extract_leading_version(value: &str) -> Result<String> {
+    let bytes = value.as_bytes();
+    let start = bytes
+        .iter()
+        .position(|byte| byte.is_ascii_digit())
+        .ok_or_else(|| format!("no version found in {value:?}"))?;
+    let mut end = start;
+
+    while end < bytes.len() && (bytes[end].is_ascii_digit() || bytes[end] == b'.') {
+        end += 1;
+    }
+
+    let mut version = &value[start..end];
+
+    while version.ends_with('.') {
+        version = &version[..version.len() - 1];
+    }
+
+    if version.is_empty() {
+        return Err(format!("no version found in {value:?}").into());
+    }
+
+    Ok(version.to_string())
 }
 
 /// Read a version from JSON at `json_pointer` (an RFC 6901 pointer).
@@ -324,6 +357,15 @@ fn non_empty(value: &str, what: &str) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn extracts_the_leading_version_from_build_suffixes() {
+        assert_eq!(extract_leading_version("9.6.0,46406").unwrap(), "9.6.0");
+        assert_eq!(extract_leading_version("4.42,2026-12").unwrap(), "4.42");
+        assert_eq!(extract_leading_version("5.0.9-2").unwrap(), "5.0.9");
+        assert_eq!(extract_leading_version("v1.2.3").unwrap(), "1.2.3");
+        assert!(extract_leading_version("none").is_err());
+    }
 
     #[test]
     fn reads_vendor_json_pointer() {

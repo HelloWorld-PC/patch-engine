@@ -10,6 +10,6 @@ blocking_processes = ["Keka"]
 universal = "https://d.keka.io/"
 
 [version_source]
-type = "redirect_header"
-url = "https://d.keka.io/"
-header = "location"
+type = "vendor_json"
+url = "https://formulae.brew.sh/api/cask/keka.json"
+json_pointer = "/version"

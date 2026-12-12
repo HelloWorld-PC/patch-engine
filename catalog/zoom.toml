@@ -1,0 +1,15 @@
+id = "zoom"
+name = "Zoom"
+bundle_id = "us.zoom.xos"
+install_path = "/Applications/zoom.us.app"
+installer_type = "pkg"
+expected_team_id = "BJ4HAAB9B3"
+blocking_processes = ["zoom.us"]
+
+[download_url]
+universal = "https://zoom.us/client/latest/ZoomInstallerIT.pkg"
+
+[version_source]
+type = "redirect_header"
+url = "https://zoom.us/client/latest/ZoomInstallerIT.pkg"
+header = "location"

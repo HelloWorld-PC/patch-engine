@@ -1,0 +1,15 @@
+id = "wireshark"
+name = "Wireshark"
+bundle_id = "org.wireshark.Wireshark"
+install_path = "/Applications/Wireshark.app"
+installer_type = "dmg"
+install_mode = "update_only"
+expected_team_id = "7Z6EMTD2C6"
+blocking_processes = ["Wireshark"]
+
+[download_url]
+universal = "https://www.wireshark.org/download/osx/all-versions/Wireshark%205.0.0.dmg"
+
+[version_source]
+type = "sparkle_feed"
+url = "https://www.wireshark.org/update/0/Wireshark/0.0.0/macOS/x86-64/en-US/stable.xml"

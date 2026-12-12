@@ -1,0 +1,16 @@
+id = "dbvisualizer"
+name = "DbVisualizer"
+bundle_id = "com.dbvis.DbVisualizer"
+install_path = "/Applications/DbVisualizer.app"
+installer_type = "dmg"
+install_mode = "update_only"
+expected_team_id = "U9TP5KYV49"
+blocking_processes = ["DbVisualizer"]
+
+[download_url]
+arm64 = "https://www.dbvis.com/product_download/dbvis-26.3.1/media/dbvis_macos-aarch64_26_3_1.dmg"
+
+[version_source]
+type = "vendor_json"
+url = "https://formulae.brew.sh/api/cask/dbvisualizer.json"
+json_pointer = "/version"

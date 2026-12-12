@@ -1,0 +1,16 @@
+id = "windows-app"
+name = "Windows App"
+bundle_id = "com.microsoft.rdc.macos"
+install_path = "/Applications/Windows App.app"
+installer_type = "pkg"
+install_mode = "update_only"
+expected_team_id = "UBF8T346G9"
+blocking_processes = ["Windows App"]
+
+[download_url]
+universal = "https://res.public.onecdn.static.microsoft/mro1cdnstorage/C1297A47-86C4-4C1F-97FA-950631F94777/MacAutoupdate/Windows_App_11.4.5_installer.pkg"
+
+[version_source]
+type = "vendor_json"
+url = "https://formulae.brew.sh/api/cask/windows-app.json"
+json_pointer = "/version"

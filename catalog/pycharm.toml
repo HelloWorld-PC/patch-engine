@@ -1,0 +1,16 @@
+id = "pycharm"
+name = "PyCharm"
+bundle_id = "com.jetbrains.pycharm"
+install_path = "/Applications/PyCharm.app"
+installer_type = "dmg"
+expected_team_id = "2ZEFAR8TH3"
+blocking_processes = ["pycharm", "PyCharm"]
+
+[download_url]
+arm64 = "https://download.jetbrains.com/product?code=PCP&latest&distribution=macM1"
+x86_64 = "https://download.jetbrains.com/product?code=PCP&latest&distribution=mac"
+
+[version_source]
+type = "redirect_header"
+url = "https://download.jetbrains.com/product?code=PCP&latest&distribution=mac"
+header = "location"

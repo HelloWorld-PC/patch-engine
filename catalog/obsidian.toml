@@ -1,0 +1,15 @@
+id = "obsidian"
+name = "Obsidian"
+bundle_id = "md.obsidian"
+install_path = "/Applications/Obsidian.app"
+installer_type = "dmg"
+expected_team_id = "6JSW4SJWN9"
+blocking_processes = ["Obsidian"]
+
+[download_url]
+universal = "https://github.com/obsidianmd/obsidian-releases/releases/download/v1.15.1/Obsidian-1.15.1.dmg"
+
+[version_source]
+type = "vendor_json"
+url = "https://formulae.brew.sh/api/cask/obsidian.json"
+json_pointer = "/version"

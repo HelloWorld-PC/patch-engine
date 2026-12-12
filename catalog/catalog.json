@@ -8,11 +8,12 @@
         "bundle_id": "com.1password.1password",
         "install_path": "/Applications/1Password.app",
         "version_source": {
-          "type": "fixed_url",
-          "url": "https://cache.agilebits.com/dist/1P/mac8/1Password-8.12.48.pkg"
+          "type": "vendor_json",
+          "url": "https://app-updates.agilebits.com/check/2/99/aarch64/OPM8/en/0/A1/N",
+          "json_pointer": "/version"
         },
         "download_url": {
-          "universal": "https://cache.agilebits.com/dist/1P/mac8/1Password-8.12.48.pkg"
+          "universal": "https://downloads.1password.com/mac/1Password.pkg"
         },
         "installer_type": "pkg",
         "expected_team_id": "2BUA8C4S2C",
@@ -20,6 +21,26 @@
           "1Password",
           "1Password Extension Helper",
           "1PasswordNativeMessageHost"
+        ]
+      },
+      {
+        "id": "anydesk",
+        "name": "AnyDesk",
+        "bundle_id": "com.philandro.anydesk",
+        "install_path": "/Applications/AnyDesk.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://formulae.brew.sh/api/cask/anydesk.json",
+          "json_pointer": "/version"
+        },
+        "download_url": {
+          "universal": "https://download.anydesk.com/anydesk.dmg"
+        },
+        "installer_type": "dmg",
+        "install_mode": "update_only",
+        "expected_team_id": "KHRWM533LU",
+        "blocking_processes": [
+          "AnyDesk"
         ]
       },
       {
@@ -138,6 +159,46 @@
         ]
       },
       {
+        "id": "docker-desktop",
+        "name": "Docker Desktop",
+        "bundle_id": "com.docker.docker",
+        "install_path": "/Applications/Docker.app",
+        "version_source": {
+          "type": "sparkle_feed",
+          "url": "https://desktop.docker.com/mac/main/arm64/appcast.xml"
+        },
+        "download_url": {
+          "arm64": "https://desktop.docker.com/mac/main/arm64/Docker.dmg",
+          "x86_64": "https://desktop.docker.com/mac/main/amd64/Docker.dmg"
+        },
+        "installer_type": "dmg",
+        "install_mode": "update_only",
+        "expected_team_id": "9BNSXJN65R",
+        "blocking_processes": [
+          "Docker Desktop",
+          "Docker"
+        ]
+      },
+      {
+        "id": "draw.io",
+        "name": "draw.io",
+        "bundle_id": "com.jgraph.drawio.desktop",
+        "install_path": "/Applications/draw.io.app",
+        "version_source": {
+          "type": "redirect_header",
+          "url": "https://github.com/jgraph/drawio-desktop/releases/latest",
+          "header": "location"
+        },
+        "download_url": {
+          "universal": "https://github.com/jgraph/drawio-desktop/releases/download/v32.8.0/draw.io-universal-32.8.0.dmg"
+        },
+        "installer_type": "dmg",
+        "expected_team_id": "UZEUFB4N53",
+        "blocking_processes": [
+          "draw.io"
+        ]
+      },
+      {
         "id": "firefox",
         "name": "Firefox",
         "bundle_id": "org.mozilla.firefox",
@@ -202,6 +263,25 @@
         ]
       },
       {
+        "id": "grammarly-desktop",
+        "name": "Grammarly Desktop",
+        "bundle_id": "com.grammarly.ProjectLlama",
+        "install_path": "/Applications/Grammarly Desktop.app",
+        "version_source": {
+          "type": "sparkle_feed",
+          "url": "https://download-mac.grammarly.com/appcast.xml"
+        },
+        "download_url": {
+          "universal": "https://download-mac.grammarly.com/Grammarly.dmg"
+        },
+        "installer_type": "dmg",
+        "expected_team_id": "W8F64X92K3",
+        "blocking_processes": [
+          "Grammarly Desktop",
+          "Grammarly"
+        ]
+      },
+      {
         "id": "grok-bot",
         "name": "Grok Bot",
         "bundle_id": "com.anysphere.sand",
@@ -218,6 +298,27 @@
         "expected_team_id": "DCNK4UB866",
         "blocking_processes": [
           "Grok Bot"
+        ]
+      },
+      {
+        "id": "intellij-idea",
+        "name": "IntelliJ IDEA",
+        "bundle_id": "com.jetbrains.intellij",
+        "install_path": "/Applications/IntelliJ IDEA.app",
+        "version_source": {
+          "type": "redirect_header",
+          "url": "https://download.jetbrains.com/product?code=IIU&latest&distribution=mac",
+          "header": "location"
+        },
+        "download_url": {
+          "arm64": "https://download.jetbrains.com/product?code=IIU&latest&distribution=macM1",
+          "x86_64": "https://download.jetbrains.com/product?code=IIU&latest&distribution=mac"
+        },
+        "installer_type": "dmg",
+        "expected_team_id": "2ZEFAR8TH3",
+        "blocking_processes": [
+          "idea",
+          "IntelliJ IDEA"
         ]
       },
       {
@@ -240,6 +341,28 @@
         ]
       },
       {
+        "id": "java-21",
+        "name": "Java 21 (Temurin)",
+        "bundle_id": "net.java.openjdk.jdk",
+        "install_path": "/Library/Java/JavaVirtualMachines/temurin-21.jdk",
+        "version_source": {
+          "type": "redirect_header",
+          "url": "https://api.adoptium.net/v3/installer/latest/21/ga/mac/aarch64/jdk/hotspot/normal/eclipse",
+          "header": "location"
+        },
+        "download_url": {
+          "arm64": "https://api.adoptium.net/v3/installer/latest/21/ga/mac/aarch64/jdk/hotspot/normal/eclipse",
+          "x86_64": "https://api.adoptium.net/v3/installer/latest/21/ga/mac/x64/jdk/hotspot/normal/eclipse"
+        },
+        "installer_type": "pkg",
+        "expected_team_id": "JCDTMS22B4",
+        "installed_version_key": "java",
+        "blocking_processes": [
+          "java"
+        ],
+        "min_os": "11.0"
+      },
+      {
         "id": "java-25",
         "name": "Java 25 (Temurin)",
         "bundle_id": "net.java.openjdk.jdk",
@@ -260,6 +383,44 @@
           "java"
         ],
         "min_os": "11.0"
+      },
+      {
+        "id": "keka",
+        "name": "Keka",
+        "bundle_id": "com.aone.keka",
+        "install_path": "/Applications/Keka.app",
+        "version_source": {
+          "type": "redirect_header",
+          "url": "https://d.keka.io/",
+          "header": "location"
+        },
+        "download_url": {
+          "universal": "https://d.keka.io/"
+        },
+        "installer_type": "dmg",
+        "expected_team_id": "4FG648TM2A",
+        "blocking_processes": [
+          "Keka"
+        ]
+      },
+      {
+        "id": "maccy",
+        "name": "Maccy",
+        "bundle_id": "org.p0deje.Maccy",
+        "install_path": "/Applications/Maccy.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://formulae.brew.sh/api/cask/maccy.json",
+          "json_pointer": "/version"
+        },
+        "download_url": {
+          "universal": "https://github.com/p0deje/Maccy/releases/download/2.8.0/Maccy.app.zip"
+        },
+        "installer_type": "zip",
+        "expected_team_id": "MN3X4648SC",
+        "blocking_processes": [
+          "Maccy"
+        ]
       },
       {
         "id": "microsoft-edge",
@@ -313,6 +474,66 @@
         "expected_team_id": "T4SK8ZXCXG",
         "blocking_processes": [
           "Nudge"
+        ]
+      },
+      {
+        "id": "obsidian",
+        "name": "Obsidian",
+        "bundle_id": "md.obsidian",
+        "install_path": "/Applications/Obsidian.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://formulae.brew.sh/api/cask/obsidian.json",
+          "json_pointer": "/version"
+        },
+        "download_url": {
+          "universal": "https://github.com/obsidianmd/obsidian-releases/releases/download/v1.15.1/Obsidian-1.15.1.dmg"
+        },
+        "installer_type": "dmg",
+        "expected_team_id": "6JSW4SJWN9",
+        "blocking_processes": [
+          "Obsidian"
+        ]
+      },
+      {
+        "id": "postman",
+        "name": "Postman",
+        "bundle_id": "com.postmanlabs.mac",
+        "install_path": "/Applications/Postman.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://dl.pstmn.io/changelog",
+          "json_pointer": "/changelog/0/name"
+        },
+        "download_url": {
+          "arm64": "https://dl.pstmn.io/download/latest/osx_arm64",
+          "x86_64": "https://dl.pstmn.io/download/latest/osx"
+        },
+        "installer_type": "zip",
+        "expected_team_id": "H7H8Q7M5CK",
+        "blocking_processes": [
+          "Postman"
+        ]
+      },
+      {
+        "id": "pycharm",
+        "name": "PyCharm",
+        "bundle_id": "com.jetbrains.pycharm",
+        "install_path": "/Applications/PyCharm.app",
+        "version_source": {
+          "type": "redirect_header",
+          "url": "https://download.jetbrains.com/product?code=PCP&latest&distribution=mac",
+          "header": "location"
+        },
+        "download_url": {
+          "arm64": "https://download.jetbrains.com/product?code=PCP&latest&distribution=macM1",
+          "x86_64": "https://download.jetbrains.com/product?code=PCP&latest&distribution=mac"
+        },
+        "installer_type": "dmg",
+        "expected_team_id": "2ZEFAR8TH3",
+        "blocking_processes": [
+          "pycharm",
+          "PyCharm"
         ]
       },
       {
@@ -393,9 +614,90 @@
         "blocking_processes": [
           "Slack"
         ]
+      },
+      {
+        "id": "sublime-text",
+        "name": "Sublime Text",
+        "bundle_id": "com.sublimetext.4",
+        "install_path": "/Applications/Sublime Text.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://www.sublimetext.com/updates/4/stable_update_check",
+          "json_pointer": "/latest_version"
+        },
+        "download_url": {
+          "universal": "https://download.sublimetext.com/sublime_text_build_4215_mac.zip"
+        },
+        "installer_type": "zip",
+        "expected_team_id": "Z6D26JE4Y4",
+        "installed_version_key": "bundle",
+        "blocking_processes": [
+          "Sublime Text"
+        ]
+      },
+      {
+        "id": "typora",
+        "name": "Typora",
+        "bundle_id": "abnerworks.Typora",
+        "install_path": "/Applications/Typora.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://formulae.brew.sh/api/cask/typora.json",
+          "json_pointer": "/version"
+        },
+        "download_url": {
+          "universal": "https://downloads.typora.io/mac/Typora-1.14.18.dmg"
+        },
+        "installer_type": "dmg",
+        "expected_team_id": "9HWK5273G4",
+        "blocking_processes": [
+          "Typora"
+        ]
+      },
+      {
+        "id": "vs-code",
+        "name": "Visual Studio Code",
+        "bundle_id": "com.microsoft.VSCode",
+        "install_path": "/Applications/Visual Studio Code.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://update.code.visualstudio.com/api/update/darwin-arm64/stable/latest",
+          "json_pointer": "/productVersion"
+        },
+        "download_url": {
+          "arm64": "https://update.code.visualstudio.com/latest/darwin-arm64/stable",
+          "x86_64": "https://update.code.visualstudio.com/latest/darwin-x64/stable"
+        },
+        "installer_type": "zip",
+        "expected_team_id": "UBF8T346G9",
+        "blocking_processes": [
+          "Code",
+          "Visual Studio Code"
+        ]
+      },
+      {
+        "id": "webstorm",
+        "name": "WebStorm",
+        "bundle_id": "com.jetbrains.WebStorm",
+        "install_path": "/Applications/WebStorm.app",
+        "version_source": {
+          "type": "redirect_header",
+          "url": "https://download.jetbrains.com/product?code=WS&latest&distribution=mac",
+          "header": "location"
+        },
+        "download_url": {
+          "arm64": "https://download.jetbrains.com/product?code=WS&latest&distribution=macM1",
+          "x86_64": "https://download.jetbrains.com/product?code=WS&latest&distribution=mac"
+        },
+        "installer_type": "dmg",
+        "expected_team_id": "2ZEFAR8TH3",
+        "blocking_processes": [
+          "webstorm",
+          "WebStorm"
+        ]
       }
     ]
   },
-  "signature": "c8b99a6c54fc39291d299849ca3fbe3e85d5c9e71c742a12154f09877feb6f6705da15e5f8fc498f8b840bdbecc2c89c60e1e389f8c2505bb1b2c864e488aa0f",
-  "generated_at": "2026-12-11T22:08:05.379482Z"
+  "signature": "37da054e3bccb24d2058e3a494a45d4fec36a249efca3a29e2715a4775ae224eeb69f05734f39a8c96350e1d8a3bfd6b33473a358c2d98e068025055af7b160e",
+  "generated_at": "2026-12-12T00:53:07.315213Z"
 }

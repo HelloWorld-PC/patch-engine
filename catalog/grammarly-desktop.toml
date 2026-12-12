@@ -1,0 +1,14 @@
+id = "grammarly-desktop"
+name = "Grammarly Desktop"
+bundle_id = "com.grammarly.ProjectLlama"
+install_path = "/Applications/Grammarly Desktop.app"
+installer_type = "dmg"
+expected_team_id = "W8F64X92K3"
+blocking_processes = ["Grammarly Desktop", "Grammarly"]
+
+[download_url]
+universal = "https://download-mac.grammarly.com/Grammarly.dmg"
+
+[version_source]
+type = "sparkle_feed"
+url = "https://download-mac.grammarly.com/appcast.xml"

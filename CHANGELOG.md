@@ -9,7 +9,14 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 - Catalog coverage: 1Password, AppCleaner, iTerm2, Nudge and Rectangle, with verified Team IDs and installer types. Sparkle feeds now pick the highest version across all items instead of the first item.
+- Catalog coverage batch 2: Postman, VS Code, Docker Desktop, Grammarly Desktop, draw.io, Keka and Sublime Text.
+- Catalog coverage batch 3: PyCharm, WebStorm, IntelliJ IDEA, Java 21, AnyDesk, Obsidian, Typora and Maccy.
 - `catalog export` and `catalog diff --from/--since`, with Markdown and JSON reports, a bounded snapshot store and a Team ID change call-out. The refresh workflow attaches the diff report and puts its summary in the PR body.
+
+### Changed
+
+- 1Password now uses the vendor JSON update feed with a stable pkg URL, so a new release is detected without repinning the catalog.
+- The daily refresh updates Homebrew-backed pinned download URLs from the cask API.
 
 ## [0.2.4] - 2026-12-11
 

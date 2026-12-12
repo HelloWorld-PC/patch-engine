@@ -1,0 +1,15 @@
+id = "typora"
+name = "Typora"
+bundle_id = "abnerworks.Typora"
+install_path = "/Applications/Typora.app"
+installer_type = "dmg"
+expected_team_id = "9HWK5273G4"
+blocking_processes = ["Typora"]
+
+[download_url]
+universal = "https://downloads.typora.io/mac/Typora-1.14.18.dmg"
+
+[version_source]
+type = "vendor_json"
+url = "https://formulae.brew.sh/api/cask/typora.json"
+json_pointer = "/version"

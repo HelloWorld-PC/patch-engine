@@ -1,0 +1,16 @@
+id = "sublime-text"
+name = "Sublime Text"
+bundle_id = "com.sublimetext.4"
+install_path = "/Applications/Sublime Text.app"
+installer_type = "zip"
+expected_team_id = "Z6D26JE4Y4"
+installed_version_key = "bundle"
+blocking_processes = ["Sublime Text"]
+
+[download_url]
+universal = "https://download.sublimetext.com/sublime_text_build_4215_mac.zip"
+
+[version_source]
+type = "vendor_json"
+url = "https://www.sublimetext.com/updates/4/stable_update_check"
+json_pointer = "/latest_version"

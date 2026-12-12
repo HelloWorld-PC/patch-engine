@@ -1,0 +1,16 @@
+id = "vs-code"
+name = "Visual Studio Code"
+bundle_id = "com.microsoft.VSCode"
+install_path = "/Applications/Visual Studio Code.app"
+installer_type = "zip"
+expected_team_id = "UBF8T346G9"
+blocking_processes = ["Code", "Visual Studio Code"]
+
+[download_url]
+arm64 = "https://update.code.visualstudio.com/latest/darwin-arm64/stable"
+x86_64 = "https://update.code.visualstudio.com/latest/darwin-x64/stable"
+
+[version_source]
+type = "vendor_json"
+url = "https://update.code.visualstudio.com/api/update/darwin-arm64/stable/latest"
+json_pointer = "/productVersion"

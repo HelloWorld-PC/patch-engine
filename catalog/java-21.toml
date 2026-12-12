@@ -1,0 +1,20 @@
+# Eclipse Temurin JDK 21 LTS. The pkg is signed by the Eclipse Foundation and
+# the installer redirect always points at the current 21.0.x release.
+id = "java-21"
+name = "Java 21 (Temurin)"
+bundle_id = "net.java.openjdk.jdk"
+install_path = "/Library/Java/JavaVirtualMachines/temurin-21.jdk"
+installer_type = "pkg"
+expected_team_id = "JCDTMS22B4"
+installed_version_key = "java"
+blocking_processes = ["java"]
+min_os = "11.0"
+
+[download_url]
+arm64 = "https://api.adoptium.net/v3/installer/latest/21/ga/mac/aarch64/jdk/hotspot/normal/eclipse"
+x86_64 = "https://api.adoptium.net/v3/installer/latest/21/ga/mac/x64/jdk/hotspot/normal/eclipse"
+
+[version_source]
+type = "redirect_header"
+url = "https://api.adoptium.net/v3/installer/latest/21/ga/mac/aarch64/jdk/hotspot/normal/eclipse"
+header = "location"

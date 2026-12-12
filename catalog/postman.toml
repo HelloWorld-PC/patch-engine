@@ -1,0 +1,16 @@
+id = "postman"
+name = "Postman"
+bundle_id = "com.postmanlabs.mac"
+install_path = "/Applications/Postman.app"
+installer_type = "zip"
+expected_team_id = "H7H8Q7M5CK"
+blocking_processes = ["Postman"]
+
+[download_url]
+arm64 = "https://dl.pstmn.io/download/latest/osx_arm64"
+x86_64 = "https://dl.pstmn.io/download/latest/osx"
+
+[version_source]
+type = "vendor_json"
+url = "https://dl.pstmn.io/changelog"
+json_pointer = "/changelog/0/name"

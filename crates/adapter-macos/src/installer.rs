@@ -306,7 +306,10 @@ fn finish_install(spec: &InstallSpec, dest: &Path) -> Result<InstallOutcome> {
     // binary from a possibly admin-writable path just to read its version.
     let version = if verify_installed {
         match spec.installed_version_key {
-            InstalledVersionKey::Node | InstalledVersionKey::Python => None,
+            InstalledVersionKey::Node
+            | InstalledVersionKey::Python
+            | InstalledVersionKey::Java8
+            | InstalledVersionKey::Command => None,
             key => crate::imp::installed_version_at(dest, key)?,
         }
     } else {

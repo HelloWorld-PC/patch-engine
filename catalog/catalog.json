@@ -140,6 +140,29 @@
         ]
       },
       {
+        "id": "aws-cli",
+        "name": "AWS CLI",
+        "bundle_id": "com.amazon.aws.cli2",
+        "install_path": "/usr/local",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://api.github.com/repos/aws/aws-cli/tags",
+          "json_pointer": "/0/name"
+        },
+        "download_url": {
+          "universal": "https://awscli.amazonaws.com/AWSCLIV2.pkg"
+        },
+        "installer_type": "pkg",
+        "install_mode": "update_only",
+        "expected_team_id": "94KV3E626L",
+        "installed_version_key": "command",
+        "version_command": [
+          "/usr/local/bin/aws",
+          "--version"
+        ],
+        "blocking_processes": []
+      },
+      {
         "id": "brave",
         "name": "Brave Browser",
         "bundle_id": "com.brave.Browser",
@@ -700,6 +723,29 @@
           "java"
         ],
         "min_os": "11.0"
+      },
+      {
+        "id": "java-8",
+        "name": "Java 8 (Temurin)",
+        "bundle_id": "net.java.openjdk.jdk",
+        "install_path": "/Library/Java/JavaVirtualMachines/temurin-8.jdk",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://api.adoptium.net/v3/assets/latest/8/hotspot?os=mac&image_type=jdk&vendor=eclipse&architecture=x64",
+          "json_pointer": "/0/version/semver",
+          "leading_version": true
+        },
+        "download_url": {
+          "universal": "https://api.adoptium.net/v3/installer/latest/8/ga/mac/x64/jdk/hotspot/normal/eclipse"
+        },
+        "installer_type": "pkg",
+        "install_mode": "update_only",
+        "expected_team_id": "JCDTMS22B4",
+        "installed_version_key": "java8",
+        "blocking_processes": [
+          "java"
+        ],
+        "min_os": "10.13"
       },
       {
         "id": "keka",
@@ -1307,6 +1353,6 @@
       }
     ]
   },
-  "signature": "ff6f3248a5795e3c4c3dbb3e70425efb6ad315e87fae56ed8f2063830d983e7a6c4d351d99f1a15225adeac0b6845ffd2b3b6b427d843e6dc7f5ae14d3a7e508",
-  "generated_at": "2026-12-12T01:14:52.758365Z"
+  "signature": "f3884c0fc236405b85d6b0ee84045412743939e42a4fbdf34395b3e93cdf49cac85fa6b61d80f376cf77d231f7ce591c862670c7bb05950b832ccf71cfee9b02",
+  "generated_at": "2026-12-12T01:20:40.581538Z"
 }

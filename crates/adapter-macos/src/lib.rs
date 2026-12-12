@@ -19,18 +19,30 @@ mod imp {
     use std::path::{Path, PathBuf};
     use std::process::Command;
 
-    use patch_engine_core::version_source::version_from_url;
+    use patch_engine_core::version_source::{extract_leading_version, version_from_url};
     use patch_engine_core::{App, InstalledVersionKey, Result};
 
     /// Read the installed version from the app's `Info.plist`, the Node binary
     /// or the python.org framework, depending on the catalog entry.
     pub fn installed_version(app: &App, user_mode: bool) -> Result<Option<String>> {
-        installed_version_at(&app.install_path(user_mode)?, app.installed_version_key)
+        installed_version_at_command(
+            &app.install_path(user_mode)?,
+            app.installed_version_key,
+            app.version_command.as_deref(),
+        )
     }
 
     pub(crate) fn installed_version_at(
         app_path: &Path,
         key: InstalledVersionKey,
+    ) -> Result<Option<String>> {
+        installed_version_at_command(app_path, key, None)
+    }
+
+    pub(crate) fn installed_version_at_command(
+        app_path: &Path,
+        key: InstalledVersionKey,
+        version_command: Option<&[String]>,
     ) -> Result<Option<String>> {
         match key {
             InstalledVersionKey::Short | InstalledVersionKey::Bundle => {
@@ -48,6 +60,8 @@ mod imp {
                 plist_version(app_path, InstalledVersionKey::Short)
             }
             InstalledVersionKey::Java => java_version(app_path),
+            InstalledVersionKey::Java8 => java8_version(app_path),
+            InstalledVersionKey::Command => command_probe(version_command),
         }
     }
 
@@ -68,9 +82,11 @@ mod imp {
             InstalledVersionKey::Bundle => &["CFBundleVersion"],
             // Defensive: these keys are probed from their own files and the
             // Python/Java fallbacks ask for `Short`, so this arm is not reached.
-            InstalledVersionKey::Node | InstalledVersionKey::Python | InstalledVersionKey::Java => {
-                return Ok(None)
-            }
+            InstalledVersionKey::Node
+            | InstalledVersionKey::Python
+            | InstalledVersionKey::Java
+            | InstalledVersionKey::Java8
+            | InstalledVersionKey::Command => return Ok(None),
         };
         for key in keys {
             if let Some(version) = dict.get(key).and_then(plist::Value::as_string) {
@@ -126,6 +142,49 @@ mod imp {
         None
     }
 
+    fn command_probe(command: Option<&[String]>) -> Result<Option<String>> {
+        let Some(command) = command else {
+            return Ok(None);
+        };
+        let Some((program, args)) = command.split_first() else {
+            return Ok(None);
+        };
+        if program.trim().is_empty() || !std::path::Path::new(program).is_file() {
+            return Ok(None);
+        }
+        let output = Command::new(program)
+            .args(args)
+            .output()
+            .map_err(|e| format!("{program}: {e}"))?;
+        if !output.status.success() {
+            return Ok(None);
+        }
+        Ok(
+            extract_leading_version(&String::from_utf8_lossy(&output.stdout))
+                .or_else(|_| extract_leading_version(&String::from_utf8_lossy(&output.stderr)))
+                .ok(),
+        )
+    }
+
+    fn java8_version(app_path: &Path) -> Result<Option<String>> {
+        let release = app_path.join("Contents/Home/release");
+        if let Ok(text) = std::fs::read_to_string(&release) {
+            for line in text.lines() {
+                let Some(value) = line.trim().strip_prefix("JAVA_VERSION=") else {
+                    continue;
+                };
+                let value = value.trim().trim_matches('"');
+                if let Some(rest) = value.strip_prefix("1.") {
+                    return Ok(Some(rest.replace('_', ".")));
+                }
+                if !value.is_empty() {
+                    return Ok(Some(value.to_string()));
+                }
+            }
+        }
+        plist_version(app_path, InstalledVersionKey::Short)
+    }
+
     fn java_version(app_path: &Path) -> Result<Option<String>> {
         let release = app_path.join("Contents/Home/release");
         if let Ok(text) = std::fs::read_to_string(&release) {
@@ -178,7 +237,7 @@ mod tests {
     use std::os::unix::fs::PermissionsExt;
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    use super::imp::installed_version_at;
+    use super::imp::{installed_version_at, installed_version_at_command};
     use patch_engine_core::InstalledVersionKey;
 
     fn temp_dir(name: &str) -> std::path::PathBuf {
@@ -324,6 +383,40 @@ mod tests {
             )
             .unwrap(),
             Some("3.14.11".into())
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn reads_java8_and_normalises_the_version() {
+        let root = temp_dir("java8");
+        let jdk = root.join("temurin-8.jdk");
+        fs::create_dir_all(jdk.join("Contents/Home")).unwrap();
+        fs::write(
+            jdk.join("Contents/Home/release"),
+            "JAVA_VERSION=\"1.8.0_514\"\n",
+        )
+        .unwrap();
+        assert_eq!(
+            installed_version_at(&jdk, InstalledVersionKey::Java8).unwrap(),
+            Some("8.0.514".into())
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn reads_a_command_version() {
+        let root = temp_dir("command");
+        let tool = root.join("tool");
+        executable(
+            &tool,
+            "#!/bin/sh\necho 'aws-cli/2.15.0 Python/3.11.8 Darwin/25.0.0'\n",
+        );
+        let command = vec![tool.display().to_string(), "--version".into()];
+        assert_eq!(
+            installed_version_at_command(&root, InstalledVersionKey::Command, Some(&command))
+                .unwrap(),
+            Some("2.15.0".into())
         );
         fs::remove_dir_all(root).unwrap();
     }

@@ -1,0 +1,18 @@
+id = "aws-cli"
+name = "AWS CLI"
+bundle_id = "com.amazon.aws.cli2"
+install_path = "/usr/local"
+installer_type = "pkg"
+install_mode = "update_only"
+expected_team_id = "94KV3E626L"
+installed_version_key = "command"
+version_command = ["/usr/local/bin/aws", "--version"]
+blocking_processes = []
+
+[download_url]
+universal = "https://awscli.amazonaws.com/AWSCLIV2.pkg"
+
+[version_source]
+type = "vendor_json"
+url = "https://api.github.com/repos/aws/aws-cli/tags"
+json_pointer = "/0/name"

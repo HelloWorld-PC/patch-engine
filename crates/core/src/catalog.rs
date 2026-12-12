@@ -32,6 +32,9 @@ pub struct App {
     /// Which Info.plist version to compare. Defaults to the short version.
     #[serde(default, skip_serializing_if = "is_short_installed_version")]
     pub installed_version_key: InstalledVersionKey,
+    /// Command and arguments used by `installed_version_key = "command"`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version_command: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sha256: Option<String>,
     #[serde(default)]
@@ -71,6 +74,18 @@ impl App {
             if sha256.len() != 64 || !sha256.bytes().all(|b| b.is_ascii_hexdigit()) {
                 return Err(format!("{}: sha256 must be 64 hex characters", self.id).into());
             }
+        }
+        if self.installed_version_key == InstalledVersionKey::Command
+            && self
+                .version_command
+                .as_ref()
+                .is_none_or(|command| command.is_empty() || command[0].trim().is_empty())
+        {
+            return Err(format!(
+                "{}: version_command is required for installed_version_key = \"command\"",
+                self.id
+            )
+            .into());
         }
         if let Some(version_source) = &self.version_source {
             if let VersionSource::SparkleFeed {
@@ -142,6 +157,10 @@ pub enum InstalledVersionKey {
     Python,
     /// `Contents/Home/release`, for Temurin JDK pkg installs.
     Java,
+    /// `Contents/Home/release`, normalised from `1.8.0_514` to `8.0.514`.
+    Java8,
+    /// Run `version_command` and read the first dotted version from its output.
+    Command,
 }
 
 impl InstalledVersionKey {
@@ -152,6 +171,8 @@ impl InstalledVersionKey {
             Self::Node => "node",
             Self::Python => "python",
             Self::Java => "java",
+            Self::Java8 => "java8",
+            Self::Command => "command",
         }
     }
 
@@ -162,6 +183,8 @@ impl InstalledVersionKey {
             "node" => Self::Node,
             "python" => Self::Python,
             "java" => Self::Java,
+            "java8" => Self::Java8,
+            "command" => Self::Command,
             _ => return None,
         };
         patch_engine_protocol::helper::SUPPORTED_INSTALLED_VERSION_KEYS
@@ -556,6 +579,14 @@ mod tests {
         assert_eq!(
             InstalledVersionKey::parse("java"),
             Some(InstalledVersionKey::Java)
+        );
+        assert_eq!(
+            InstalledVersionKey::parse("java8"),
+            Some(InstalledVersionKey::Java8)
+        );
+        assert_eq!(
+            InstalledVersionKey::parse("command"),
+            Some(InstalledVersionKey::Command)
         );
     }
 

@@ -47,8 +47,8 @@ json_pointer = "/version"
 
 `dmg` and `zip` installers work in user mode and copy into `~/Applications`. User mode only maps `install_path` values under `/Applications/`, and fails closed if `HOME` is unset. `pkg` and `pkg_in_dmg` install through the root helper; the helper copies the verified artifact into its root-owned staging path and re-verifies it there. When `sha256` is set, a download that does not match is refused.
 
-:::note[`min_os` is parsed, not enforced]
-The field is validated and carried in the manifest, but the installer does not yet refuse an app below the minimum macOS version. It is reserved for a later enforcement pass.
+:::note[`min_os` is enforced]
+`check`, `plan` and `run` compare `min_os` with the current macOS version. An app that requires a newer macOS is reported as `unsupported OS` and is never downloaded or installed.
 :::
 
 ## Update-only entries

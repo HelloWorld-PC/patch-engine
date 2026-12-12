@@ -1,0 +1,15 @@
+id = "utm"
+name = "UTM"
+bundle_id = "com.utmapp.UTM"
+install_path = "/Applications/UTM.app"
+installer_type = "dmg"
+expected_team_id = "WDNLXAD4W8"
+blocking_processes = ["UTM"]
+
+[download_url]
+universal = "https://github.com/utmapp/UTM/releases/download/v5.0.9-2/UTM.dmg"
+
+[version_source]
+type = "redirect_header"
+url = "https://github.com/utmapp/UTM/releases/latest"
+header = "location"

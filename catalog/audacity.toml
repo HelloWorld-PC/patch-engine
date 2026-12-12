@@ -1,0 +1,16 @@
+id = "audacity"
+name = "Audacity"
+bundle_id = "org.audacityteam.audacity"
+install_path = "/Applications/Audacity 4.app"
+installer_type = "dmg"
+install_mode = "update_only"
+expected_team_id = "6EPAF2X3PR"
+blocking_processes = ["Audacity"]
+
+[download_url]
+arm64 = "https://github.com/audacity/audacity/releases/download/Audacity-4.0.2/audacity-macOS-4.0.2-arm64.dmg"
+
+[version_source]
+type = "vendor_json"
+url = "https://formulae.brew.sh/api/cask/audacity.json"
+json_pointer = "/version"

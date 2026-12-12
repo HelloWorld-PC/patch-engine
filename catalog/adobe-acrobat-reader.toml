@@ -1,0 +1,15 @@
+id = "adobe-acrobat-reader"
+name = "Adobe Acrobat Reader"
+bundle_id = "com.adobe.Reader"
+install_path = "/Applications/Adobe Acrobat Reader.app"
+installer_type = "pkg_in_dmg"
+expected_team_id = "JQ525L2MZD"
+blocking_processes = ["AdobeReader", "Adobe Acrobat Reader"]
+
+[download_url]
+universal = "https://ardownload2.adobe.com/pub/adobe/reader/mac/AcrobatDC/2600322210/AcroRdrDC_2600322210_MUI.dmg"
+
+[version_source]
+type = "vendor_json"
+url = "https://formulae.brew.sh/api/cask/adobe-acrobat-reader.json"
+json_pointer = "/version"

@@ -1,0 +1,16 @@
+id = "privileges"
+name = "Privileges"
+bundle_id = "corp.sap.privileges"
+install_path = "/Applications/Privileges.app"
+installer_type = "pkg"
+install_mode = "update_only"
+expected_team_id = "7R5ZEU67FQ"
+blocking_processes = ["Privileges"]
+
+[download_url]
+universal = "https://github.com/SAP/macOS-enterprise-privileges/releases/download/2.6.0/Privileges_2.6.0.pkg"
+
+[version_source]
+type = "vendor_json"
+url = "https://formulae.brew.sh/api/cask/privileges.json"
+json_pointer = "/version"

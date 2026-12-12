@@ -1,0 +1,16 @@
+id = "webex"
+name = "Webex"
+bundle_id = "com.cisco.webexmeetingsapp"
+install_path = "/Applications/Webex.app"
+installer_type = "dmg"
+expected_team_id = "DE8Y96K9QP"
+blocking_processes = ["Webex"]
+
+[download_url]
+arm64 = "https://binaries.webex.com/webex-macos-apple-silicon/Webex.dmg"
+x86_64 = "https://binaries.webex.com/webex-macos-intel/Webex.dmg"
+
+[version_source]
+type = "vendor_json"
+url = "https://formulae.brew.sh/api/cask/webex.json"
+json_pointer = "/version"

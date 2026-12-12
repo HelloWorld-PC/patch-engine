@@ -1,0 +1,15 @@
+id = "dbeaver"
+name = "DBeaver"
+bundle_id = "org.jkiss.dbeaver.core.product"
+install_path = "/Applications/DBeaver.app"
+installer_type = "dmg"
+expected_team_id = "42B6MDKMW8"
+blocking_processes = ["DBeaver"]
+
+[download_url]
+arm64 = "https://dbeaver.io/files/26.3.0/dbeaver-ce-26.3.0-macos-aarch64.dmg"
+
+[version_source]
+type = "vendor_json"
+url = "https://formulae.brew.sh/api/cask/dbeaver-community.json"
+json_pointer = "/version"

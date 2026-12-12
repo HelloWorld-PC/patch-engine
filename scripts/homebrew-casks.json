@@ -1,6 +1,26 @@
 {
+  "adobe-acrobat-reader": "adobe-acrobat-reader",
+  "alt-tab": "alt-tab",
   "anydesk": "anydesk",
+  "audacity": "audacity",
+  "browserosaurus": "browserosaurus",
+  "bruno": "bruno",
+  "citrix-workspace": "citrix-workspace",
+  "cleanshot-x": "cleanshot",
+  "dbeaver": "dbeaver-community",
+  "dbvisualizer": "dbvisualizer",
+  "figma": "figma",
+  "gpg-suite": "gpg-suite",
+  "libreoffice": "libreoffice",
   "maccy": "maccy",
+  "microsoft-teams": "microsoft-teams",
   "obsidian": "obsidian",
-  "typora": "typora"
+  "onedrive": "onedrive",
+  "privileges": "privileges",
+  "scenebuilder": "scenebuilder",
+  "tableau": "tableau",
+  "typora": "typora",
+  "utm": "utm",
+  "windows-app": "windows-app",
+  "wireshark": "wireshark-app"
 }

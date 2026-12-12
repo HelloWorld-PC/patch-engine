@@ -24,3 +24,6 @@ serde_json.workspace = true
 patch-engine-macos.workspace = true
 plist.workspace = true
 tracing-appender.workspace = true
+
+[dev-dependencies]
+toml.workspace = true

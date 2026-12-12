@@ -1,0 +1,16 @@
+id = "onedrive"
+name = "OneDrive"
+bundle_id = "com.microsoft.OneDrive"
+install_path = "/Applications/OneDrive.app"
+installer_type = "pkg"
+install_mode = "update_only"
+expected_team_id = "UBF8T346G9"
+blocking_processes = ["OneDrive"]
+
+[download_url]
+universal = "https://oneclient.sfx.ms/Mac/Installers/26.228.1122.0003/universal/OneDrive.pkg"
+
+[version_source]
+type = "vendor_json"
+url = "https://formulae.brew.sh/api/cask/onedrive.json"
+json_pointer = "/version"

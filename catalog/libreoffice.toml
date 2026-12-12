@@ -1,0 +1,16 @@
+id = "libreoffice"
+name = "LibreOffice"
+bundle_id = "org.libreoffice.script"
+install_path = "/Applications/LibreOffice.app"
+installer_type = "dmg"
+install_mode = "update_only"
+expected_team_id = "7P5S3ZLCN7"
+blocking_processes = ["LibreOffice"]
+
+[download_url]
+arm64 = "https://download.documentfoundation.org/libreoffice/stable/26.8.3/mac/aarch64/LibreOffice_26.8.3_MacOS_aarch64.dmg"
+
+[version_source]
+type = "vendor_json"
+url = "https://formulae.brew.sh/api/cask/libreoffice.json"
+json_pointer = "/version"

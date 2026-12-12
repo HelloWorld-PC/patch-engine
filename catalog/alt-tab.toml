@@ -1,0 +1,15 @@
+id = "alt-tab"
+name = "AltTab"
+bundle_id = "com.lwouis.alt-tab-macos"
+install_path = "/Applications/AltTab.app"
+installer_type = "zip"
+expected_team_id = "QXD7GW8FHY"
+blocking_processes = ["AltTab"]
+
+[download_url]
+universal = "https://github.com/lwouis/alt-tab-macos/releases/download/v11.11.0/AltTab-11.11.0.zip"
+
+[version_source]
+type = "vendor_json"
+url = "https://formulae.brew.sh/api/cask/alt-tab.json"
+json_pointer = "/version"

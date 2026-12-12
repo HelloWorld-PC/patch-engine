@@ -1,0 +1,15 @@
+id = "bruno"
+name = "Bruno"
+bundle_id = "com.usebruno.app"
+install_path = "/Applications/Bruno.app"
+installer_type = "dmg"
+expected_team_id = "W7LPPWA48L"
+blocking_processes = ["Bruno"]
+
+[download_url]
+arm64 = "https://github.com/usebruno/bruno/releases/download/v4.4.0/bruno_4.4.0_arm64_mac.dmg"
+
+[version_source]
+type = "vendor_json"
+url = "https://formulae.brew.sh/api/cask/bruno.json"
+json_pointer = "/version"

@@ -24,6 +24,45 @@
         ]
       },
       {
+        "id": "adobe-acrobat-reader",
+        "name": "Adobe Acrobat Reader",
+        "bundle_id": "com.adobe.Reader",
+        "install_path": "/Applications/Adobe Acrobat Reader.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://formulae.brew.sh/api/cask/adobe-acrobat-reader.json",
+          "json_pointer": "/version"
+        },
+        "download_url": {
+          "universal": "https://ardownload2.adobe.com/pub/adobe/reader/mac/AcrobatDC/2600322210/AcroRdrDC_2600322210_MUI.dmg"
+        },
+        "installer_type": "pkg_in_dmg",
+        "expected_team_id": "JQ525L2MZD",
+        "blocking_processes": [
+          "AdobeReader",
+          "Adobe Acrobat Reader"
+        ]
+      },
+      {
+        "id": "alt-tab",
+        "name": "AltTab",
+        "bundle_id": "com.lwouis.alt-tab-macos",
+        "install_path": "/Applications/AltTab.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://formulae.brew.sh/api/cask/alt-tab.json",
+          "json_pointer": "/version"
+        },
+        "download_url": {
+          "universal": "https://github.com/lwouis/alt-tab-macos/releases/download/v11.11.0/AltTab-11.11.0.zip"
+        },
+        "installer_type": "zip",
+        "expected_team_id": "QXD7GW8FHY",
+        "blocking_processes": [
+          "AltTab"
+        ]
+      },
+      {
         "id": "anydesk",
         "name": "AnyDesk",
         "bundle_id": "com.philandro.anydesk",
@@ -81,6 +120,26 @@
         ]
       },
       {
+        "id": "audacity",
+        "name": "Audacity",
+        "bundle_id": "org.audacityteam.audacity",
+        "install_path": "/Applications/Audacity 4.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://formulae.brew.sh/api/cask/audacity.json",
+          "json_pointer": "/version"
+        },
+        "download_url": {
+          "arm64": "https://github.com/audacity/audacity/releases/download/Audacity-4.0.2/audacity-macOS-4.0.2-arm64.dmg"
+        },
+        "installer_type": "dmg",
+        "install_mode": "update_only",
+        "expected_team_id": "6EPAF2X3PR",
+        "blocking_processes": [
+          "Audacity"
+        ]
+      },
+      {
         "id": "brave",
         "name": "Brave Browser",
         "bundle_id": "com.brave.Browser",
@@ -98,6 +157,44 @@
         "installed_version_key": "bundle",
         "blocking_processes": [
           "Brave Browser"
+        ]
+      },
+      {
+        "id": "browserosaurus",
+        "name": "Browserosaurus",
+        "bundle_id": "com.browserosaurus",
+        "install_path": "/Applications/Browserosaurus.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://formulae.brew.sh/api/cask/browserosaurus.json",
+          "json_pointer": "/version"
+        },
+        "download_url": {
+          "arm64": "https://github.com/will-stone/browserosaurus/releases/download/v20.12.0/Browserosaurus-darwin-arm64-20.12.0.zip"
+        },
+        "installer_type": "zip",
+        "expected_team_id": "Z89KPMLTFR",
+        "blocking_processes": [
+          "Browserosaurus"
+        ]
+      },
+      {
+        "id": "bruno",
+        "name": "Bruno",
+        "bundle_id": "com.usebruno.app",
+        "install_path": "/Applications/Bruno.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://formulae.brew.sh/api/cask/bruno.json",
+          "json_pointer": "/version"
+        },
+        "download_url": {
+          "arm64": "https://github.com/usebruno/bruno/releases/download/v4.4.0/bruno_4.4.0_arm64_mac.dmg"
+        },
+        "installer_type": "dmg",
+        "expected_team_id": "W7LPPWA48L",
+        "blocking_processes": [
+          "Bruno"
         ]
       },
       {
@@ -120,6 +217,26 @@
         ]
       },
       {
+        "id": "citrix-workspace",
+        "name": "Citrix Workspace",
+        "bundle_id": "com.citrix.Receiver",
+        "install_path": "/Applications/Citrix Workspace.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://formulae.brew.sh/api/cask/citrix-workspace.json",
+          "json_pointer": "/version"
+        },
+        "download_url": {
+          "universal": "https://downloadplugins.citrix.com/ReceiverUpdates/Prod/Receiver/Mac/CitrixWorkspaceAppUniversal26.11.0.27.pkg"
+        },
+        "installer_type": "pkg",
+        "install_mode": "update_only",
+        "expected_team_id": "S272Y5R93J",
+        "blocking_processes": [
+          "Citrix Workspace"
+        ]
+      },
+      {
         "id": "claude",
         "name": "Claude",
         "bundle_id": "com.anthropic.claudefordesktop",
@@ -136,6 +253,26 @@
         "blocking_processes": [
           "Claude",
           "Claude Helper"
+        ]
+      },
+      {
+        "id": "cleanshot-x",
+        "name": "CleanShot X",
+        "bundle_id": "pl.maketheweb.cleanshotx",
+        "install_path": "/Applications/CleanShot X.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://formulae.brew.sh/api/cask/cleanshot.json",
+          "json_pointer": "/version"
+        },
+        "download_url": {
+          "universal": "https://updates.getcleanshot.com/v3/CleanShot-X-5.0.5.dmg"
+        },
+        "installer_type": "dmg",
+        "install_mode": "update_only",
+        "expected_team_id": "AFJU4P8ZV4",
+        "blocking_processes": [
+          "CleanShot X"
         ]
       },
       {
@@ -156,6 +293,45 @@
         "blocking_processes": [
           "Cursor",
           "Grok Build"
+        ]
+      },
+      {
+        "id": "dbeaver",
+        "name": "DBeaver",
+        "bundle_id": "org.jkiss.dbeaver.core.product",
+        "install_path": "/Applications/DBeaver.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://formulae.brew.sh/api/cask/dbeaver-community.json",
+          "json_pointer": "/version"
+        },
+        "download_url": {
+          "arm64": "https://dbeaver.io/files/26.3.0/dbeaver-ce-26.3.0-macos-aarch64.dmg"
+        },
+        "installer_type": "dmg",
+        "expected_team_id": "42B6MDKMW8",
+        "blocking_processes": [
+          "DBeaver"
+        ]
+      },
+      {
+        "id": "dbvisualizer",
+        "name": "DbVisualizer",
+        "bundle_id": "com.dbvis.DbVisualizer",
+        "install_path": "/Applications/DbVisualizer.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://formulae.brew.sh/api/cask/dbvisualizer.json",
+          "json_pointer": "/version"
+        },
+        "download_url": {
+          "arm64": "https://www.dbvis.com/product_download/dbvis-26.3.1/media/dbvis_macos-aarch64_26_3_1.dmg"
+        },
+        "installer_type": "dmg",
+        "install_mode": "update_only",
+        "expected_team_id": "U9TP5KYV49",
+        "blocking_processes": [
+          "DbVisualizer"
         ]
       },
       {
@@ -196,6 +372,26 @@
         "expected_team_id": "UZEUFB4N53",
         "blocking_processes": [
           "draw.io"
+        ]
+      },
+      {
+        "id": "figma",
+        "name": "Figma",
+        "bundle_id": "com.figma.Desktop",
+        "install_path": "/Applications/Figma.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://formulae.brew.sh/api/cask/figma.json",
+          "json_pointer": "/version"
+        },
+        "download_url": {
+          "arm64": "https://desktop.figma.com/mac-arm/Figma-126.12.8.zip"
+        },
+        "installer_type": "zip",
+        "install_mode": "update_only",
+        "expected_team_id": "T8RA8NE3B7",
+        "blocking_processes": [
+          "Figma"
         ]
       },
       {
@@ -260,6 +456,25 @@
         "expected_team_id": "EQHXZ8M8AV",
         "blocking_processes": [
           "Gemini"
+        ]
+      },
+      {
+        "id": "gpg-suite",
+        "name": "GPG Suite",
+        "bundle_id": "org.gpgtools.gpgkeychain",
+        "install_path": "/Applications/GPG Keychain.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://formulae.brew.sh/api/cask/gpg-suite.json",
+          "json_pointer": "/version"
+        },
+        "download_url": {
+          "universal": "https://releases.gpgtools.org/GPG_Suite-2023.3.dmg"
+        },
+        "installer_type": "pkg_in_dmg",
+        "expected_team_id": "PKV8ZPD836",
+        "blocking_processes": [
+          "GPG Keychain"
         ]
       },
       {
@@ -390,9 +605,9 @@
         "bundle_id": "com.aone.keka",
         "install_path": "/Applications/Keka.app",
         "version_source": {
-          "type": "redirect_header",
-          "url": "https://d.keka.io/",
-          "header": "location"
+          "type": "vendor_json",
+          "url": "https://formulae.brew.sh/api/cask/keka.json",
+          "json_pointer": "/version"
         },
         "download_url": {
           "universal": "https://d.keka.io/"
@@ -401,6 +616,26 @@
         "expected_team_id": "4FG648TM2A",
         "blocking_processes": [
           "Keka"
+        ]
+      },
+      {
+        "id": "libreoffice",
+        "name": "LibreOffice",
+        "bundle_id": "org.libreoffice.script",
+        "install_path": "/Applications/LibreOffice.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://formulae.brew.sh/api/cask/libreoffice.json",
+          "json_pointer": "/version"
+        },
+        "download_url": {
+          "arm64": "https://download.documentfoundation.org/libreoffice/stable/26.8.3/mac/aarch64/LibreOffice_26.8.3_MacOS_aarch64.dmg"
+        },
+        "installer_type": "dmg",
+        "install_mode": "update_only",
+        "expected_team_id": "7P5S3ZLCN7",
+        "blocking_processes": [
+          "LibreOffice"
         ]
       },
       {
@@ -439,6 +674,26 @@
         "expected_team_id": "UBF8T346G9",
         "blocking_processes": [
           "Microsoft Edge"
+        ]
+      },
+      {
+        "id": "microsoft-teams",
+        "name": "Microsoft Teams",
+        "bundle_id": "com.microsoft.teams2",
+        "install_path": "/Applications/Microsoft Teams.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://formulae.brew.sh/api/cask/microsoft-teams.json",
+          "json_pointer": "/version"
+        },
+        "download_url": {
+          "universal": "https://statics.teams.cdn.office.net/production-osx/26304.1206.5384.1209/MicrosoftTeams.pkg"
+        },
+        "installer_type": "pkg",
+        "expected_team_id": "UBF8T346G9",
+        "blocking_processes": [
+          "MSTeams",
+          "Microsoft Teams"
         ]
       },
       {
@@ -496,6 +751,26 @@
         ]
       },
       {
+        "id": "onedrive",
+        "name": "OneDrive",
+        "bundle_id": "com.microsoft.OneDrive",
+        "install_path": "/Applications/OneDrive.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://formulae.brew.sh/api/cask/onedrive.json",
+          "json_pointer": "/version"
+        },
+        "download_url": {
+          "universal": "https://oneclient.sfx.ms/Mac/Installers/26.228.1122.0003/universal/OneDrive.pkg"
+        },
+        "installer_type": "pkg",
+        "install_mode": "update_only",
+        "expected_team_id": "UBF8T346G9",
+        "blocking_processes": [
+          "OneDrive"
+        ]
+      },
+      {
         "id": "postman",
         "name": "Postman",
         "bundle_id": "com.postmanlabs.mac",
@@ -513,6 +788,26 @@
         "expected_team_id": "H7H8Q7M5CK",
         "blocking_processes": [
           "Postman"
+        ]
+      },
+      {
+        "id": "privileges",
+        "name": "Privileges",
+        "bundle_id": "corp.sap.privileges",
+        "install_path": "/Applications/Privileges.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://formulae.brew.sh/api/cask/privileges.json",
+          "json_pointer": "/version"
+        },
+        "download_url": {
+          "universal": "https://github.com/SAP/macOS-enterprise-privileges/releases/download/2.6.0/Privileges_2.6.0.pkg"
+        },
+        "installer_type": "pkg",
+        "install_mode": "update_only",
+        "expected_team_id": "7R5ZEU67FQ",
+        "blocking_processes": [
+          "Privileges"
         ]
       },
       {
@@ -597,6 +892,26 @@
         ]
       },
       {
+        "id": "scenebuilder",
+        "name": "SceneBuilder",
+        "bundle_id": "com.oracle.javafx.scenebuilder",
+        "install_path": "/Applications/SceneBuilder.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://formulae.brew.sh/api/cask/scenebuilder.json",
+          "json_pointer": "/version"
+        },
+        "download_url": {
+          "arm64": "https://download2.gluonhq.com/scenebuilder/27.0.0/install/mac/SceneBuilder-27.0.0-aarch64.dmg"
+        },
+        "installer_type": "dmg",
+        "install_mode": "update_only",
+        "expected_team_id": "S7ZR395D8U",
+        "blocking_processes": [
+          "SceneBuilder"
+        ]
+      },
+      {
         "id": "slack",
         "name": "Slack",
         "bundle_id": "com.tinyspeck.slackmacgap",
@@ -636,6 +951,26 @@
         ]
       },
       {
+        "id": "tableau",
+        "name": "Tableau Desktop",
+        "bundle_id": "com.tableausoftware.Desktop.app",
+        "install_path": "/Applications/Tableau Desktop.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://formulae.brew.sh/api/cask/tableau.json",
+          "json_pointer": "/version"
+        },
+        "download_url": {
+          "arm64": "https://downloads.tableau.com/esdalt/2026.3.2/TableauDesktop-2026-3-2-arm64.dmg"
+        },
+        "installer_type": "pkg_in_dmg",
+        "install_mode": "update_only",
+        "expected_team_id": "QJ4XPRK37C",
+        "blocking_processes": [
+          "Tableau Desktop"
+        ]
+      },
+      {
         "id": "typora",
         "name": "Typora",
         "bundle_id": "abnerworks.Typora",
@@ -652,6 +987,25 @@
         "expected_team_id": "9HWK5273G4",
         "blocking_processes": [
           "Typora"
+        ]
+      },
+      {
+        "id": "utm",
+        "name": "UTM",
+        "bundle_id": "com.utmapp.UTM",
+        "install_path": "/Applications/UTM.app",
+        "version_source": {
+          "type": "redirect_header",
+          "url": "https://github.com/utmapp/UTM/releases/latest",
+          "header": "location"
+        },
+        "download_url": {
+          "universal": "https://github.com/utmapp/UTM/releases/download/v5.0.9-2/UTM.dmg"
+        },
+        "installer_type": "dmg",
+        "expected_team_id": "WDNLXAD4W8",
+        "blocking_processes": [
+          "UTM"
         ]
       },
       {
@@ -676,6 +1030,26 @@
         ]
       },
       {
+        "id": "webex",
+        "name": "Webex",
+        "bundle_id": "com.cisco.webexmeetingsapp",
+        "install_path": "/Applications/Webex.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://formulae.brew.sh/api/cask/webex.json",
+          "json_pointer": "/version"
+        },
+        "download_url": {
+          "arm64": "https://binaries.webex.com/webex-macos-apple-silicon/Webex.dmg",
+          "x86_64": "https://binaries.webex.com/webex-macos-intel/Webex.dmg"
+        },
+        "installer_type": "dmg",
+        "expected_team_id": "DE8Y96K9QP",
+        "blocking_processes": [
+          "Webex"
+        ]
+      },
+      {
         "id": "webstorm",
         "name": "WebStorm",
         "bundle_id": "com.jetbrains.WebStorm",
@@ -695,9 +1069,67 @@
           "webstorm",
           "WebStorm"
         ]
+      },
+      {
+        "id": "windows-app",
+        "name": "Windows App",
+        "bundle_id": "com.microsoft.rdc.macos",
+        "install_path": "/Applications/Windows App.app",
+        "version_source": {
+          "type": "vendor_json",
+          "url": "https://formulae.brew.sh/api/cask/windows-app.json",
+          "json_pointer": "/version"
+        },
+        "download_url": {
+          "universal": "https://res.public.onecdn.static.microsoft/mro1cdnstorage/C1297A47-86C4-4C1F-97FA-950631F94777/MacAutoupdate/Windows_App_11.4.5_installer.pkg"
+        },
+        "installer_type": "pkg",
+        "install_mode": "update_only",
+        "expected_team_id": "UBF8T346G9",
+        "blocking_processes": [
+          "Windows App"
+        ]
+      },
+      {
+        "id": "wireshark",
+        "name": "Wireshark",
+        "bundle_id": "org.wireshark.Wireshark",
+        "install_path": "/Applications/Wireshark.app",
+        "version_source": {
+          "type": "sparkle_feed",
+          "url": "https://www.wireshark.org/update/0/Wireshark/0.0.0/macOS/x86-64/en-US/stable.xml"
+        },
+        "download_url": {
+          "universal": "https://www.wireshark.org/download/osx/all-versions/Wireshark%205.0.0.dmg"
+        },
+        "installer_type": "dmg",
+        "install_mode": "update_only",
+        "expected_team_id": "7Z6EMTD2C6",
+        "blocking_processes": [
+          "Wireshark"
+        ]
+      },
+      {
+        "id": "zoom",
+        "name": "Zoom",
+        "bundle_id": "us.zoom.xos",
+        "install_path": "/Applications/zoom.us.app",
+        "version_source": {
+          "type": "redirect_header",
+          "url": "https://zoom.us/client/latest/ZoomInstallerIT.pkg",
+          "header": "location"
+        },
+        "download_url": {
+          "universal": "https://zoom.us/client/latest/ZoomInstallerIT.pkg"
+        },
+        "installer_type": "pkg",
+        "expected_team_id": "BJ4HAAB9B3",
+        "blocking_processes": [
+          "zoom.us"
+        ]
       }
     ]
   },
-  "signature": "37da054e3bccb24d2058e3a494a45d4fec36a249efca3a29e2715a4775ae224eeb69f05734f39a8c96350e1d8a3bfd6b33473a358c2d98e068025055af7b160e",
-  "generated_at": "2026-12-12T00:53:07.315213Z"
+  "signature": "fcbea07e97bfce60520af6b8fa218dc883f0dbf7621f73bd68e010178091855b31db9335ae74e9fcbbc597e2ca0f177c6722fdc67708989e1ada452d1cb4700f",
+  "generated_at": "2026-12-12T00:57:38.611608Z"
 }

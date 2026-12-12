@@ -1,0 +1,16 @@
+id = "figma"
+name = "Figma"
+bundle_id = "com.figma.Desktop"
+install_path = "/Applications/Figma.app"
+installer_type = "zip"
+install_mode = "update_only"
+expected_team_id = "T8RA8NE3B7"
+blocking_processes = ["Figma"]
+
+[download_url]
+arm64 = "https://desktop.figma.com/mac-arm/Figma-126.12.8.zip"
+
+[version_source]
+type = "vendor_json"
+url = "https://formulae.brew.sh/api/cask/figma.json"
+json_pointer = "/version"

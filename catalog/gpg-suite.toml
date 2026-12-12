@@ -1,0 +1,15 @@
+id = "gpg-suite"
+name = "GPG Suite"
+bundle_id = "org.gpgtools.gpgkeychain"
+install_path = "/Applications/GPG Keychain.app"
+installer_type = "pkg_in_dmg"
+expected_team_id = "PKV8ZPD836"
+blocking_processes = ["GPG Keychain"]
+
+[download_url]
+universal = "https://releases.gpgtools.org/GPG_Suite-2023.3.dmg"
+
+[version_source]
+type = "vendor_json"
+url = "https://formulae.brew.sh/api/cask/gpg-suite.json"
+json_pointer = "/version"

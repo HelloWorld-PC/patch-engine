@@ -1,0 +1,16 @@
+id = "citrix-workspace"
+name = "Citrix Workspace"
+bundle_id = "com.citrix.Receiver"
+install_path = "/Applications/Citrix Workspace.app"
+installer_type = "pkg"
+install_mode = "update_only"
+expected_team_id = "S272Y5R93J"
+blocking_processes = ["Citrix Workspace"]
+
+[download_url]
+universal = "https://downloadplugins.citrix.com/ReceiverUpdates/Prod/Receiver/Mac/CitrixWorkspaceAppUniversal26.11.0.27.pkg"
+
+[version_source]
+type = "vendor_json"
+url = "https://formulae.brew.sh/api/cask/citrix-workspace.json"
+json_pointer = "/version"

@@ -1,0 +1,16 @@
+id = "cleanshot-x"
+name = "CleanShot X"
+bundle_id = "pl.maketheweb.cleanshotx"
+install_path = "/Applications/CleanShot X.app"
+installer_type = "dmg"
+install_mode = "update_only"
+expected_team_id = "AFJU4P8ZV4"
+blocking_processes = ["CleanShot X"]
+
+[download_url]
+universal = "https://updates.getcleanshot.com/v3/CleanShot-X-5.0.5.dmg"
+
+[version_source]
+type = "vendor_json"
+url = "https://formulae.brew.sh/api/cask/cleanshot.json"
+json_pointer = "/version"

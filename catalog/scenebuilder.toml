@@ -1,0 +1,16 @@
+id = "scenebuilder"
+name = "SceneBuilder"
+bundle_id = "com.oracle.javafx.scenebuilder"
+install_path = "/Applications/SceneBuilder.app"
+installer_type = "dmg"
+install_mode = "update_only"
+expected_team_id = "S7ZR395D8U"
+blocking_processes = ["SceneBuilder"]
+
+[download_url]
+arm64 = "https://download2.gluonhq.com/scenebuilder/27.0.0/install/mac/SceneBuilder-27.0.0-aarch64.dmg"
+
+[version_source]
+type = "vendor_json"
+url = "https://formulae.brew.sh/api/cask/scenebuilder.json"
+json_pointer = "/version"

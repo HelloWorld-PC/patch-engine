@@ -1,0 +1,15 @@
+id = "microsoft-teams"
+name = "Microsoft Teams"
+bundle_id = "com.microsoft.teams2"
+install_path = "/Applications/Microsoft Teams.app"
+installer_type = "pkg"
+expected_team_id = "UBF8T346G9"
+blocking_processes = ["MSTeams", "Microsoft Teams"]
+
+[download_url]
+universal = "https://statics.teams.cdn.office.net/production-osx/26304.1206.5384.1209/MicrosoftTeams.pkg"
+
+[version_source]
+type = "vendor_json"
+url = "https://formulae.brew.sh/api/cask/microsoft-teams.json"
+json_pointer = "/version"

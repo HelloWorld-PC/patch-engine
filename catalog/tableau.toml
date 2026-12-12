@@ -1,0 +1,16 @@
+id = "tableau"
+name = "Tableau Desktop"
+bundle_id = "com.tableausoftware.Desktop.app"
+install_path = "/Applications/Tableau Desktop.app"
+installer_type = "pkg_in_dmg"
+install_mode = "update_only"
+expected_team_id = "QJ4XPRK37C"
+blocking_processes = ["Tableau Desktop"]
+
+[download_url]
+arm64 = "https://downloads.tableau.com/esdalt/2026.3.2/TableauDesktop-2026-3-2-arm64.dmg"
+
+[version_source]
+type = "vendor_json"
+url = "https://formulae.brew.sh/api/cask/tableau.json"
+json_pointer = "/version"

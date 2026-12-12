@@ -11,6 +11,7 @@ All notable changes to this project are documented here. The format follows
 - Catalog coverage: 1Password, AppCleaner, iTerm2, Nudge and Rectangle, with verified Team IDs and installer types. Sparkle feeds now pick the highest version across all items instead of the first item.
 - Catalog coverage batch 2: Postman, VS Code, Docker Desktop, Grammarly Desktop, draw.io, Keka and Sublime Text.
 - Catalog coverage batch 3: PyCharm, WebStorm, IntelliJ IDEA, Java 21, AnyDesk, Obsidian, Typora and Maccy.
+- Catalog coverage batch 4: AltTab, Browserosaurus, Privileges, SceneBuilder, Bruno, DBeaver, Figma, UTM, Wireshark, LibreOffice, DbVisualizer, Webex, Zoom, Microsoft Teams, Windows App, OneDrive, Citrix Workspace, Adobe Acrobat Reader, GPG Suite, Tableau Desktop, CleanShot X and Audacity.
 - `catalog export` and `catalog diff --from/--since`, with Markdown and JSON reports, a bounded snapshot store and a Team ID change call-out. The refresh workflow attaches the diff report and puts its summary in the PR body.
 
 ### Changed

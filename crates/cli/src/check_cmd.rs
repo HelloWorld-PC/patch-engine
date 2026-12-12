@@ -13,9 +13,14 @@ pub async fn run(
     catalog_key: Option<&Path>,
     json: bool,
 ) -> Result<()> {
+    #[cfg(target_os = "macos")]
     let profile = crate::profile::Profile::load()?;
-    let catalog =
-        catalog_load::load(source, catalog_key, profile.catalog_public_key.as_deref()).await?;
+    #[cfg(target_os = "macos")]
+    let profile_key = profile.catalog_public_key.as_deref();
+    #[cfg(not(target_os = "macos"))]
+    let profile_key: Option<&str> = None;
+
+    let catalog = catalog_load::load(source, catalog_key, profile_key).await?;
     #[cfg(target_os = "macos")]
     record_catalog(&catalog)?;
     let manifest = &catalog.manifest;

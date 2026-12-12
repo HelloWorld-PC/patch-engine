@@ -231,16 +231,14 @@ async fn catalog_check(
             );
         }
     };
-    match crate::catalog_load::load(
-        &source,
-        catalog_key,
-        crate::profile::Profile::load()
-            .ok()
-            .and_then(|profile| profile.catalog_public_key)
-            .as_deref(),
-    )
-    .await
-    {
+    #[cfg(target_os = "macos")]
+    let profile_key = crate::profile::Profile::load()
+        .ok()
+        .and_then(|profile| profile.catalog_public_key);
+    #[cfg(not(target_os = "macos"))]
+    let profile_key: Option<String> = None;
+
+    match crate::catalog_load::load(&source, catalog_key, profile_key.as_deref()).await {
         Ok(loaded) => {
             let short = manifest::short_digest(&loaded.digest);
             let generated_at = loaded

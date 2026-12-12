@@ -83,7 +83,7 @@ pub async fn export(
     format: ReportFormat,
     out: Option<&Path>,
 ) -> Result<()> {
-    let loaded = catalog_load::load(source, catalog_key).await?;
+    let loaded = catalog_load::load(source, catalog_key, None).await?;
     let data = export_data(
         &loaded.manifest,
         &loaded.digest,
@@ -106,11 +106,11 @@ pub async fn diff(
     format: ReportFormat,
     out: Option<&Path>,
 ) -> Result<()> {
-    let to = catalog_load::load(to_source, catalog_key).await?;
+    let to = catalog_load::load(to_source, catalog_key, None).await?;
 
     let from = match (from, since) {
         (Some(source), None) => {
-            let loaded = catalog_load::load(source, catalog_key).await?;
+            let loaded = catalog_load::load(source, catalog_key, None).await?;
             Some(FromCatalog {
                 manifest: loaded.manifest,
                 digest: loaded.digest,

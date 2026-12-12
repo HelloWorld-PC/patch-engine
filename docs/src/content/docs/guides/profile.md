@@ -20,9 +20,12 @@ The profile is optional. Missing keys keep their defaults.
 | `blocked_apps` | array of strings | none | Catalog ids or names the engine must refuse |
 | `app_overrides` | dictionary | none | Per-app deferral, deadline, countdown and quiet-hour overrides |
 | `catalog_url` | string | CLI default | Signed manifest URL used by `run` |
+| `catalog_public_key` | string | none | Ed25519 public key for a per-environment catalog |
 | `check_interval_hours` | integer 1–24 | `4` | Managed fleet check interval |
 
 `allowed_apps` and `blocked_apps` match ids or display names, case-insensitively. A blocked app always wins over an allowed one. `catalog_url` is used only when `--catalog` is omitted; an explicitly passed `--catalog` wins.
+
+`catalog_public_key` is trusted like the embedded release key because the profile is root-owned and managed by Jamf. It lets the control plane publish a per-environment catalog with approved versions and rollbacks. The key is added to the trusted set, so the embedded key still verifies the upstream catalog.
 
 ## Check interval
 

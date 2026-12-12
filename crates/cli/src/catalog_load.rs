@@ -26,10 +26,14 @@ impl LoadedCatalog {
 }
 
 /// Load and, when signed, verify the catalog used by the CLI commands.
-pub async fn load(source: &str, catalog_key: Option<&Path>) -> Result<LoadedCatalog> {
+pub async fn load(
+    source: &str,
+    catalog_key: Option<&Path>,
+    profile_key: Option<&str>,
+) -> Result<LoadedCatalog> {
     let fetcher = Fetcher::new()?;
     let embedded = manifest::embedded_public_keys()?;
-    let keys = match catalog_key {
+    let mut keys = match catalog_key {
         Some(path) => {
             if !allow_override(embedded.len(), cfg!(debug_assertions)) {
                 return Err(
@@ -41,6 +45,16 @@ pub async fn load(source: &str, catalog_key: Option<&Path>) -> Result<LoadedCata
         }
         None => embedded,
     };
+
+    // A key delivered by the managed profile is trusted the same way the
+    // embedded release key is: the profile is root-owned and managed by Jamf.
+    if let Some(text) = profile_key {
+        let key = manifest::decode_verifying_key(text.trim())?;
+
+        if !keys.iter().any(|existing| existing == &key) {
+            keys.push(key);
+        }
+    }
 
     if keys.is_empty() {
         return Err(

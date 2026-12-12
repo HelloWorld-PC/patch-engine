@@ -24,6 +24,14 @@ pub enum CatalogCommand {
         #[arg(long)]
         key: Option<PathBuf>,
     },
+    /// Lint TOML entries for catalog hygiene
+    Lint {
+        /// Directory with one TOML file per app
+        dir: PathBuf,
+        /// Print JSON
+        #[arg(long)]
+        json: bool,
+    },
     /// Verify a signed manifest
     Verify {
         /// Signed manifest JSON
@@ -69,6 +77,7 @@ pub async fn run(
     match command {
         CatalogCommand::Keygen { out } => keygen(&out),
         CatalogCommand::Build { dir, out, key } => build(&dir, &out, key.as_deref()),
+        CatalogCommand::Lint { dir, json } => lint(&dir, json),
         CatalogCommand::Verify { manifest, key } => verify(&manifest, &key),
         CatalogCommand::Export { format, out } => {
             let source = catalog.unwrap_or("catalog");
@@ -149,6 +158,164 @@ fn build(dir: &Path, out: &Path, key: Option<&Path>) -> Result<()> {
     Ok(())
 }
 
+#[derive(Debug, PartialEq, Eq, serde::Serialize)]
+struct LintIssue {
+    level: &'static str,
+    app_id: String,
+    message: String,
+}
+
+fn lint(dir: &Path, json_output: bool) -> Result<()> {
+    let apps = catalog::load_dir(dir)?;
+    let issues = lint_apps(&apps);
+    let errors = issues.iter().filter(|issue| issue.level == "error").count();
+    let warnings = issues.len() - errors;
+
+    if json_output {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::json!({
+                "apps": apps.len(),
+                "errors": errors,
+                "warnings": warnings,
+                "issues": issues,
+            }))?
+        );
+    } else {
+        println!(
+            "catalog lint: {} apps, {} warnings, {} errors",
+            apps.len(),
+            warnings,
+            errors
+        );
+
+        for issue in &issues {
+            println!("  {} {}: {}", issue.level, issue.app_id, issue.message);
+        }
+    }
+
+    if errors > 0 {
+        return Err(format!("{errors} catalog lint error(s)").into());
+    }
+
+    Ok(())
+}
+
+fn lint_apps(apps: &[catalog::App]) -> Vec<LintIssue> {
+    let mut issues = Vec::new();
+
+    for app in apps {
+        let mut issue = |level: &'static str, message: String| {
+            issues.push(LintIssue {
+                level,
+                app_id: app.id.clone(),
+                message,
+            });
+        };
+
+        let team = app.expected_team_id.trim();
+
+        if app.managed_by.is_none()
+            && (team.len() != 10
+                || !team
+                    .chars()
+                    .all(|character| character.is_ascii_alphanumeric()))
+        {
+            issue(
+                "error",
+                "expected_team_id must be 10 alphanumeric characters".into(),
+            );
+        }
+
+        if !app.bundle_id.contains('.') || app.bundle_id.chars().any(char::is_whitespace) {
+            issue(
+                "error",
+                "bundle_id must look like a reverse-DNS name".into(),
+            );
+        }
+
+        if !app.install_path.starts_with("/Applications/") {
+            issue("warning", "install_path is outside /Applications".into());
+        }
+
+        if let Some(min_os) = &app.min_os {
+            if !valid_min_os(min_os) {
+                issue(
+                    "error",
+                    format!("min_os {min_os:?} must look like 13.0 or 13.0.1"),
+                );
+            }
+        }
+
+        if app.sha256.is_none() && app.managed_by.is_none() {
+            issue("warning", "sha256 is not pinned".into());
+        }
+
+        if app
+            .blocking_processes
+            .iter()
+            .any(|process| process.trim().is_empty())
+        {
+            issue(
+                "warning",
+                "blocking_processes contains an empty name".into(),
+            );
+        }
+
+        for (architecture, url) in [
+            ("universal", app.download_url.universal.as_deref()),
+            ("arm64", app.download_url.arm64.as_deref()),
+            ("x86_64", app.download_url.x86_64.as_deref()),
+        ] {
+            if let Some(url) = url {
+                check_url(&mut issue, &format!("download_url.{architecture}"), url);
+            }
+        }
+
+        if let Some(source) = &app.version_source {
+            let url = match source {
+                catalog::VersionSource::VendorJson { url, .. }
+                | catalog::VersionSource::SparkleFeed { url, .. }
+                | catalog::VersionSource::RedirectHeader { url, .. }
+                | catalog::VersionSource::FixedUrl { url } => url,
+            };
+
+            check_url(&mut issue, "version_source.url", url);
+        }
+    }
+
+    issues
+}
+
+fn check_url(issue: &mut impl FnMut(&'static str, String), field: &str, url: &str) {
+    let trimmed = url.trim();
+
+    if trimmed != url || trimmed.chars().any(char::is_whitespace) {
+        issue("error", format!("{field} contains whitespace"));
+        return;
+    }
+
+    if trimmed.starts_with("https://") {
+        return;
+    }
+
+    if trimmed.starts_with("http://") {
+        issue("warning", format!("{field} uses http, not https"));
+        return;
+    }
+
+    issue("error", format!("{field} must use http or https"));
+}
+
+fn valid_min_os(value: &str) -> bool {
+    let parts: Vec<&str> = value.split('.').collect();
+
+    (parts.len() == 2 || parts.len() == 3)
+        && parts.iter().all(|part| {
+            !part.is_empty() && part.chars().all(|character| character.is_ascii_digit())
+        })
+}
+
 fn verify(path: &Path, key_path: &Path) -> Result<()> {
     let signed = manifest::read_signed_manifest(path)?;
     let key = manifest::read_verifying_key(key_path)?;
@@ -193,4 +360,87 @@ fn write_private_key(path: &Path, contents: &str) -> Result<()> {
         .map_err(|e| format!("{}: {e}", path.display()))?;
     file.write_all(contents.as_bytes())
         .map_err(|e| format!("{}: {e}", path.display()).into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn app(toml: &str) -> catalog::App {
+        toml::from_str(toml).expect("valid toml")
+    }
+
+    #[test]
+    fn a_clean_entry_has_no_issues() {
+        let apps = vec![app(r#"
+            id = "slack"
+            name = "Slack"
+            bundle_id = "com.tinyspeck.slackmacgap"
+            install_path = "/Applications/Slack.app"
+            installer_type = "pkg"
+            expected_team_id = "BQR82RBBHL"
+            sha256 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            blocking_processes = ["Slack"]
+            min_os = "13.0"
+
+            [download_url]
+            universal = "https://downloads.example.test/slack.pkg"
+
+            [version_source]
+            type = "vendor_json"
+            url = "https://downloads.example.test/version.json"
+            json_pointer = "/version"
+            "#)];
+
+        assert!(lint_apps(&apps).is_empty());
+    }
+
+    #[test]
+    fn bad_entries_report_errors_and_warnings() {
+        let apps = vec![app(r#"
+            id = "broken"
+            name = "Broken"
+            bundle_id = "broken"
+            install_path = "/tmp/Broken.app"
+            expected_team_id = "SHORT"
+            blocking_processes = [""]
+
+            [download_url]
+            universal = "http://downloads.example.test/broken.dmg"
+
+            [version_source]
+            type = "fixed_url"
+            url = "https://downloads.example.test/broken-1.2.3.dmg"
+            "#)];
+
+        let issues = lint_apps(&apps);
+
+        assert!(issues
+            .iter()
+            .any(|issue| issue.level == "error" && issue.message.contains("expected_team_id")));
+        assert!(issues
+            .iter()
+            .any(|issue| issue.level == "error" && issue.message.contains("bundle_id")));
+        assert!(issues
+            .iter()
+            .any(|issue| issue.level == "warning" && issue.message.contains("install_path")));
+        assert!(issues
+            .iter()
+            .any(|issue| issue.level == "warning" && issue.message.contains("http")));
+        assert!(issues
+            .iter()
+            .any(|issue| issue.level == "warning" && issue.message.contains("sha256")));
+        assert!(issues
+            .iter()
+            .any(|issue| issue.level == "warning" && issue.message.contains("blocking_processes")));
+    }
+
+    #[test]
+    fn min_os_validation() {
+        assert!(valid_min_os("13.0"));
+        assert!(valid_min_os("13.0.1"));
+        assert!(!valid_min_os("13"));
+        assert!(!valid_min_os("13."));
+        assert!(!valid_min_os("13.0 beta"));
+    }
 }

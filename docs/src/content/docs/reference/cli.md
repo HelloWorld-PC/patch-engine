@@ -304,6 +304,30 @@ wrote catalog.json (15 apps, signed)
 
 Without `--key` it writes an unsigned manifest for inspection. Release builds refuse unsigned manifests.
 
+## `catalog lint`
+
+Checks catalog hygiene beyond the schema validation that `catalog build` and
+`catalog verify` already do.
+
+```console
+$ patch-engine catalog lint catalog
+catalog lint: 68 apps, 75 warnings, 0 errors
+  warning 1password: sha256 is not pinned
+  warning aws-cli: install_path is outside /Applications
+```
+
+It checks:
+
+- Team ID format
+- bundle ID shape
+- absolute install paths under `/Applications`
+- `min_os` format
+- sha256 presence
+- empty blocking-process names
+- download and version-source URLs
+
+`--json` prints the full result for CI. Errors exit non-zero; warnings do not.
+
 ## `catalog verify`
 
 ```console

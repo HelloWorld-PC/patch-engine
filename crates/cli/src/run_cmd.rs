@@ -129,9 +129,12 @@ async fn run_macos(
     let config = profile.policy.with_env_overrides();
     state.catalog = Some(catalog.state(now_secs));
     let fetcher = catalog.fetcher;
-    let mut rows = check_apps(&manifest.apps, &fetcher, |app| {
-        patch_engine_macos::installed_version(app, user_mode)
-    })
+    let mut rows = check_apps(
+        &manifest.apps,
+        &fetcher,
+        |app| patch_engine_macos::installed_version(app, user_mode),
+        crate::os::version().as_deref(),
+    )
     .await;
     profile.mark_blocked(&mut rows);
     if !dry_run {
@@ -171,6 +174,20 @@ async fn run_macos(
             AppOutcome::Skipped,
             available_version(row),
             "blocked by profile",
+        );
+    }
+
+    for row in unsupported_skips(&rows) {
+        let reason = row.error.as_deref().unwrap_or("unsupported OS");
+        println!("{}: {reason}; skipping", row.app_name);
+        record_app_outcome(
+            &mut state,
+            &row.app_id,
+            &row.app_name,
+            now.timestamp().as_second(),
+            AppOutcome::Skipped,
+            available_version(row),
+            reason,
         );
     }
 
@@ -522,6 +539,12 @@ fn blocked_skips(rows: &[CheckRow]) -> impl Iterator<Item = &CheckRow> {
 #[cfg(target_os = "macos")]
 fn managed_skips(rows: &[CheckRow]) -> impl Iterator<Item = &CheckRow> {
     rows.iter().filter(|row| row.is_managed_elsewhere())
+}
+
+#[cfg(target_os = "macos")]
+fn unsupported_skips(rows: &[CheckRow]) -> impl Iterator<Item = &CheckRow> {
+    rows.iter()
+        .filter(|row| row.status == CheckStatus::UnsupportedOs)
 }
 
 #[cfg(target_os = "macos")]
@@ -938,6 +961,7 @@ enum PlanAction {
     SkipFocus,
     SkipUpdateOnly,
     Blocked,
+    UnsupportedOs,
     ManagedElsewhere,
     Deferred,
     Countdown,
@@ -961,6 +985,7 @@ fn plan_entries(
         row.needs_update()
             || row.is_update_only_absent()
             || row.status == CheckStatus::Blocked
+            || row.status == CheckStatus::UnsupportedOs
             || row.is_managed_elsewhere()
     }) {
         let app_state = state.apps.get(&row.app_id);
@@ -970,9 +995,10 @@ fn plan_entries(
             .map(|app| profile.policy_for(app, config))
             .unwrap_or_else(|| profile.policy_for_id_name(&row.app_id, &row.app_name, config));
         let blocked = row.status == CheckStatus::Blocked;
+        let unsupported = row.status == CheckStatus::UnsupportedOs;
         let managed = row.is_managed_elsewhere();
         let update_only_absent = row.is_update_only_absent();
-        let running = if update_only_absent || blocked || managed {
+        let running = if update_only_absent || blocked || unsupported || managed {
             false
         } else {
             match apps.iter().find(|app| app.id == row.app_id) {
@@ -982,6 +1008,11 @@ fn plan_entries(
         };
         let (action, detail) = if blocked {
             (PlanAction::Blocked, "managed profile deny list".into())
+        } else if unsupported {
+            (
+                PlanAction::UnsupportedOs,
+                row.error.clone().unwrap_or_else(|| "unsupported OS".into()),
+            )
         } else if managed {
             (
                 PlanAction::ManagedElsewhere,
@@ -1102,6 +1133,7 @@ fn human_action(app: &PlanApp) -> String {
         PlanAction::SkipQuietHours | PlanAction::SkipFocus => format!("skip: {}", app.detail),
         PlanAction::SkipUpdateOnly => "skip: update only, not installed".into(),
         PlanAction::Blocked => "blocked: managed profile deny list".into(),
+        PlanAction::UnsupportedOs => format!("skip: {}", app.detail),
         PlanAction::ManagedElsewhere => format!("managed elsewhere: {}", app.detail),
         PlanAction::Deferred => format!("deferred {}", app.detail),
         PlanAction::Countdown => "countdown".into(),

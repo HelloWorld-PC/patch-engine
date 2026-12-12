@@ -69,7 +69,7 @@ A single app's error becomes an `error` row and is printed to stderr; the rest o
 
 ## `plan`
 
-Shows what `run` would do for every pending app without prompting, downloading or writing state. It uses the same catalog check, deferral state and policy as `run`.
+Shows what `run` would do for every pending app without prompting, downloading or writing state. It uses the same catalog check, deferral state and policy as `run`. Apps whose `min_os` is newer than the current macOS are shown as `unsupported OS`.
 
 ```console
 $ patch-engine plan --catalog catalog/catalog.json --catalog-key catalog/catalog.pub

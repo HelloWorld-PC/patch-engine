@@ -5,6 +5,7 @@ mod check_cmd;
 mod doctor_cmd;
 mod install_cmd;
 mod logging;
+mod os;
 #[cfg(target_os = "macos")]
 mod profile;
 mod run_cmd;

@@ -277,10 +277,13 @@ fn lint_apps(apps: &[catalog::App]) -> Vec<LintIssue> {
                 catalog::VersionSource::VendorJson { url, .. }
                 | catalog::VersionSource::SparkleFeed { url, .. }
                 | catalog::VersionSource::RedirectHeader { url, .. }
-                | catalog::VersionSource::FixedUrl { url } => url,
+                | catalog::VersionSource::FixedUrl { url } => Some(url),
+                catalog::VersionSource::FixedVersion { .. } => None,
             };
 
-            check_url(&mut issue, "version_source.url", url);
+            if let Some(url) = url {
+                check_url(&mut issue, "version_source.url", url);
+            }
         }
     }
 

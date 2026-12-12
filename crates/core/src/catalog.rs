@@ -349,6 +349,8 @@ pub enum VersionSource {
     },
     /// The version is part of a fixed URL.
     FixedUrl { url: String },
+    /// A version pinned by the publisher, with no network request.
+    FixedVersion { version: String },
 }
 
 impl VersionSource {
@@ -396,6 +398,12 @@ impl VersionSource {
                 url
             }
             Self::SparkleFeed { url, .. } | Self::FixedUrl { url } => url,
+            Self::FixedVersion { version } => {
+                if version.trim().is_empty() {
+                    return Err(format!("{app_id}: fixed_version version is empty").into());
+                }
+                return Ok(());
+            }
             Self::RedirectHeader { url, header } => {
                 if header.trim().is_empty() {
                     return Err(format!("{app_id}: redirect_header header is empty").into());

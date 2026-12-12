@@ -4,7 +4,7 @@ description: "What runs as root, what the helper refuses, how the catalog is sig
 ---
 
 :::note[Status]
-patch-engine is at 0.2.4. The helper, the Jamf pkg, `run`, deferrals, `status --json` and protected release catalog signing are implemented. Developer ID signing, notarization and the real `sudo` helper validation are complete; the two-Mac pilot acceptance is the remaining PoC step.
+patch-engine is at 0.2.5. The helper, the Jamf pkg, `run`, deferrals, `status --json` and protected release catalog signing are implemented. Developer ID signing, notarization and the real `sudo` helper validation are complete; the two-Mac pilot acceptance is the remaining PoC step.
 :::
 
 ## Privilege boundary
@@ -110,10 +110,10 @@ codesign --force --options runtime --timestamp \
   patch-engine patch-engine-helper
 # build the pkg with the signed binaries, then:
 productsign --sign "Developer ID Installer: <Your Org> (<TEAMID>)" \
-  patch-engine-0.2.4.pkg patch-engine-0.2.4-signed.pkg
-xcrun notarytool submit patch-engine-0.2.4-signed.pkg \
+  patch-engine-0.2.5.pkg patch-engine-0.2.5-signed.pkg
+xcrun notarytool submit patch-engine-0.2.5-signed.pkg \
   --keychain-profile <profile> --wait
-xcrun stapler staple patch-engine-0.2.4-signed.pkg
+xcrun stapler staple patch-engine-0.2.5-signed.pkg
 ```
 
 ## Reporting a vulnerability

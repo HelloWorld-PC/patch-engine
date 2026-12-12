@@ -114,8 +114,8 @@ For a manual test without the pkg, use the release binary from the tarball:
 
 ```sh
 cd /tmp
-curl -LO https://github.com/HelloWorld-PC/patch-engine/releases/download/v0.2.4/patch-engine-v0.2.4-macos-universal.tar.gz
-tar xzf patch-engine-v0.2.4-macos-universal.tar.gz
+curl -LO https://github.com/HelloWorld-PC/patch-engine/releases/download/v0.2.5/patch-engine-v0.2.5-macos-universal.tar.gz
+tar xzf patch-engine-v0.2.5-macos-universal.tar.gz
 ./patch-engine plan
 ```
 

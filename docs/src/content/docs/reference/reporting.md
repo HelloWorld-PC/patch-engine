@@ -87,7 +87,7 @@ A `patch-pro` reporter can build the ingestion envelope without re-deriving host
   "collected_at": "2026-12-11T15:00:00Z",
   "schema": "patch-status/v1",
   "payload": {
-    "engine_version": "0.2.4",
+    "engine_version": "0.2.5",
     "pending_count": 2,
     "pending_updates": []
   }

@@ -775,4 +775,61 @@ mod tests {
 
         fs::remove_dir_all(&dir).unwrap();
     }
+    #[test]
+    fn parses_leading_version_and_command_probe() {
+        let entry = r#"
+id = "aws-cli"
+name = "AWS CLI"
+bundle_id = "com.amazon.aws.cli2"
+install_path = "/usr/local"
+installer_type = "pkg"
+expected_team_id = "94KV3E626L"
+installed_version_key = "command"
+version_command = ["/usr/local/bin/aws", "--version"]
+
+[download_url]
+universal = "https://example.com/aws.pkg"
+
+[version_source]
+type = "vendor_json"
+url = "https://example.com/version.json"
+json_pointer = "/version"
+leading_version = true
+"#;
+        let app: App = toml::from_str(entry).unwrap();
+        assert_eq!(app.installed_version_key, InstalledVersionKey::Command);
+        assert_eq!(
+            app.version_command.as_deref(),
+            Some(&["/usr/local/bin/aws".to_string(), "--version".to_string()][..])
+        );
+        assert!(matches!(
+            app.version_source,
+            Some(VersionSource::VendorJson {
+                leading_version: true,
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn command_probe_requires_a_command() {
+        let entry = r#"
+id = "aws-cli"
+name = "AWS CLI"
+bundle_id = "com.amazon.aws.cli2"
+install_path = "/usr/local"
+installer_type = "pkg"
+expected_team_id = "94KV3E626L"
+installed_version_key = "command"
+
+[download_url]
+universal = "https://example.com/aws.pkg"
+
+[version_source]
+type = "fixed_url"
+url = "https://example.com/aws.pkg"
+"#;
+        let app: App = toml::from_str(entry).unwrap();
+        assert!(app.validate().is_err());
+    }
 }

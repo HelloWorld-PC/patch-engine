@@ -172,6 +172,36 @@ header = "location"
 
 The `java` probe reads `Contents/Home/release` (`JAVA_VERSION`), falling back to the `.jdk` plist. The pkg must be signed by the Eclipse Foundation.
 
+### Java 8
+
+Java 8 reports `1.8.0_514`, while Adoptium publishes `8.0.514`. Use the `java8` probe and a `leading_version` source:
+
+```toml
+install_path = "/Library/Java/JavaVirtualMachines/temurin-8.jdk"
+installed_version_key = "java8"
+expected_team_id = "JCDTMS22B4"
+
+[version_source]
+type = "vendor_json"
+url = "https://api.adoptium.net/v3/assets/latest/8/hotspot?os=mac&image_type=jdk&vendor=eclipse&architecture=x64"
+json_pointer = "/0/version/semver"
+leading_version = true
+```
+
+`java8` normalises `1.8.0_514` to `8.0.514` before comparison.
+
+### Command probes
+
+Tools without an app bundle can use a command probe:
+
+```toml
+install_path = "/usr/local"
+installed_version_key = "command"
+version_command = ["/usr/local/bin/aws", "--version"]
+```
+
+The engine runs the command as the signed-in user, reads the first dotted version from stdout or stderr, and never runs it as root. The helper does not execute command probes during install.
+
 Safari is intentionally not in the catalog; it updates with macOS. Mac App Store apps and Apple system apps are out of scope.
 
 ## Version sources
@@ -187,6 +217,16 @@ Fetch JSON and read a string or number at an RFC 6901 JSON Pointer. An empty poi
 type = "vendor_json"
 url = "https://example.com/releases.json"
 json_pointer = "/current/version"
+```
+
+Some vendors publish a build or channel suffix, such as `9.6.0,46406` or `4.42,2026-12`. Set `leading_version = true` to compare only the first dotted version:
+
+```toml
+[version_source]
+type = "vendor_json"
+url = "https://formulae.brew.sh/api/cask/cyberduck.json"
+json_pointer = "/version"
+leading_version = true
 ```
 
 ### `sparkle_feed`

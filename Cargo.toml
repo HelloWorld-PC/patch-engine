@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.2.4"
+version = "0.2.5"
 edition = "2021"
 rust-version = "1.88"
 license = "MIT OR Apache-2.0"
@@ -12,9 +12,9 @@ repository = "https://github.com/HelloWorld-PC/patch-engine"
 homepage = "https://helloworld-pc.github.io/patch-engine/"
 
 [workspace.dependencies]
-patch-engine-core = { path = "crates/core", version = "0.2.4" }
-patch-engine-macos = { path = "crates/adapter-macos", version = "0.2.4" }
-patch-engine-protocol = { path = "crates/protocol", version = "0.2.4" }
+patch-engine-core = { path = "crates/core", version = "0.2.5" }
+patch-engine-macos = { path = "crates/adapter-macos", version = "0.2.5" }
+patch-engine-protocol = { path = "crates/protocol", version = "0.2.5" }
 jiff = "1"
 clap = { version = "4", features = ["derive"] }
 ed25519-dalek = { version = "3", features = ["rand_core"] }

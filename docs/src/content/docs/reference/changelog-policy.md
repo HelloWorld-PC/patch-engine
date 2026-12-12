@@ -1,3 +1,8 @@
+---
+title: Catalog changelog and deprecation policy
+description: "What gets a changelog line and how catalog entries are retired."
+---
+
 # Catalog changelog and deprecation policy
 
 ## Changelog

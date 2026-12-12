@@ -1,3 +1,8 @@
+---
+title: Contributing a catalog entry
+description: "How to add, verify and deprecate an app in the signed catalog."
+---
+
 # Contributing a catalog entry
 
 One app is one TOML file in `catalog/`. The id is the file stem.
